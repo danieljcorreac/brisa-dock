@@ -2,6 +2,14 @@
 
 ## Automated checks
 
+Run the C# formatting check from the repository root before the Core checks:
+
+```powershell
+dotnet tool restore
+$sources = @(git ls-files -- 'src/*.cs' 'tests/*.cs' 'tools/*.cs')
+dotnet csharpier check @sources
+```
+
 ```powershell
 dotnet run --project tests/Brisa.Checks -c Release
 pwsh -File scripts/Build-Brisa.ps1

@@ -17,6 +17,8 @@ pwsh -File scripts/Test-Repository.ps1
 
 Update and deployment checks default to `artifacts/build` and operate only in generated `qa` directories. They do not need a personal installation or account. Read [verification](docs/TESTING.md) before hardware tests.
 
+Restore the pinned formatter with `dotnet tool restore`. To format tracked C# sources, run `dotnet csharpier format @(git ls-files -- 'src/*.cs' 'tests/*.cs' 'tools/*.cs')` in PowerShell. Use `check` instead of `format` to run the same check as CI.
+
 ## Branches and pull requests
 
 - `main`: stable code and release tags.

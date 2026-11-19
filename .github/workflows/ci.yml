@@ -24,6 +24,15 @@ jobs:
       - name: Audit repository files
         shell: pwsh
         run: ./scripts/Test-Repository.ps1
+      - name: Check C# formatting
+        shell: pwsh
+        run: |
+          dotnet tool restore
+          if ($LASTEXITCODE -ne 0) { throw 'Local tool restore failed.' }
+          $sources = @(git ls-files -- 'src/*.cs' 'tests/*.cs' 'tools/*.cs')
+          if ($LASTEXITCODE -ne 0 -or !$sources.Count) { throw 'Could not list C# sources.' }
+          dotnet csharpier check @sources
+          if ($LASTEXITCODE -ne 0) { throw 'C# formatting check failed.' }
       - name: Check Core logic
         shell: pwsh
         run: |
