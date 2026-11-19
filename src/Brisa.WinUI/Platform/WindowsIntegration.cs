@@ -437,9 +437,9 @@ internal sealed class WindowsIntegration : IDisposable
                     PowerSuspensionChanged?.Invoke(false);
                     resume();
                 }
-                if (message == 0x2B1 && wParam.ToInt64() is 7 or 8)
-                    SessionLockChanged?.Invoke(wParam.ToInt64() == 7);
             }
+            if (message == 0x2B1 && wParam.ToInt64() is 7 or 8)
+                SessionLockChanged?.Invoke(wParam.ToInt64() == 7);
             if (message is 0x1A or 0x15 or 0x31A)
                 accessibility?.Invoke();
         }
