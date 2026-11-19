@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>BrisaBridge</AssemblyName></PropertyGroup>
-  <ItemGroup><ProjectReference Include="..\Brisa.Core\Brisa.Core.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="..\Brisa.Usage\Brisa.Usage.csproj" /></ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="Brisa.Tests" /></ItemGroup>
 </Project>

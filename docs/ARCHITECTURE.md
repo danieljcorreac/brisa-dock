@@ -3,6 +3,7 @@
 - `src/Brisa.Core`: configuration, models, state rules, usage providers, calendar processing and calculations independent of WinUI. Related code is grouped by domain.
 - `src/Brisa.WinUI`: dock, feature panels, shared UI, diagnostics and Windows/Shell/audio adapters. `App` and `MainWindow` are the entry points.
 - `src/Brisa.Bridge`: Claude Code statusLine bridge that writes local usage snapshots.
+- `src/Brisa.Usage`: dependency-free quota parsing and data types shared by Core and the bridge.
 - `tools/Brisa.Setup`: per-user setup with an embedded, validated archive and no account credentials.
 - `tests/Brisa.Tests`: xUnit Core cases with deterministic fixtures for upstream providers and persistence.
 - `tests/Brisa.Checks`: diagnostic probes and the simulated Codex subprocess.

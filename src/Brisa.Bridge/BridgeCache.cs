@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Brisa.Core;
 
 namespace Brisa.Bridge;
@@ -13,37 +14,41 @@ internal static class BridgeCache
         var seven = snapshot.Windows.FirstOrDefault(w =>
             QuotaWindows.KindOf(w.Label) == QuotaWindowKind.Week
         );
+        var models = snapshot
+            .Windows.Where(w => QuotaWindows.KindOf(w.Label) == QuotaWindowKind.Fable)
+            .Select(w => new BridgeModel(w.Label, w.UsedPercent, w.ResetsAt?.ToUnixTimeSeconds()))
+            .ToArray();
         return JsonSerializer.Serialize(
-            new
-            {
-                capturedAt = now,
-                rate_limits = new
-                {
-                    five_hour = five == null
-                        ? null
-                        : new
-                        {
-                            used_percentage = five.UsedPercent,
-                            resets_at = five.ResetsAt?.ToUnixTimeSeconds(),
-                        },
-                    seven_day = seven == null
-                        ? null
-                        : new
-                        {
-                            used_percentage = seven.UsedPercent,
-                            resets_at = seven.ResetsAt?.ToUnixTimeSeconds(),
-                        },
-                    model_scoped = snapshot
-                        .Windows.Where(w => QuotaWindows.KindOf(w.Label) == QuotaWindowKind.Fable)
-                        .Select(w => new
-                        {
-                            display_name = w.Label,
-                            used_percentage = w.UsedPercent,
-                            resets_at = w.ResetsAt?.ToUnixTimeSeconds(),
-                        })
-                        .ToArray(),
-                },
-            }
+            new BridgePayload(now, new(Window(five), Window(seven), models)),
+            BridgeCacheJson.Default.BridgePayload
         );
     }
+
+    static BridgeWindow? Window(QuotaWindow? window) =>
+        window == null ? null : new(window.UsedPercent, window.ResetsAt?.ToUnixTimeSeconds());
 }
+
+internal sealed record BridgePayload(
+    [property: JsonPropertyName("capturedAt")] DateTimeOffset CapturedAt,
+    [property: JsonPropertyName("rate_limits")] BridgeLimits RateLimits
+);
+
+internal sealed record BridgeLimits(
+    [property: JsonPropertyName("five_hour")] BridgeWindow? FiveHour,
+    [property: JsonPropertyName("seven_day")] BridgeWindow? SevenDay,
+    [property: JsonPropertyName("model_scoped")] BridgeModel[] Models
+);
+
+internal sealed record BridgeWindow(
+    [property: JsonPropertyName("used_percentage")] double UsedPercent,
+    [property: JsonPropertyName("resets_at")] long? ResetsAt
+);
+
+internal sealed record BridgeModel(
+    [property: JsonPropertyName("display_name")] string Name,
+    [property: JsonPropertyName("used_percentage")] double UsedPercent,
+    [property: JsonPropertyName("resets_at")] long? ResetsAt
+);
+
+[JsonSerializable(typeof(BridgePayload))]
+internal sealed partial class BridgeCacheJson : JsonSerializerContext;

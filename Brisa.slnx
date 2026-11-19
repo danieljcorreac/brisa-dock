@@ -8,6 +8,7 @@
   <Folder Name="/src/">
     <Project Path="src/Brisa.Bridge/Brisa.Bridge.csproj" />
     <Project Path="src/Brisa.Core/Brisa.Core.csproj" />
+    <Project Path="src/Brisa.Usage/Brisa.Usage.csproj" />
     <Project Path="src/Brisa.WinUI/Brisa.WinUI.csproj" />
   </Folder>
   <Folder Name="/tests/">
