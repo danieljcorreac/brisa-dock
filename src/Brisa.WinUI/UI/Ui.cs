@@ -12,6 +12,9 @@ internal static class Ui
     public const double DockTileHeight = 64;
     public static bool HighContrast { get; set; }
 
+    public static string MetricAccent => Light ? "#467C6C" : "#B8E5D4";
+    public static string ValidationInk => Light ? "#AE3535" : "#F4ABAB";
+
     enum ContrastRole
     {
         Text,

@@ -87,7 +87,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
         value.TextAlignment = TextAlignment.Center;
         var detail = Ui.Text("", 13, Ui.MutedColor);
         detail.TextAlignment = TextAlignment.Center;
-        var meter = new QuotaMeter(0, 7, Ui.Light ? "#467C6C" : "#B8E5D4");
+        var meter = new QuotaMeter(0, 7, Ui.MetricAccent);
         var content = Ui.Stack(10);
         content.Children.Add(value);
         content.Children.Add(detail);
@@ -114,7 +114,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
                     : (reading.TotalSize - reading.AvailableFreeSpace)
                         * 100d
                         / Math.Max(1, reading.TotalSize),
-                Ui.Light ? "#467C6C" : "#B8E5D4"
+                Ui.MetricAccent
             );
             open.IsEnabled = reading != null;
         }
@@ -222,13 +222,13 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
         var cpu = Ui.Text("", 46, Ui.Light ? "#426D62" : "#B9E9D6", true);
         info.Children.Add(cpu);
         info.Children.Add(Ui.Text("Uso del procesador", 12, Ui.MutedColor));
-        var cpuBar = new QuotaMeter(stats.Cpu, 5, Ui.Light ? "#467C6C" : "#B8E5D4");
+        var cpuBar = new QuotaMeter(stats.Cpu, 5, Ui.MetricAccent);
         info.Children.Add(cpuBar);
         body.Children.Add(Ui.Card(info));
         var memory = Ui.Stack(7);
         var ram = Ui.Text("", 23, bold: true);
         var detail = Ui.Text("", 13, Ui.MutedColor);
-        var ramBar = new QuotaMeter(stats.MemoryPercent, 5, Ui.Light ? "#467C6C" : "#B8E5D4");
+        var ramBar = new QuotaMeter(stats.MemoryPercent, 5, Ui.MetricAccent);
         memory.Children.Add(ram);
         memory.Children.Add(detail);
         memory.Children.Add(ramBar);
@@ -238,10 +238,10 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
         void Update()
         {
             cpu.Text = $"{stats.Cpu:0}%";
-            cpuBar.Set(stats.Cpu, Ui.Light ? "#467C6C" : "#B8E5D4");
+            cpuBar.Set(stats.Cpu, Ui.MetricAccent);
             ram.Text = $"{stats.MemoryPercent:0}% de memoria";
             detail.Text = $"{stats.UsedGb:0.0} GB en uso de {stats.TotalGb:0.0} GB";
-            ramBar.Set(stats.MemoryPercent, Ui.Light ? "#467C6C" : "#B8E5D4");
+            ramBar.Set(stats.MemoryPercent, Ui.MetricAccent);
             var up = TimeSpan.FromMilliseconds(Environment.TickCount64);
             uptime.Text = $"Tiempo encendido: {(int)up.TotalDays} d {up.Hours} h {up.Minutes} min";
         }
@@ -381,7 +381,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
                         : (drive.TotalSize - drive.AvailableFreeSpace)
                             * 100d
                             / Math.Max(1, drive.TotalSize),
-                    Ui.Light ? "#467C6C" : "#B8E5D4"
+                    Ui.MetricAccent
                 );
             }
         );

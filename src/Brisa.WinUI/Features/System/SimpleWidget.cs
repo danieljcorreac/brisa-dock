@@ -74,7 +74,7 @@ internal sealed class SimpleWidget(
         return host.Tile(stack, definition.Name, openPanel, definition.Width);
     }
 
-    static string Ink => Ui.Light ? "#467C6C" : "#B8E5D4";
+    static string Ink => Ui.MetricAccent;
 
     public void Tick(DateTimeOffset now)
     {

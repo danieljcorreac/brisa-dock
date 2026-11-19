@@ -141,7 +141,7 @@ public sealed partial class MainWindow
             ring.Children.Add(
                 new Ellipse
                 {
-                    Stroke = Ui.Brush(Ui.Light ? "#467C6C" : "#B8E5D4"),
+                    Stroke = Ui.Brush(Ui.MetricAccent),
                     StrokeThickness = 2.5,
                     Opacity = .75,
                 }
@@ -193,7 +193,7 @@ public sealed partial class MainWindow
                 Width = 100,
                 Height = 12,
                 StrokeThickness = 1.5,
-                Stroke = Ui.Brush(Ui.Light ? "#467C6C" : "#B8E5D4"),
+                Stroke = Ui.Brush(Ui.MetricAccent),
                 Points = new PointCollection
                 {
                     new(0, 10),

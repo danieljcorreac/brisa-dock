@@ -105,7 +105,7 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
             date.IsEnabled = time.IsEnabled = false;
             schedule.Visibility = Visibility.Collapsed;
         };
-        var error = Ui.Status(12, Ui.Light ? "#AE3535" : "#F4ABAB");
+        var error = Ui.Status(12, Ui.ValidationInk);
         createForm.Children.Add(error);
         void Add()
         {
@@ -378,7 +378,7 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
                 Ui.MutedColor
             )
         );
-        var error = Ui.Status(12, Ui.Light ? "#AE3535" : "#F4ABAB");
+        var error = Ui.Status(12, Ui.ValidationInk);
         body.Children.Add(error);
         body.Children.Add(
             Ui.Button(
@@ -452,10 +452,7 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
                 int total = settings.Tasks.Count(t => !t.Archived);
                 int done = settings.Tasks.Count(t => !t.Archived && t.Done);
                 value.Text = total == 0 ? "0" : $"{done}/{total}";
-                progress!.Set(
-                    total == 0 ? 0 : done * 100d / total,
-                    Ui.Light ? "#467C6C" : "#B8E5D4"
-                );
+                progress!.Set(total == 0 ? 0 : done * 100d / total, Ui.MetricAccent);
                 progress.Visibility = total == 0 ? Visibility.Collapsed : Visibility.Visible;
             }
         );

@@ -84,7 +84,7 @@ internal static class MetricTiles
                 Height = 34,
                 IsIndeterminate = false,
                 Value = 0,
-                Foreground = Ui.Brush(Ui.Light ? "#467C6C" : "#B8E5D4"),
+                Foreground = Ui.Brush(Ui.MetricAccent),
             };
             grid.Children.Add(ring);
             value.FontSize = 11;
@@ -97,7 +97,7 @@ internal static class MetricTiles
         stack.Children.Add(caption);
         if (shape is MetricShape.Storage or MetricShape.Tasks)
         {
-            progress = new QuotaMeter(0, 3, Ui.Light ? "#467C6C" : "#B8E5D4")
+            progress = new QuotaMeter(0, 3, Ui.MetricAccent)
             {
                 Width = d.Width - (shape == MetricShape.Tasks ? 28 : 24),
                 VerticalAlignment = VerticalAlignment.Bottom,
@@ -111,7 +111,7 @@ internal static class MetricTiles
             {
                 Width = 95,
                 Height = 8,
-                Stroke = Ui.Brush(Ui.Light ? "#467C6C" : "#B8E5D4"),
+                Stroke = Ui.Brush(Ui.MetricAccent),
                 StrokeThickness = 1.3,
             };
             graph.VerticalAlignment = VerticalAlignment.Bottom;

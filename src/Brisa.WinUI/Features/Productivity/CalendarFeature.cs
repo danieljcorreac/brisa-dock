@@ -105,7 +105,7 @@ internal sealed partial class CalendarFeature(IDockHost host, TimeProvider time)
             day.CornerRadius = new CornerRadius(10);
             if (date.Date == DateTime.Today && !selected)
             {
-                day.BorderBrush = Ui.Brush(Ui.Light ? "#467C6C" : "#B8E5D4");
+                day.BorderBrush = Ui.Brush(Ui.MetricAccent);
                 day.BorderThickness = new Thickness(1);
             }
             Grid.SetRow(day, 1 + i / 7);

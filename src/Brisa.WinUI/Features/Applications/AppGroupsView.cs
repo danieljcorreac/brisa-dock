@@ -482,7 +482,7 @@ public sealed partial class MainWindow
                     Ui.MutedColor
                 )
             );
-        var error = Ui.Status(12, Ui.Light ? "#AE3535" : "#F4ABAB");
+        var error = Ui.Status(12, Ui.ValidationInk);
         body.Children.Add(error);
         body.Children.Add(
             Ui.Button(

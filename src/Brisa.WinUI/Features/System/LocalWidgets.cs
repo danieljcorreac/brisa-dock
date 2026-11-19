@@ -22,7 +22,7 @@ internal sealed class LocalUtilitiesFeature(IDockHost host)
         var value = Ui.Text("", 48, bold: true);
         value.TextAlignment = TextAlignment.Center;
         content.Children.Add(value);
-        var meter = new QuotaMeter(0, 7, Ui.Light ? "#467C6C" : "#B8E5D4");
+        var meter = new QuotaMeter(0, 7, Ui.MetricAccent);
         content.Children.Add(meter);
         var detail = Ui.Text("", 12, Ui.MutedColor);
         detail.TextAlignment = TextAlignment.Center;
@@ -43,7 +43,7 @@ internal sealed class LocalUtilitiesFeature(IDockHost host)
                 : id == WidgetIds.MonthProgress ? CalendarProgress.Month(now)
                 : CalendarProgress.Year(now);
             value.Text = $"{percent:0.00}%";
-            meter.Set(percent, Ui.Light ? "#467C6C" : "#B8E5D4");
+            meter.Set(percent, Ui.MetricAccent);
             detail.Text =
                 id == WidgetIds.DayProgress
                     ? now.ToString("dddd d MMMM · HH:mm", CultureInfo.GetCultureInfo("es-ES"))
