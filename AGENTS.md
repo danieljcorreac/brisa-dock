@@ -5,7 +5,7 @@ Windows C#/WinUI 3 application. Open `Brisa.slnx` or use the commands below. Rea
 ## Commands
 
 - Isolated build: `pwsh -File scripts/Build-Brisa.ps1`.
-- Core checks: `dotnet run --project tests/Brisa.Checks -c Release`.
+- Core checks: `dotnet test --project tests/Brisa.Tests -c Release`.
 - Sample-data UI: `pwsh -File scripts/Start-Brisa.ps1 -Review`.
 - Distribution: `pwsh -File scripts/Test-Repository.ps1`, then `pwsh -File scripts/New-ReleasePackage.ps1`.
 - Deployment sources live in `scripts/deployment`; prepared packages copy them to `maintenance/`.

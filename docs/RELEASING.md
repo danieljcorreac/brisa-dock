@@ -10,7 +10,7 @@
 
 ```powershell
 pwsh -File scripts/Test-Repository.ps1
-dotnet run --project tests/Brisa.Checks -c Release
+dotnet test --project tests/Brisa.Tests -c Release
 pwsh -File scripts/New-ReleasePackage.ps1
 pwsh -File tests/Distribution.Checks.ps1 -RequireRelease
 ```

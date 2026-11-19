@@ -11,7 +11,7 @@ dotnet csharpier check @sources
 ```
 
 ```powershell
-dotnet run --project tests/Brisa.Checks -c Release
+dotnet test --project tests/Brisa.Tests -c Release
 pwsh -File scripts/Build-Brisa.ps1
 pwsh -File tests/Update.Checks.ps1
 pwsh -File tests/Deployment.Checks.ps1

@@ -46,7 +46,7 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/Test-Repository.ps1
-          dotnet run --project tests/Brisa.Checks -c Release
+          dotnet test --project tests/Brisa.Tests -c Release
           if ($LASTEXITCODE -ne 0) { throw 'Core checks failed.' }
           ./scripts/New-ReleasePackage.ps1
           $build=(Get-Content artifacts/release-build-path.txt -Raw).Trim()
