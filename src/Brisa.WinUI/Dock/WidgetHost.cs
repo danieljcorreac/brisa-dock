@@ -6,6 +6,25 @@ namespace Brisa.WinUI;
 
 public sealed partial class MainWindow : IDockHost
 {
+    readonly List<Action> featureTicks = [];
+
+    nint IDockHost.WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(this);
+
+    void IDockHost.Launch(string target) => Launch(target);
+
+    void IDockHost.ShowMessage(string title, string message) => ShowMessage(title, message);
+
+    void IDockHost.Refresh() => Tick();
+
+    void IDockHost.SetLivePanelUpdate(Action update) => livePanelUpdate = update;
+
+    bool IDockHost.IsWidgetActive(string id) => widgets.IsActive(id);
+
+    void IDockHost.RegisterTick(Action tick) => featureTicks.Add(tick);
+
+    void IDockHost.RunBackground(string key, Func<CancellationToken, Task> work) =>
+        _ = background.RunAsync(key, work, lifetime.Token);
+
     DockSettings IDockHost.Settings => settings;
     CancellationToken IDockHost.Lifetime => lifetime.Token;
     bool IDockHost.Closing => closing;

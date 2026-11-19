@@ -2,6 +2,7 @@ using System.Text.Json;
 using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using static Brisa.WinUI.MetricTiles;
 
 namespace Brisa.WinUI;
 

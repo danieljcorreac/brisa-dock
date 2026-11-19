@@ -16,31 +16,12 @@ public sealed partial class MainWindow
     readonly Countdown countdown = new();
     readonly Stopwatch chronometer = new();
     readonly List<TimeSpan> laps = [];
-    readonly LocalMetrics localMetrics = new();
     TextBlock? timerCounter,
         stopwatchCounter;
     TextBlock? timerStatus;
     QuotaMeter? timerProgress;
     Button? timerToggle;
     bool timerFinished;
-    DiskReading? storageReading;
-    string? storageSelection;
-    long storageStamp;
-
-    DiskReading? ReadStorage()
-    {
-        if (
-            storageStamp == 0
-            || storageSelection != settings.StorageDrive
-            || Stopwatch.GetElapsedTime(storageStamp) >= TimeSpan.FromSeconds(15)
-        )
-        {
-            storageSelection = settings.StorageDrive;
-            storageReading = LocalMetrics.Drive(storageSelection);
-            storageStamp = Stopwatch.GetTimestamp();
-        }
-        return storageReading;
-    }
 
     static string DurationText(TimeSpan t) =>
         t.TotalHours >= 1
@@ -49,11 +30,6 @@ public sealed partial class MainWindow
 
     void TickLocalWidgets()
     {
-        if (
-            widgets.IsActive(WidgetIds.Network)
-            || panel?.PageId == PageIds.Network && panel.AppWindow.IsVisible
-        )
-            localMetrics.ReadNetwork();
         if (countdown.CompleteIfDue(DateTimeOffset.Now))
         {
             timerFinished = true;
@@ -421,128 +397,6 @@ public sealed partial class MainWindow
         livePanelUpdate = Update;
     }
 
-    void ShowStorage()
-    {
-        var body = Ui.Stack(12);
-        var available = DriveInfo
-            .GetDrives()
-            .Where(d =>
-            {
-                try
-                {
-                    return d.IsReady;
-                }
-                catch
-                {
-                    return false;
-                }
-            })
-            .ToArray();
-        var select = new ComboBox
-        {
-            Header = "Unidad",
-            ItemsSource = available.Select(d => d.Name).ToArray(),
-            SelectedItem = settings.StorageDrive ?? Path.GetPathRoot(Environment.SystemDirectory),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        var value = Ui.Text("", 38, bold: true);
-        value.TextAlignment = TextAlignment.Center;
-        var detail = Ui.Text("", 13, Ui.MutedColor);
-        detail.TextAlignment = TextAlignment.Center;
-        var meter = new QuotaMeter(0, 7, Ui.Light ? "#467C6C" : "#B8E5D4");
-        var content = Ui.Stack(10);
-        content.Children.Add(value);
-        content.Children.Add(detail);
-        content.Children.Add(meter);
-        var open = Ui.Button("Abrir unidad", "Abrir unidad seleccionada", () =>
-        {
-            var reading = ReadStorage();
-            if (reading != null)
-                Launch(reading.Name);
-        });
-        void Update()
-        {
-            var reading = ReadStorage();
-            value.Text =
-                reading == null ? "Sin unidad" : LocalMetrics.Size(reading.AvailableFreeSpace);
-            detail.Text =
-                reading == null
-                    ? "La unidad seleccionada ya no está disponible."
-                    : "disponibles de " + LocalMetrics.Size(reading.TotalSize);
-            meter.Visibility = reading == null ? Visibility.Collapsed : Visibility.Visible;
-            meter.Set(
-                reading == null
-                    ? 0
-                    : (reading.TotalSize - reading.AvailableFreeSpace)
-                        * 100d
-                        / Math.Max(1, reading.TotalSize),
-                Ui.Light ? "#467C6C" : "#B8E5D4"
-            );
-            open.IsEnabled = reading != null;
-        }
-        select.SelectionChanged += (_, _) =>
-        {
-            if (select.SelectedItem is string drive)
-            {
-                settings.StorageDrive = drive;
-                Save();
-                Update();
-            }
-        };
-        body.Children.Add(select);
-        body.Children.Add(Ui.Card(content));
-        body.Children.Add(open);
-        body.Children.Add(
-            Ui.Text(
-                "Lectura local cada 15 segundos mientras se usa el widget. Las unidades desconectadas se muestran como no disponibles.",
-                11,
-                Ui.MutedColor
-            )
-        );
-        Update();
-        ShowPage(PageIds.Storage, "Un poco de espacio", "ALMACENAMIENTO · EN DIRECTO", body);
-        livePanelUpdate = Update;
-    }
-
-    void ShowNetwork()
-    {
-        var body = Ui.Stack(12);
-        var down = Ui.Text("", 30, bold: true);
-        var up = Ui.Text("", 30, bold: true);
-        Border Speed(TextBlock value, string label)
-        {
-            value.TextAlignment = TextAlignment.Center;
-            var content = Ui.Stack(5);
-            content.Children.Add(value);
-            var caption = Ui.Text(label, 12, Ui.MutedColor);
-            caption.TextAlignment = TextAlignment.Center;
-            content.Children.Add(caption);
-            return Ui.Card(content);
-        }
-        body.Children.Add(Speed(down, "Descarga"));
-        body.Children.Add(Speed(up, "Subida"));
-        body.Children.Add(
-            Ui.Text(
-                "Suma de interfaces activas, excluyendo loopback y túneles. Adaptadores virtuales pueden contar el mismo tráfico más de una vez.",
-                12,
-                Ui.MutedColor
-            )
-        );
-        body.Children.Add(
-            Ui.Button("Ajustes de red", "Abrir ajustes de red", () =>
-                Launch("ms-settings:network-status")
-            )
-        );
-        void Update()
-        {
-            down.Text = "↓ " + LocalMetrics.Rate(localMetrics.Download);
-            up.Text = "↑ " + LocalMetrics.Rate(localMetrics.Upload);
-        }
-        Update();
-        ShowPage(PageIds.Network, "En movimiento", "RED · EN DIRECTO", body);
-        livePanelUpdate = Update;
-    }
-
     void ShowSearch()
     {
         var body = Ui.Stack(12);
@@ -576,30 +430,5 @@ public sealed partial class MainWindow
             Ui.Text("Las búsquedas web se abren en el navegador predeterminado.", 12, Ui.MutedColor)
         );
         ShowPage(PageIds.Search, "Encuentra algo", "BÚSQUEDA", body);
-    }
-
-    void ShowRecycleBin()
-    {
-        var body = Ui.Stack(12);
-        var info = DesktopUtilities.RecycleBin();
-        body.Children.Add(
-            Ui.Text(info.HasValue ? $"{info.Value.Items} elementos" : "Papelera", 30, bold: true)
-        );
-        if (info.HasValue)
-            body.Children.Add(Ui.Text(LocalMetrics.Size(info.Value.Bytes), 14, Ui.MutedColor));
-        body.Children.Add(
-            Ui.Button("Abrir papelera", "Abrir papelera de Windows", () =>
-                Launch("shell:RecycleBinFolder")
-            )
-        );
-        body.Children.Add(Ui.Button("Vaciar…", "Vaciar papelera con confirmación de Windows", () =>
-            {
-                DesktopUtilities.EmptyBin(WinRT.Interop.WindowNative.GetWindowHandle(this));
-                ShowRecycleBin();
-            }));
-        body.Children.Add(
-            Ui.Text("Windows pedirá confirmación antes de vaciar la papelera.", 12, Ui.MutedColor)
-        );
-        ShowPage(PageIds.RecycleBin, "La papelera", "WINDOWS", body);
     }
 }

@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window
     readonly BackgroundWork background = new(BackgroundDiagnostics.Record);
     readonly DockSettings settings;
     readonly SystemStats stats = new();
+    readonly SystemMetricsFeature metrics;
     readonly StackPanel row = Ui.Stack(4, true);
     readonly WidgetRegistry widgets;
     readonly Dictionary<string, UsageSnapshot> usage = [];
@@ -59,6 +60,7 @@ public sealed partial class MainWindow : Window
                 if (!closing)
                     ReportSaveFailure();
             }));
+        metrics = new(this, stats);
         RegisterWidgets();
         ApplyPreferences();
         weather = settings.WeatherCache?.Reading;
@@ -590,7 +592,7 @@ public sealed partial class MainWindow : Window
             CheckMonitorTopology();
             Native.EnsureZOrder(this, settings.AlwaysOnTop);
             WindowDiagnostics.Write(this, shell, panel, background.RunningCount);
-            stats.Read();
+            metrics.Read();
             var foreground = DesktopWindows.Foreground;
             foreach (var update in appIndicators)
                 update(foreground);

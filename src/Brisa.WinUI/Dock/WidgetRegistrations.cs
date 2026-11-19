@@ -1,9 +1,13 @@
 using Brisa.Core;
+using static Brisa.WinUI.MetricTiles;
 
 namespace Brisa.WinUI;
 
 public sealed partial class MainWindow
 {
+    (Microsoft.UI.Xaml.FrameworkElement, Action?) BuildSoundTile(Action open) =>
+        BuildMetricTile(this, Definition(WidgetIds.Sound), open, MetricShape.Sound, null);
+
     void RegisterWidgets()
     {
         widgets.Register(WidgetIds.Apps, () =>
@@ -32,25 +36,29 @@ public sealed partial class MainWindow
         widgets.Register(WidgetIds.Music, () =>
             new TileWidget(WidgetIds.Music, BuildMusicTile, ShowMusic)
         );
-        widgets.Register(WidgetIds.System, () => new SystemWidget(this, stats, ShowSystem));
+        widgets.Register(WidgetIds.System, () => new SystemWidget(this, stats, metrics.ShowSystem));
 
         widgets.Register(WidgetIds.Cpu, () =>
-            new TileWidget(WidgetIds.Cpu, BuildCpuTile, ShowSystem)
+            new TileWidget(WidgetIds.Cpu, metrics.BuildCpuTile, metrics.ShowSystem)
         );
         widgets.Register(WidgetIds.Ram, () =>
-            new TileWidget(WidgetIds.Ram, BuildRamTile, ShowSystem)
+            new TileWidget(WidgetIds.Ram, metrics.BuildRamTile, metrics.ShowSystem)
         );
         widgets.Register(WidgetIds.Battery, () =>
-            new TileWidget(WidgetIds.Battery, BuildBatteryTile, ShowBattery)
+            new TileWidget(WidgetIds.Battery, metrics.BuildBatteryTile, metrics.ShowBattery)
         );
         widgets.Register(WidgetIds.Storage, () =>
-            new TileWidget(WidgetIds.Storage, BuildStorageTile, ShowStorage)
+            new TileWidget(WidgetIds.Storage, metrics.BuildStorageTile, metrics.ShowStorage)
         );
         widgets.Register(WidgetIds.Network, () =>
-            new TileWidget(WidgetIds.Network, BuildNetworkTile, ShowNetwork)
+            new TileWidget(WidgetIds.Network, metrics.BuildNetworkTile, metrics.ShowNetwork)
         );
         widgets.Register(WidgetIds.RecycleBin, () =>
-            new TileWidget(WidgetIds.RecycleBin, BuildRecycleBinTile, ShowRecycleBin)
+            new TileWidget(
+                WidgetIds.RecycleBin,
+                metrics.BuildRecycleBinTile,
+                metrics.ShowRecycleBin
+            )
         );
         widgets.Register(WidgetIds.Sound, () =>
             new TileWidget(WidgetIds.Sound, BuildSoundTile, ShowSound)

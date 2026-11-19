@@ -22,6 +22,14 @@ internal interface IDockHost
     void ShowPage(string id, string title, string description, UIElement body, bool wide = false);
     bool IsPageVisible(string id);
     bool Notify(string title, string message);
+    void Launch(string target);
+    void ShowMessage(string title, string message);
+    void Refresh();
+    void SetLivePanelUpdate(Action update);
+    nint WindowHandle { get; }
+    bool IsWidgetActive(string id);
+    void RegisterTick(Action tick);
+    void RunBackground(string key, Func<CancellationToken, Task> work);
     CancellationToken Lifetime { get; }
     bool Closing { get; }
 }

@@ -1,5 +1,6 @@
 using Brisa.Core;
 using Microsoft.UI.Xaml;
+using static Brisa.WinUI.MetricTiles;
 
 namespace Brisa.WinUI;
 
@@ -7,6 +8,7 @@ public sealed partial class MainWindow
 {
     (FrameworkElement, Action?) BuildTimerTile(Action open) =>
         BuildMetricTile(
+            this,
             Definition(WidgetIds.Timer),
             open,
             MetricShape.Plain,
@@ -21,6 +23,7 @@ public sealed partial class MainWindow
 
     (FrameworkElement, Action?) BuildStopwatchTile(Action open) =>
         BuildMetricTile(
+            this,
             Definition(WidgetIds.Stopwatch),
             open,
             MetricShape.Plain,
@@ -33,6 +36,7 @@ public sealed partial class MainWindow
 
     (FrameworkElement, Action?) BuildFocusTile(Action open) =>
         BuildMetricTile(
+            this,
             Definition(WidgetIds.Focus),
             open,
             MetricShape.CaptionSpacing,
@@ -45,6 +49,7 @@ public sealed partial class MainWindow
 
     (FrameworkElement, Action?) BuildTasksTile(Action open) =>
         BuildMetricTile(
+            this,
             Definition(WidgetIds.Tasks),
             open,
             MetricShape.Tasks,
