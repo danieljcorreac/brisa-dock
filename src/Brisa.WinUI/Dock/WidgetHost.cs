@@ -20,6 +20,9 @@ public sealed partial class MainWindow : IDockHost
 
     bool IDockHost.IsWidgetActive(string id) => widgets.IsActive(id);
 
+    bool IDockHost.QuietNow => QuietNow;
+    bool IDockHost.TrayActive => windowsIntegration?.TrayActive == true;
+
     void IDockHost.RegisterTick(Action tick) => featureTicks.Add(tick);
 
     void IDockHost.RunBackground(string key, Func<CancellationToken, Task> work) =>

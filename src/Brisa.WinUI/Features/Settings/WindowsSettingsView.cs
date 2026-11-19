@@ -45,7 +45,7 @@ public sealed partial class MainWindow
                 Deferred(() =>
                 {
                     RevealFromWindows();
-                    ShowTasks();
+                    tasksFeature.ShowTasks();
                 }),
                 Deferred(Close),
                 () =>
@@ -127,7 +127,7 @@ public sealed partial class MainWindow
             ("Organizar widgets", "\uE70F", () => Open(ShowOrder)),
             ("Añadir widgets", "\uE710", () => Open(ShowGallery)),
             ("", "", null),
-            ("Tareas", "\uE73E", () => Open(ShowTasks)),
+            ("Tareas", "\uE73E", () => Open(tasksFeature.ShowTasks)),
             ("Ajustes", "\uE713", () => Open(ShowSettings)),
             ("Calendario", "\uE787", () => Open(ShowCalendar)),
             ("", "", null),

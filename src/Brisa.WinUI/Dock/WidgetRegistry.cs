@@ -28,6 +28,8 @@ internal interface IDockHost
     void SetLivePanelUpdate(Action? update);
     nint WindowHandle { get; }
     bool IsWidgetActive(string id);
+    bool QuietNow { get; }
+    bool TrayActive { get; }
     void RegisterTick(Action tick);
     void RunBackground(string key, Func<CancellationToken, Task> work);
     CancellationToken Lifetime { get; }

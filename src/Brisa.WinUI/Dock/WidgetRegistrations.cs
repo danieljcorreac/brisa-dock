@@ -55,12 +55,8 @@ public sealed partial class MainWindow
         );
         widgets.Register(WidgetIds.Sound, () => soundFeature);
 
-        widgets.Register(WidgetIds.Notes, () =>
-            new TileWidget(WidgetIds.Notes, BuildNotesTile, ShowNotes)
-        );
-        widgets.Register(WidgetIds.Tasks, () =>
-            new TileWidget(WidgetIds.Tasks, BuildTasksTile, ShowTasks)
-        );
+        widgets.Register(WidgetIds.Notes, () => notesFeature);
+        widgets.Register(WidgetIds.Tasks, () => tasksFeature);
         widgets.Register(WidgetIds.Focus, () =>
             new TileWidget(WidgetIds.Focus, BuildFocusTile, ShowFocus)
         );

@@ -28,6 +28,8 @@ public sealed partial class MainWindow : Window
     readonly WeatherFeature weatherFeature;
     readonly MediaFeature mediaFeature;
     readonly SoundFeature soundFeature;
+    readonly TasksFeature tasksFeature;
+    readonly NotesFeature notesFeature;
     readonly StackPanel row = Ui.Stack(4, true);
     readonly WidgetRegistry widgets;
     readonly Dictionary<string, UsageSnapshot> usage = [];
@@ -67,6 +69,8 @@ public sealed partial class MainWindow : Window
         weatherFeature = new(this);
         mediaFeature = new(this);
         soundFeature = new(this);
+        tasksFeature = new(this);
+        notesFeature = new(this);
         RegisterWidgets();
         ApplyPreferences();
         countdown.Set(
@@ -594,6 +598,7 @@ public sealed partial class MainWindow : Window
             TickLocalWidgets();
             widgets.Tick(DateTimeOffset.Now, immediate);
             TickProductivity();
+            tasksFeature.Remind(DateTimeOffset.Now);
             if (panel?.AppWindow.IsVisible == true)
                 livePanelUpdate?.Invoke();
             TickCalendarReminders();

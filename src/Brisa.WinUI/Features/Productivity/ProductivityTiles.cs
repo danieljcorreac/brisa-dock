@@ -46,23 +46,4 @@ public sealed partial class MainWindow
                 caption.Text = focusSession.Phase == FocusPhase.Work ? "FOCO" : "DESCANSO";
             }
         );
-
-    (FrameworkElement, Action?) BuildTasksTile(Action open) =>
-        BuildMetricTile(
-            this,
-            Definition(WidgetIds.Tasks),
-            open,
-            MetricShape.Tasks,
-            (value, _, progress, _, _, _) =>
-            {
-                int total = settings.Tasks.Count(t => !t.Archived);
-                int done = settings.Tasks.Count(t => !t.Archived && t.Done);
-                value.Text = total == 0 ? "0" : $"{done}/{total}";
-                progress!.Set(
-                    total == 0 ? 0 : done * 100d / total,
-                    Ui.Light ? "#467C6C" : "#B8E5D4"
-                );
-                progress.Visibility = total == 0 ? Visibility.Collapsed : Visibility.Visible;
-            }
-        );
 }

@@ -20,7 +20,11 @@ public sealed partial class MainWindow
             root.KeyboardAccelerators.Add(shortcut);
         }
         Shortcut((VirtualKey)188, VirtualKeyModifiers.Control, ShowSettings);
-        Shortcut(VirtualKey.T, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, ShowTasks);
+        Shortcut(
+            VirtualKey.T,
+            VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift,
+            tasksFeature.ShowTasks
+        );
         Shortcut(
             VirtualKey.C,
             VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift,
