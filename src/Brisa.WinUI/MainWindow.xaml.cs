@@ -25,6 +25,7 @@ public sealed partial class MainWindow : Window
     readonly SystemStats stats = new();
     readonly StackPanel row = Ui.Stack(4, true);
     readonly Dictionary<string, Action> updates = [];
+    readonly WidgetRegistry widgets;
     readonly Dictionary<string, UsageSnapshot> usage = [];
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly CancellationTokenSource lifetime = new();
@@ -47,6 +48,7 @@ public sealed partial class MainWindow : Window
 
     public MainWindow(string? dataDirectory = null)
     {
+        widgets = new(definition => new LegacyWidget(this, definition));
         InitializeComponent();
         Title = "Brisa Dock";
         Native.SetAppIcon(this);
@@ -222,6 +224,7 @@ public sealed partial class MainWindow : Window
             dockBehavior?.Dispose();
             lifetime.Cancel();
             timer.Stop();
+            widgets.Dispose();
             panel?.Close();
         };
         AppWindow.Changed += (_, e) =>
@@ -299,6 +302,7 @@ public sealed partial class MainWindow : Window
         appMotionTargets.Clear();
         row.Children.Clear();
         updates.Clear();
+        widgets.BeginRebuild();
         appIndicators.Clear();
         editTargets.Clear();
         row.Spacing = settings.WidgetSpacing;
@@ -307,7 +311,7 @@ public sealed partial class MainWindow : Window
             var definition = WidgetCatalog.Find(id);
             if (definition == null)
                 continue;
-            var tile = BuildWidget(definition);
+            var tile = widgets.BuildTile(definition);
             if (editingDock)
                 tile = WidgetEditor(definition, tile);
             tile.Tag = id;
@@ -734,8 +738,7 @@ public sealed partial class MainWindow : Window
             foreach (var update in appIndicators)
                 update(foreground);
             TickLocalWidgets();
-            foreach (var action in updates.Values)
-                action();
+            widgets.Tick(DateTimeOffset.Now);
             TickProductivity();
             if (panel?.AppWindow.IsVisible == true)
                 livePanelUpdate?.Invoke();
