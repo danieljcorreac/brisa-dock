@@ -9,7 +9,10 @@ namespace Brisa.WinUI;
 
 internal sealed partial class UsageService
 {
-    readonly ClaudeDesktopDirectProvider claudeDirect = new();
+    readonly ClaudeDesktopDirectProvider claudeDirect = new(
+        null,
+        Brisa.Platform.ClaudeDesktopSessionReader.Read
+    );
     readonly UsagePollSchedule usageSchedule = new();
 
     internal static string UsageInk(string id, double percent) =>

@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Brisa.Core\Brisa.Core.csproj" />
+    <ProjectReference Include="..\Brisa.Windows\Brisa.Windows.csproj" />
     <Content Include="Assets\OpenAI.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\Licenses\*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

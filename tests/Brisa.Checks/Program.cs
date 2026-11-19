@@ -26,7 +26,10 @@ if (args.FirstOrDefault() == "github-update-probe")
 }
 if (args.Contains("desktop-direct-probe"))
 {
-    var direct = await new ClaudeDesktopDirectProvider().RefreshAsync(CancellationToken.None);
+    var direct = await new ClaudeDesktopDirectProvider(
+        null,
+        Brisa.Platform.ClaudeDesktopSessionReader.Read
+    ).RefreshAsync(CancellationToken.None);
     Console.WriteLine(
         JsonSerializer.Serialize(
             new

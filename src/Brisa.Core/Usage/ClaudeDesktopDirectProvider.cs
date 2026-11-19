@@ -17,8 +17,8 @@ public sealed class ClaudeDesktopDirectProvider : IUsageProvider
     string? identity;
 
     public ClaudeDesktopDirectProvider(
-        HttpClient? client = null,
-        Func<ClaudeDesktopCredential>? credential = null,
+        HttpClient? client,
+        Func<ClaudeDesktopCredential> credential,
         Func<DateTimeOffset>? clock = null
     )
     {
@@ -26,7 +26,7 @@ public sealed class ClaudeDesktopDirectProvider : IUsageProvider
             ?? new HttpClient(
                 new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }
             );
-        this.credential = credential ?? ClaudeDesktopSession.Read;
+        this.credential = credential;
         this.clock = clock ?? (() => DateTimeOffset.Now);
     }
 

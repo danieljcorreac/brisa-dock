@@ -10,6 +10,7 @@
     <Project Path="src/Brisa.Core/Brisa.Core.csproj" />
     <Project Path="src/Brisa.Usage/Brisa.Usage.csproj" />
     <Project Path="src/Brisa.WinUI/Brisa.WinUI.csproj" />
+    <Project Path="src/Brisa.Windows/Brisa.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Brisa.Checks/Brisa.Checks.csproj" />
