@@ -64,7 +64,7 @@ public sealed partial class MainWindow
                     RevealFromWindows();
                     ShowGallery();
                 }),
-                FlushSessionState,
+                sessions.FlushSessionState,
                 RefreshSystemAccessibility
             );
             windowsIntegration.TrayStateChanged += SyncTaskbarVisibility;

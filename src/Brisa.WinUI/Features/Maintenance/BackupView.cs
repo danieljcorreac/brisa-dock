@@ -54,7 +54,7 @@ public sealed partial class MainWindow
             var file = await PickForPanel(picker, () => picker.PickSaveFileAsync());
             if (file == null || closing)
                 return;
-            SaveSessionState(flush: true, propagateFailure: true);
+            sessions.SaveSessionState(flush: true, propagateFailure: true);
             await FileIO.WriteTextAsync(file, SettingsBackup.Export(settings));
             ShowMessage("Copia guardada", "Se ha guardado " + file.Name + ".");
         }
@@ -221,14 +221,10 @@ public sealed partial class MainWindow
         bool committed = false;
         try
         {
-            SaveSessionState(flush: true, propagateFailure: true);
+            sessions.SaveSessionState(flush: true, propagateFailure: true);
             SettingsBackup.RestoreToStore(store, settings, source);
             committed = true;
-            countdown.Set(
-                TimeSpan.FromSeconds(settings.TimerRemainingSeconds ?? settings.TimerSeconds)
-            );
-            focusSession = new(settings.Focus);
-            focusSession.Restore(settings.FocusState);
+            sessions.Restore();
             weatherFeature.RestoreCache();
             ApplyPreferences();
             SetSurface();

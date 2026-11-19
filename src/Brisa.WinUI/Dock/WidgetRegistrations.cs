@@ -58,13 +58,13 @@ public sealed partial class MainWindow
         widgets.Register(WidgetIds.Notes, () => notesFeature);
         widgets.Register(WidgetIds.Tasks, () => tasksFeature);
         widgets.Register(WidgetIds.Focus, () =>
-            new TileWidget(WidgetIds.Focus, BuildFocusTile, ShowFocus)
+            new TileWidget(WidgetIds.Focus, sessions.BuildFocusTile, sessions.ShowFocus)
         );
         widgets.Register(WidgetIds.Timer, () =>
-            new TileWidget(WidgetIds.Timer, BuildTimerTile, ShowTimer)
+            new TileWidget(WidgetIds.Timer, sessions.BuildTimerTile, sessions.ShowTimer)
         );
         widgets.Register(WidgetIds.Stopwatch, () =>
-            new TileWidget(WidgetIds.Stopwatch, BuildStopwatchTile, ShowStopwatch)
+            new TileWidget(WidgetIds.Stopwatch, sessions.BuildStopwatchTile, sessions.ShowStopwatch)
         );
 
         void Register(

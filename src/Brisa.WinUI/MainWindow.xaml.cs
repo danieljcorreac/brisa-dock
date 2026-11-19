@@ -30,6 +30,15 @@ public sealed partial class MainWindow : Window
     readonly SoundFeature soundFeature;
     readonly TasksFeature tasksFeature;
     readonly NotesFeature notesFeature;
+    readonly SessionFeature sessions;
+    bool QuietNow =>
+        AlertPolicy.IsQuiet(
+            DateTime.Now,
+            settings.QuietHours,
+            settings.QuietStart,
+            settings.QuietEnd
+        );
+
     readonly StackPanel row = Ui.Stack(4, true);
     readonly WidgetRegistry widgets;
     readonly Dictionary<string, UsageSnapshot> usage = [];
@@ -71,13 +80,10 @@ public sealed partial class MainWindow : Window
         soundFeature = new(this);
         tasksFeature = new(this);
         notesFeature = new(this);
+        sessions = new(this, PersistSessionCheckpoint);
+        sessions.Restore();
         RegisterWidgets();
         ApplyPreferences();
-        countdown.Set(
-            TimeSpan.FromSeconds(settings.TimerRemainingSeconds ?? settings.TimerSeconds)
-        );
-        focusSession = new(settings.Focus);
-        focusSession.Restore(settings.FocusState);
         usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "Conecta tu plan");
         usage[WidgetIds.Chatgpt] = UsageSnapshot.Empty(WidgetIds.Chatgpt, "Conecta tu plan");
         SetReviewQuotas();
@@ -224,7 +230,7 @@ public sealed partial class MainWindow : Window
             trayQuickMenu?.Dismiss();
             cancelWidgetDrag?.Invoke();
             StopEditorTransitions();
-            SaveSessionState();
+            sessions.SaveSessionState(flush: true);
             saves.Dispose();
             displayDebounce.Stop();
             reservation?.Dispose();
@@ -283,6 +289,22 @@ public sealed partial class MainWindow : Window
     {
         settings.PinnedOrder = PinnedLayout.Normalize(settings);
         saves.Queue(settings);
+    }
+
+    void PersistSessionCheckpoint(bool flush, bool propagateFailure)
+    {
+        try
+        {
+            saves.Queue(settings);
+            if (flush || closing)
+                saves.Flush();
+        }
+        catch (Exception e)
+            when (!propagateFailure && e is (IOException or UnauthorizedAccessException))
+        {
+            if (!closing)
+                ReportSaveFailure();
+        }
     }
 
     void ReportSaveFailure() =>
@@ -595,9 +617,9 @@ public sealed partial class MainWindow : Window
             var foreground = DesktopWindows.Foreground;
             foreach (var update in appIndicators)
                 update(foreground);
-            TickLocalWidgets();
+            sessions.TickLocalWidgets();
             widgets.Tick(DateTimeOffset.Now, immediate);
-            TickProductivity();
+            sessions.TickProductivity();
             tasksFeature.Remind(DateTimeOffset.Now);
             if (panel?.AppWindow.IsVisible == true)
                 livePanelUpdate?.Invoke();
