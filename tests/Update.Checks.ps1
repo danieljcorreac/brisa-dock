@@ -28,6 +28,8 @@ $data=Join-Path $target 'data\dock.json'; [IO.File]::WriteAllText($data,'{"Note"
 [IO.File]::WriteAllText((Join-Path $target 'unknown-user-file.txt'),'user file')
 $before=(Get-FileHash -LiteralPath (Join-Path $target 'BrisaDock.exe')).Hash
 $oldMarker=[IO.File]::ReadAllText((Join-Path $target 'brisa-install.json'))
+$cache = Join-Path $target 'data\dock-cache.json'
+[IO.File]::WriteAllText($cache, '{"QuotaHistory":[]}')
 $oldEnv=$env:BRISA_ISOLATED_TESTS
 try {
     $env:BRISA_ISOLATED_TESTS='1'; $failed=$false
@@ -41,10 +43,12 @@ $state=Read-BrisaInstall $target
 Check ([IO.File]::ReadAllText((Join-Path $target 'version-note.txt')) -eq 'second' -and $state.PreviousRecovery) 'Update records a recoverable prior installation'
 Check (!(Test-Path -LiteralPath (Join-Path $target 'obsolete-owned.dll')) -and (Test-Path -LiteralPath (Join-Path $target 'unknown-user-file.txt'))) 'Update removes obsolete owned files and preserves unknown user files'
 Check ((Test-Path -LiteralPath (Get-BrisaPath $target ($state.PreviousRecovery+'\data-before-update\dock.json'))) -and [IO.File]::ReadAllText($data) -like '*current user data*') 'Update creates a data copy without replacing live data'
+Check ([IO.File]::ReadAllText((Get-BrisaPath $target ($state.PreviousRecovery + '\data-before-update\dock-cache.json'))) -eq [IO.File]::ReadAllText($cache)) 'Recovery includes the optional cache'
 [IO.File]::WriteAllText($data,'{"Note":"edited after update"}')
 & (Join-Path $target 'maintenance/Restore-Brisa.ps1') -Destination $target
 Check ([IO.File]::ReadAllText((Join-Path $target 'version-note.txt')) -eq 'first' -and (Test-Path -LiteralPath (Join-Path $target 'obsolete-owned.dll')) -and !(Test-Path -LiteralPath (Join-Path $target 'new-owned.dll'))) 'Rollback restores old owned files and removes newly added files'
 Check ([IO.File]::ReadAllText($data) -like '*edited after update*' -and (Test-Path -LiteralPath (Join-Path $target 'unknown-user-file.txt'))) 'Rollback keeps edits made after the update'
+Check ([IO.File]::ReadAllText($cache) -eq '{"QuotaHistory":[]}') 'Rollback preserves the live cache'
 & (Join-Path $target 'maintenance/Restore-Brisa.ps1') -Destination $target
 Check ([IO.File]::ReadAllText((Join-Path $target 'version-note.txt')) -eq 'second') 'Rollback itself remains reversible'
 $saved=[IO.File]::ReadAllText((Join-Path $second 'version-note.txt')); [IO.File]::WriteAllText((Join-Path $second 'version-note.txt'),'tampered')

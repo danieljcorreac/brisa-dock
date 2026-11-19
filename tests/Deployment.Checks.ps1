@@ -18,7 +18,9 @@ try { $linkTarget=$shell.CreateShortcut((Join-Path $shortcuts 'Brisa Dock.lnk'))
 finally { [Runtime.InteropServices.Marshal]::ReleaseComObject($shell) | Out-Null }
 Check ($linkTarget -eq (Join-Path $target 'BrisaDock.exe')) 'Start shortcut points at the isolated installation'
 $data=Join-Path $target 'data\dock.json'
+$cache=Join-Path $target 'data\dock-cache.json'
 [IO.File]::WriteAllText($data,'{"Version":2,"Note":"preserve-fixture"}')
+[IO.File]::WriteAllText($cache,'{"QuotaHistory":[]}')
 [IO.File]::WriteAllText((Join-Path $target 'user-file.txt'),'preserve-unknown-file')
 $svg=Join-Path $target 'Assets\OpenAI.svg'
 [IO.File]::WriteAllText($svg,'old-asset-fixture')
@@ -33,6 +35,7 @@ Check ((Get-FileHash -LiteralPath $svg).Hash -eq (Get-FileHash -LiteralPath (Joi
 Check (@(Get-ChildItem -LiteralPath $target -Directory -Force | Where-Object Name -like '.brisa-stage-*').Count -eq 0) 'Staging directories are removed after success and failure'
 & (Join-Path $target 'maintenance/Uninstall-Brisa.ps1')
 Check (!(Test-Path -LiteralPath (Join-Path $target 'BrisaDock.exe')) -and (Test-Path -LiteralPath $data) -and (Test-Path -LiteralPath (Join-Path $target 'user-file.txt')) -and !(Test-Path -LiteralPath (Join-Path $shortcuts 'Brisa Dock.lnk'))) 'Uninstall removes owned binaries and shortcut while retaining data and unknown files'
+Check ([IO.File]::ReadAllText($cache) -eq '{"QuotaHistory":[]}') 'Update and uninstall preserve the local cache'
 & $installer -Destination $target -SourceDirectory $SourceDirectory -ShortcutDirectory $shortcuts -NoRegistration -NoDataImport
 Check ((Test-Path -LiteralPath (Join-Path $target 'BrisaDock.exe')) -and [IO.File]::ReadAllText($data) -like '*preserve-fixture*') 'Reinstall recognizes the preserved installation and retains its data'
 & (Join-Path $target 'maintenance/Uninstall-Brisa.ps1')

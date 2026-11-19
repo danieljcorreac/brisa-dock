@@ -1,16 +1,43 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Brisa.Core;
 
 public class SettingsStore(string directory)
 {
+    public const string CacheFileName = "dock-cache.json";
+    static readonly JsonSerializerOptions cacheOptions = new() { WriteIndented = true };
+    static readonly JsonSerializerOptions settingsOptions = new()
+    {
+        WriteIndented = true,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        {
+            Modifiers =
+            {
+                info =>
+                {
+                    if (info.Type == typeof(DockSettings))
+                        foreach (var property in info.Properties)
+                            if (
+                                property.Name
+                                is nameof(DockSettings.QuotaHistory)
+                                    or nameof(DockSettings.WeatherCache)
+                            )
+                                property.ShouldSerialize = static (_, _) => false;
+                },
+            },
+        },
+    };
+
     string? lastSerialized;
+    string? lastCache;
     public string DirectoryPath { get; } = Path.GetFullPath(directory);
     public string? Warning { get; private set; }
 
     public DockSettings Load()
     {
         lastSerialized = null;
+        lastCache = null;
         var path = Path.Combine(DirectoryPath, "dock.json");
         try
         {
@@ -19,6 +46,7 @@ public class SettingsStore(string directory)
                 var input = File.ReadAllText(path);
                 var value = JsonSerializer.Deserialize<DockSettings>(input)
                     ?? throw new JsonException();
+                LoadCache(value);
                 value.Normalize();
                 lastSerialized = input;
                 return value;
@@ -35,6 +63,7 @@ public class SettingsStore(string directory)
                 );
                 if (previous != null)
                 {
+                    LoadCache(previous);
                     previous.Normalize();
                     Warning =
                         "Se recuperó la última copia de tus ajustes. El archivo dañado se conservará antes de guardar.";
@@ -47,14 +76,80 @@ public class SettingsStore(string directory)
         return new();
     }
 
+    void LoadCache(DockSettings settings)
+    {
+        var path = Path.Combine(DirectoryPath, CacheFileName);
+        bool existing = true;
+        try
+        {
+            var input = File.ReadAllText(path);
+            var cache = JsonSerializer.Deserialize<SettingsCache>(input)
+                ?? throw new JsonException();
+            settings.WeatherCache = cache.WeatherCache;
+            settings.QuotaHistory = cache.QuotaHistory ?? [];
+            lastCache = input;
+        }
+        catch (FileNotFoundException)
+        {
+            existing = false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            existing = false;
+        }
+        catch (Exception error)
+            when (error is JsonException or IOException or UnauthorizedAccessException)
+        {
+            ReportCacheError(error);
+            settings.WeatherCache = null;
+            settings.QuotaHistory = [];
+        }
+        if (!existing && (settings.WeatherCache != null || settings.QuotaHistory is { Count: > 0 }))
+        {
+            try
+            {
+                SaveCache(SerializeCache(settings));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // The original dock file keeps the legacy values until a later save succeeds.
+                ReportCacheError(error);
+            }
+        }
+    }
+
+    static void ReportCacheError(Exception error) =>
+        System.Diagnostics.Trace.TraceWarning("Settings cache: {0}", error.GetType().Name);
+
     public void Save(DockSettings settings) => SaveSerialized(Serialize(settings));
 
-    internal static string Serialize(DockSettings settings) =>
-        JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+    internal sealed record Snapshot(string Settings, string Cache);
 
-    internal void SaveSerialized(string serialized)
+    internal static Snapshot Serialize(DockSettings settings) =>
+        new(JsonSerializer.Serialize(settings, settingsOptions), SerializeCache(settings));
+
+    static string SerializeCache(DockSettings settings) =>
+        JsonSerializer.Serialize(
+            new SettingsCache(settings.WeatherCache, settings.QuotaHistory),
+            cacheOptions
+        );
+
+    sealed record SettingsCache(WeatherCache? WeatherCache, List<QuotaSample>? QuotaHistory);
+
+    void SaveCache(string serialized)
+    {
+        var path = Path.Combine(DirectoryPath, CacheFileName);
+        if (lastCache == serialized && File.Exists(path))
+            return;
+        WriteAtomic(path, serialized);
+        lastCache = serialized;
+    }
+
+    internal void SaveSerialized(Snapshot snapshot)
     {
         Directory.CreateDirectory(DirectoryPath);
+        SaveCache(snapshot.Cache);
+        string serialized = snapshot.Settings;
         var path = Path.Combine(DirectoryPath, "dock.json");
         if (File.Exists(path))
         {
@@ -72,10 +167,15 @@ public class SettingsStore(string directory)
             else
                 File.Copy(path, path + ".previous", true);
         }
+        WriteAtomic(path, serialized);
+        lastSerialized = serialized;
+        Warning = null;
+    }
+
+    static void WriteAtomic(string path, string serialized)
+    {
         var temp = path + ".tmp";
         File.WriteAllText(temp, serialized);
         File.Move(temp, path, true);
-        lastSerialized = serialized;
-        Warning = null;
     }
 }

@@ -10,7 +10,7 @@ if (!$SourceDirectory) {
 }
 $package=Read-BrisaPackage ([IO.Path]::GetFullPath($SourceDirectory))
 Check ($null -ne $package) 'Distribution has a complete verified package manifest'
-Check (@($package.Files | Where-Object { $_ -match '(?i)(^|[\\/])(data|qa-data|recovery|auth\.json|credentials\.json)([\\/]|$)|\.(pdb|pfx|pem|key|log|jsonl)$' }).Count -eq 0) 'Distribution excludes account data, signing keys, debug symbols and diagnostics'
+Check (@($package.Files | Where-Object { $_ -match '(?i)(^|[\\/])(data|qa-data|recovery|auth\.json|credentials\.json|dock-cache\.json)([\\/]|$)|\.(pdb|pfx|pem|key|log|jsonl)$' }).Count -eq 0) 'Distribution excludes account data, signing keys, debug symbols and diagnostics'
 $version=([xml](Get-Content (Join-Path $repo 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
 $notes=& (Join-Path $repo 'scripts/Get-ReleaseNotes.ps1') -Version $version
 Check (($notes -join "`n") -match '(?m)^### (Added|Changed|Fixed|Removed|Security|Deprecated)\r?$') 'Version has curated changelog notes'

@@ -27,7 +27,7 @@ function Assert-BrisaClosed([string]$Root) {
 function Assert-BrisaPayloadName([string]$Relative) {
     $parts = $Relative.Replace('/','\').Split('\')
     if ([IO.Path]::IsPathRooted($Relative) -or @($parts | Where-Object { $_ -in @('','.','..') -or $_ -match '[:\x00-\x1f]' }).Count -gt 0 -or $parts[0] -in @('data','recovery')) { throw 'Disallowed package path.' }
-    if ($Relative -like '.brisa*' -or $Relative -match '^(data|recovery|qa[^\\/]*|\.brisa[^\\/]*)[\\/]' -or $Relative -in @('brisa-install.json','brisa-package.json') -or $Relative -match '^brisa-.*\.(json|jsonl|log)(\.previous)?$') { throw 'The package contains a data or diagnostic path.' }
+    if ($Relative -like '.brisa*' -or $Relative -match '^(data|recovery|qa[^\\/]*|\.brisa[^\\/]*)[\\/]' -or $Relative -in @('brisa-install.json','brisa-package.json') -or $Relative -match '(^|[\\/])dock-cache\.json$' -or $Relative -match '^brisa-.*\.(json|jsonl|log)(\.previous)?$') { throw 'The package contains a data or diagnostic path.' }
 }
 function Read-BrisaPackage([string]$Root) {
     $manifestPath = Get-BrisaPath $Root 'brisa-package.json'

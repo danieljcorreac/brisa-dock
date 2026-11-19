@@ -70,10 +70,15 @@ try {
             $previous.Hashes.PSObject.Properties[$relative].Value = (Get-FileHash -LiteralPath $priorFile -Algorithm SHA256).Hash
         }
     }
-    if ($null -ne $old -and (Test-Path -LiteralPath (Get-BrisaPath $target 'data\dock.json'))) {
-        $dataSnapshot = Get-BrisaPath $recovery 'data-before-update\dock.json'
-        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dataSnapshot)) | Out-Null
-        Copy-Item -LiteralPath (Get-BrisaPath $target 'data\dock.json') -Destination $dataSnapshot
+    if ($null -ne $old) {
+        foreach ($name in 'dock.json', 'dock-cache.json') {
+            $userFile = Get-BrisaPath $target "data\$name"
+            if (Test-Path -LiteralPath $userFile -PathType Leaf) {
+                $dataSnapshot = Get-BrisaPath $recovery "data-before-update\$name"
+                [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dataSnapshot)) | Out-Null
+                Copy-Item -LiteralPath $userFile -Destination $dataSnapshot
+            }
+        }
     }
     foreach ($relative in $package.Keys) {
         $output = Get-BrisaPath $stage $relative

@@ -11,7 +11,7 @@
 
 See [layout](LAYOUT.md) for the feature directories and generated files.
 
-`SettingsStore` owns local persistence. `SettingsSaveQueue` receives serialized snapshots on the UI thread, coalesces writes off that thread, and flushes before close, lifecycle checkpoints, backup operations and maintenance. `SettingsBackup` validates portable backups and preserves the installation's connections during restore. Updates and rollback handle application payloads separately from user data.
+`SettingsStore` owns local persistence. Preferences stay in `dock.json`; replaceable quota history and weather cache move to `dock-cache.json` beside it. Legacy inline caches are copied on load before the next settings write drops the inline fields. `SettingsSaveQueue` receives serialized snapshots on the UI thread, coalesces writes off that thread, and flushes before close, lifecycle checkpoints, backup operations and maintenance. `SettingsBackup` keeps both preference and cache values in portable backups and preserves the installation's connections during restore. Updates and rollback handle application payloads separately from user data.
 
 `WidgetRegistrations` composes `IDockWidget` tile factories over `IDockHost`. `WidgetRegistry` tracks active tiles and applies cadence only to scheduled updates; explicit refreshes run immediately. It isolates recoverable build, tick and tile-to-panel failures, and records tick timings by widget. See the [widget guide](WIDGETS.md) for composition and lifecycle.
 

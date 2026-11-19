@@ -8,7 +8,7 @@ public sealed class SettingsSaveQueue : IDisposable
     readonly Action<Exception> onFailure;
     readonly TimeSpan delay;
     readonly Timer timer;
-    string? pending;
+    SettingsStore.Snapshot? pending;
     long queuedAt;
     bool disposed;
 
@@ -67,7 +67,7 @@ public sealed class SettingsSaveQueue : IDisposable
 
     void WritePending()
     {
-        string? snapshot;
+        SettingsStore.Snapshot? snapshot;
         lock (gate)
             snapshot = pending;
         if (snapshot == null)

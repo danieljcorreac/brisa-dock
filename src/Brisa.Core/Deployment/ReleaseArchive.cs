@@ -59,6 +59,7 @@ public static class ReleaseArchive
             {
                 "brisa-install.json",
                 "dock.json",
+                SettingsStore.CacheFileName,
                 "auth.json",
                 "credentials.json",
                 "claude-usage.json",
