@@ -238,7 +238,7 @@ internal static partial class Ui
         button.IsEnabledChanged += (_, _) => button.Opacity = button.IsEnabled ? 1 : .45;
         AutomationProperties.SetName(button, name);
         ToolTipService.SetToolTip(button, name);
-        button.Click += (_, _) => action();
+        button.Click += (_, _) => ((App)Application.Current).RunUiAction(action);
         return button;
     }
 

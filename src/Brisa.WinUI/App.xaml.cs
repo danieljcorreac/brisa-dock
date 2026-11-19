@@ -1,4 +1,5 @@
 using System.IO;
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 
 namespace Brisa.WinUI;
@@ -7,6 +8,33 @@ public partial class App : Application
 {
     MainWindow? window;
     Mutex? singleton;
+    readonly UiFailureBudget uiFailures = new(TimeProvider.System);
+    bool exiting;
+
+    internal void RunUiAction(Action action)
+    {
+        if (exiting)
+            return;
+        try
+        {
+            action();
+        }
+        catch (Exception error) when (UiFailureBudget.IsRecoverable(error))
+        {
+            BackgroundDiagnostics.Record("ui-button", error);
+            if (!uiFailures.Record())
+                return;
+            exiting = true;
+            try
+            {
+                window?.FlushBeforeUiFailureExit();
+            }
+            finally
+            {
+                Exit();
+            }
+        }
+    }
 
     public App()
     {

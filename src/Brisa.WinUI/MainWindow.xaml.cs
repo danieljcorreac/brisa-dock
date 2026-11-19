@@ -305,6 +305,8 @@ public sealed partial class MainWindow : Window
 
     void QueueSettingsChange() => saves.Queue(settings);
 
+    internal void FlushBeforeUiFailureExit() => sessions.SaveSessionState(flush: true);
+
     void PersistSessionCheckpoint(bool flush, bool propagateFailure)
     {
         try
