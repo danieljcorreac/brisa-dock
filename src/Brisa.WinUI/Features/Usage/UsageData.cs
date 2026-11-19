@@ -1,0 +1,229 @@
+using Brisa.Core;
+
+namespace Brisa.WinUI;
+
+internal sealed class UsageData
+{
+    readonly IDockSettings preferences;
+    readonly IDockNotifications notifications;
+    readonly IDockWork work;
+    readonly string directoryPath;
+    readonly TimeProvider time;
+    DockSettings settings => preferences.Settings;
+
+    public event Action? CodexLoading;
+    public event Action? ReadingsChanged;
+
+    public UsageData(
+        IDockSettings preferences,
+        IDockNotifications notifications,
+        IDockWork work,
+        string directoryPath,
+        TimeProvider time
+    )
+    {
+        this.preferences = preferences;
+        this.notifications = notifications;
+        this.work = work;
+        this.directoryPath = directoryPath;
+        this.time = time;
+        usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "Conecta tu plan");
+        usage[WidgetIds.Chatgpt] = UsageSnapshot.Empty(WidgetIds.Chatgpt, "Conecta tu plan");
+    }
+
+    public UsageSnapshot this[string id]
+    {
+        get => usage[id];
+        set => usage[id] = value;
+    }
+
+    public void ResetPoll() => lastAiPoll = DateTimeOffset.MinValue;
+
+    public void Poll()
+    {
+        if (time.GetLocalNow() - lastAiPoll > TimeSpan.FromSeconds(5))
+            work.RunBackground("usage", _ => RefreshAsync());
+    }
+
+    readonly ClaudeDesktopDirectProvider claudeDirect = new(
+        null,
+        Brisa.Platform.ClaudeDesktopSessionReader.Read
+    );
+    readonly UsagePollSchedule usageSchedule = new();
+    readonly Dictionary<string, UsageSnapshot> usage = [];
+    readonly SemaphoreSlim usageGate = new(1, 1);
+    DateTimeOffset lastAiPoll = DateTimeOffset.MinValue;
+
+    public async Task RefreshAsync(bool force = false, string? provider = null)
+    {
+        if (LaunchOptions.Current.ReviewFixtures)
+        {
+            lastAiPoll = time.GetLocalNow();
+            return;
+        }
+        if (work.Closing || !await usageGate.WaitAsync(0))
+            return;
+        try
+        {
+            lastAiPoll = time.GetLocalNow();
+            bool changed = false;
+            if (
+                (provider == null || provider == WidgetIds.Claude)
+                && (
+                    work.IsWidgetActive(WidgetIds.Claude)
+                    || work.IsWidgetActive(WidgetIds.AiLimits)
+                    || force
+                )
+            )
+            {
+                ClaudeSource source = settings.ClaudeSource;
+                bool direct = settings.ClaudeDesktopDirect;
+                string key = "claude:" + source + ":" + direct;
+                if (source == ClaudeSource.Off)
+                {
+                    if (usage[WidgetIds.Claude].State != ConnectionState.Disconnected)
+                    {
+                        usage[WidgetIds.Claude] = UsageSnapshot.Empty(
+                            WidgetIds.Claude,
+                            "Lectura de Claude desactivada."
+                        );
+                        changed = true;
+                    }
+                }
+                else if (
+                    usageSchedule.TryStart(
+                        key,
+                        time.GetLocalNow(),
+                        TimeSpan.FromSeconds(source == ClaudeSource.Desktop && direct ? 300 : 30),
+                        force
+                    )
+                )
+                {
+                    try
+                    {
+                        var claude = source switch
+                        {
+                            ClaudeSource.Desktop when direct => await claudeDirect.RefreshAsync(
+                                work.Lifetime
+                            ),
+                            ClaudeSource.Desktop => await new ClaudeDesktopProvider().RefreshAsync(
+                                work.Lifetime
+                            ),
+                            _ => await new ClaudeFileProvider(directoryPath).RefreshAsync(
+                                work.Lifetime
+                            ),
+                        };
+                        if (source == ClaudeSource.Desktop && direct)
+                            usageSchedule.SetAutomaticDue(key, claudeDirect.NextAttemptAt);
+                        if (
+                            source == settings.ClaudeSource
+                            && direct == settings.ClaudeDesktopDirect
+                        )
+                        {
+                            usage[WidgetIds.Claude] = claude;
+                            changed = true;
+                        }
+                        else
+                            lastAiPoll = DateTimeOffset.MinValue;
+                    }
+                    finally
+                    {
+                        usageSchedule.Complete(key);
+                    }
+                }
+            }
+            string codexKey = "chatgpt:" + settings.CodexExecutable;
+            if (
+                (provider == null || provider == WidgetIds.Chatgpt)
+                && settings.CodexEnabled
+                && (
+                    work.IsWidgetActive(WidgetIds.Chatgpt)
+                    || work.IsWidgetActive(WidgetIds.AiLimits)
+                    || force
+                )
+                && usageSchedule.TryStart(
+                    codexKey,
+                    time.GetLocalNow(),
+                    TimeSpan.FromMinutes(5),
+                    force
+                )
+            )
+            {
+                string? executable = settings.CodexExecutable;
+                try
+                {
+                    usage[WidgetIds.Chatgpt] = usage[WidgetIds.Chatgpt] with
+                    {
+                        State = ConnectionState.Loading,
+                        Message = "Consultando mediante Codex CLI…",
+                    };
+                    CodexLoading?.Invoke();
+                    var result = await new CodexUsageProvider(executable).RefreshAsync(
+                        work.Lifetime
+                    );
+                    if (settings.CodexEnabled && settings.CodexExecutable == executable)
+                    {
+                        usage[WidgetIds.Chatgpt] = result;
+                        changed = true;
+                    }
+                }
+                finally
+                {
+                    usageSchedule.Complete(codexKey);
+                }
+            }
+            if (work.Closing || !changed)
+                return;
+            RecordUsage();
+            ReadingsChanged?.Invoke();
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            usageGate.Release();
+        }
+    }
+
+    void RecordUsage()
+    {
+        bool changed = false;
+        var now = time.GetLocalNow();
+        foreach (var snapshot in usage.Values)
+        {
+            changed |= UsageHistory.Append(settings.QuotaHistory, snapshot, now);
+            if (
+                !settings.QuotaAlerts
+                || notifications.QuietNow
+                || !notifications.TrayActive
+                || snapshot.WithFreshness(now).State != ConnectionState.Connected
+            )
+                continue;
+            foreach (
+                var window in snapshot.Windows.Where(w =>
+                    w.ResetsAt.HasValue
+                    && !w.Expired(now)
+                    && w.UsedPercent >= settings.QuotaAlertPercent
+                )
+            )
+            {
+                string key = UsageHistory.AlertKey(snapshot.ProviderId, window);
+                if (settings.QuotaAlerted.Contains(key))
+                    continue;
+                if (
+                    !notifications.Notify(
+                        "Cuota de "
+                            + (snapshot.ProviderId == WidgetIds.Claude ? "Claude" : "Codex"),
+                        $"{window.Label}: {window.UsedPercent:0}% utilizado."
+                    )
+                )
+                    continue;
+                settings.QuotaAlerted.Add(key);
+                changed = true;
+            }
+        }
+        if (settings.QuotaAlerted.Count > 100)
+            settings.QuotaAlerted.RemoveRange(0, settings.QuotaAlerted.Count - 100);
+        if (changed)
+            preferences.Save();
+    }
+}

@@ -6,14 +6,11 @@ internal sealed partial class UsageService
 {
     readonly IDockSettings preferences;
     readonly IDockPanels panels;
-    readonly IDockNotifications notifications;
     readonly IDockWork work;
     readonly IDockWindow windowServices;
     readonly IDockTiles tiles;
     readonly string directoryPath;
-    readonly Dictionary<string, UsageSnapshot> usage = [];
-    readonly SemaphoreSlim usageGate = new(1, 1);
-    DateTimeOffset lastAiPoll = DateTimeOffset.MinValue;
+    readonly UsageData data;
     DockSettings settings => preferences.Settings;
 
     public UsageService(
@@ -28,26 +25,39 @@ internal sealed partial class UsageService
     {
         this.preferences = preferences;
         this.panels = panels;
-        this.notifications = notifications;
         this.work = work;
         this.windowServices = windowServices;
         this.tiles = tiles;
         this.directoryPath = directoryPath;
-        usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "Conecta tu plan");
-        usage[WidgetIds.Chatgpt] = UsageSnapshot.Empty(WidgetIds.Chatgpt, "Conecta tu plan");
+        data = new(preferences, notifications, work, directoryPath, TimeProvider.System);
+        data.CodexLoading += () =>
+        {
+            work.Refresh();
+            if (panels.IsPageVisible(PageIds.Chatgpt))
+                ShowUsage(WidgetIds.Chatgpt);
+        };
+        data.ReadingsChanged += () =>
+        {
+            work.Refresh();
+            if (panels.IsPageVisible(PageIds.Claude))
+                ShowUsage(WidgetIds.Claude);
+            else if (panels.IsPageVisible(PageIds.Chatgpt))
+                ShowUsage(WidgetIds.Chatgpt);
+            else if (panels.IsPageVisible(PageIds.AiLimits))
+                ShowAggregateUsage();
+        };
     }
 
     public UsageSnapshot this[string id]
     {
-        get => usage[id];
-        set => usage[id] = value;
+        get => data[id];
+        set => data[id] = value;
     }
 
-    public void ResetPoll() => lastAiPoll = DateTimeOffset.MinValue;
+    public void ResetPoll() => data.ResetPoll();
 
-    public void Poll()
-    {
-        if (DateTimeOffset.Now - lastAiPoll > TimeSpan.FromSeconds(5))
-            work.RunBackground("usage", _ => RefreshUsageAsync());
-    }
+    public void Poll() => data.Poll();
+
+    Task RefreshUsageAsync(bool force = false, string? provider = null) =>
+        data.RefreshAsync(force, provider);
 }

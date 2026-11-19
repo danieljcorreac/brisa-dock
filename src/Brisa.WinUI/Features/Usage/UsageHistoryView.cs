@@ -12,49 +12,6 @@ internal sealed partial class UsageService
     string quotaHistoryProvider = WidgetIds.Claude;
     public string QuotaHistoryProvider => quotaHistoryProvider;
 
-    void RecordUsage()
-    {
-        bool changed = false;
-        var now = DateTimeOffset.Now;
-        foreach (var snapshot in usage.Values)
-        {
-            changed |= UsageHistory.Append(settings.QuotaHistory, snapshot, now);
-            if (
-                !settings.QuotaAlerts
-                || notifications.QuietNow
-                || !notifications.TrayActive
-                || snapshot.WithFreshness(now).State != ConnectionState.Connected
-            )
-                continue;
-            foreach (
-                var window in snapshot.Windows.Where(w =>
-                    w.ResetsAt.HasValue
-                    && !w.Expired(now)
-                    && w.UsedPercent >= settings.QuotaAlertPercent
-                )
-            )
-            {
-                string key = UsageHistory.AlertKey(snapshot.ProviderId, window);
-                if (settings.QuotaAlerted.Contains(key))
-                    continue;
-                if (
-                    !notifications.Notify(
-                        "Cuota de "
-                            + (snapshot.ProviderId == WidgetIds.Claude ? "Claude" : "Codex"),
-                        $"{window.Label}: {window.UsedPercent:0}% utilizado."
-                    )
-                )
-                    continue;
-                settings.QuotaAlerted.Add(key);
-                changed = true;
-            }
-        }
-        if (settings.QuotaAlerted.Count > 100)
-            settings.QuotaAlerted.RemoveRange(0, settings.QuotaAlerted.Count - 100);
-        if (changed)
-            preferences.Save();
-    }
-
     public void ShowUsageHistory(string provider)
     {
         quotaHistoryProvider = provider;

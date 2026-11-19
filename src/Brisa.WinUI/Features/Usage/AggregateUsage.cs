@@ -57,7 +57,7 @@ internal sealed partial class UsageService
         {
             foreach (var (id, cells) in numbers)
             {
-                var snapshot = usage[id].WithFreshness(DateTimeOffset.Now);
+                var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
                 var windows = new[]
                 {
                     snapshot.Windows.FirstOrDefault(w => w.DurationMinutes == 300),
@@ -97,7 +97,7 @@ internal sealed partial class UsageService
             }
         )
         {
-            var snapshot = usage[id].WithFreshness(DateTimeOffset.Now);
+            var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
             var content = Ui.Stack(8);
             content.Children.Add(Ui.Text(name, 20, bold: true));
             content.Children.Add(Ui.Text(snapshot.Message, 12, Ui.MutedColor));

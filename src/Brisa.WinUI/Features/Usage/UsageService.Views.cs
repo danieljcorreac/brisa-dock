@@ -9,12 +9,6 @@ namespace Brisa.WinUI;
 
 internal sealed partial class UsageService
 {
-    readonly ClaudeDesktopDirectProvider claudeDirect = new(
-        null,
-        Brisa.Platform.ClaudeDesktopSessionReader.Read
-    );
-    readonly UsagePollSchedule usageSchedule = new();
-
     internal static string UsageInk(string id, double percent) =>
         Ui.HighContrast ? Ui.Accent
         : percent >= 85
@@ -110,7 +104,7 @@ internal sealed partial class UsageService
         IReadOnlyList<QuotaWindow>? lastWindowsReference = null;
         void Update()
         {
-            var snapshot = usage[id].WithFreshness(DateTimeOffset.Now);
+            var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
             if (
                 displayedState == snapshot.State
                 && ReferenceEquals(lastWindowsReference, snapshot.Windows)
@@ -186,7 +180,7 @@ internal sealed partial class UsageService
 
     public void ShowUsage(string id)
     {
-        var snapshot = usage[id].WithFreshness(DateTimeOffset.Now);
+        var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
         var body = Ui.Stack(12);
         string accent = id == WidgetIds.Claude ? "#EAB494" : "#A8DECE";
         var state = snapshot.State switch
@@ -302,7 +296,7 @@ internal sealed partial class UsageService
                     Ui.Button("Desconectar de Brisa", "Desconectar cuota de Codex", () =>
                     {
                         settings.CodexEnabled = false;
-                        usage[id] = UsageSnapshot.Empty(id, "Conecta tu plan");
+                        data[id] = UsageSnapshot.Empty(id, "Conecta tu plan");
                         preferences.Save();
                         work.Refresh();
                         ShowUsage(id);
@@ -331,13 +325,13 @@ internal sealed partial class UsageService
             void SelectSource(ClaudeSource source)
             {
                 settings.ClaudeSource = source;
-                usage[id] = UsageSnapshot.Empty(
+                data[id] = UsageSnapshot.Empty(
                     id,
                     source == ClaudeSource.Off
                         ? "Lectura de Claude desactivada."
                         : "Comprobando la fuente elegida…"
                 );
-                lastAiPoll = DateTimeOffset.MinValue;
+                data.ResetPoll();
                 preferences.Save();
                 work.Refresh();
                 ShowUsage(id);
@@ -493,144 +487,6 @@ internal sealed partial class UsageService
         );
     }
 
-    async Task RefreshUsageAsync(bool force = false, string? provider = null)
-    {
-        if (LaunchOptions.Current.ReviewFixtures)
-        {
-            lastAiPoll = DateTimeOffset.Now;
-            return;
-        }
-        if (work.Closing || !await usageGate.WaitAsync(0))
-            return;
-        try
-        {
-            lastAiPoll = DateTimeOffset.Now;
-            bool changed = false;
-            if (
-                (provider == null || provider == WidgetIds.Claude)
-                && (
-                    work.IsWidgetActive(WidgetIds.Claude)
-                    || work.IsWidgetActive(WidgetIds.AiLimits)
-                    || force
-                )
-            )
-            {
-                ClaudeSource source = settings.ClaudeSource;
-                bool direct = settings.ClaudeDesktopDirect;
-                string key = "claude:" + source + ":" + direct;
-                if (source == ClaudeSource.Off)
-                {
-                    if (usage[WidgetIds.Claude].State != ConnectionState.Disconnected)
-                    {
-                        usage[WidgetIds.Claude] = UsageSnapshot.Empty(
-                            WidgetIds.Claude,
-                            "Lectura de Claude desactivada."
-                        );
-                        changed = true;
-                    }
-                }
-                else if (
-                    usageSchedule.TryStart(
-                        key,
-                        DateTimeOffset.Now,
-                        TimeSpan.FromSeconds(source == ClaudeSource.Desktop && direct ? 300 : 30),
-                        force
-                    )
-                )
-                {
-                    try
-                    {
-                        var claude = source switch
-                        {
-                            ClaudeSource.Desktop when direct => await claudeDirect.RefreshAsync(
-                                work.Lifetime
-                            ),
-                            ClaudeSource.Desktop => await new ClaudeDesktopProvider().RefreshAsync(
-                                work.Lifetime
-                            ),
-                            _ => await new ClaudeFileProvider(directoryPath).RefreshAsync(
-                                work.Lifetime
-                            ),
-                        };
-                        if (source == ClaudeSource.Desktop && direct)
-                            usageSchedule.SetAutomaticDue(key, claudeDirect.NextAttemptAt);
-                        if (
-                            source == settings.ClaudeSource
-                            && direct == settings.ClaudeDesktopDirect
-                        )
-                        {
-                            usage[WidgetIds.Claude] = claude;
-                            changed = true;
-                        }
-                        else
-                            lastAiPoll = DateTimeOffset.MinValue;
-                    }
-                    finally
-                    {
-                        usageSchedule.Complete(key);
-                    }
-                }
-            }
-            string codexKey = "chatgpt:" + settings.CodexExecutable;
-            if (
-                (provider == null || provider == WidgetIds.Chatgpt)
-                && settings.CodexEnabled
-                && (
-                    work.IsWidgetActive(WidgetIds.Chatgpt)
-                    || work.IsWidgetActive(WidgetIds.AiLimits)
-                    || force
-                )
-                && usageSchedule.TryStart(
-                    codexKey,
-                    DateTimeOffset.Now,
-                    TimeSpan.FromMinutes(5),
-                    force
-                )
-            )
-            {
-                string? executable = settings.CodexExecutable;
-                try
-                {
-                    usage[WidgetIds.Chatgpt] = usage[WidgetIds.Chatgpt] with
-                    {
-                        State = ConnectionState.Loading,
-                        Message = "Consultando mediante Codex CLI…",
-                    };
-                    work.Refresh();
-                    if (panels.IsPageVisible(PageIds.Chatgpt))
-                        ShowUsage(WidgetIds.Chatgpt);
-                    var result = await new CodexUsageProvider(executable).RefreshAsync(
-                        work.Lifetime
-                    );
-                    if (settings.CodexEnabled && settings.CodexExecutable == executable)
-                    {
-                        usage[WidgetIds.Chatgpt] = result;
-                        changed = true;
-                    }
-                }
-                finally
-                {
-                    usageSchedule.Complete(codexKey);
-                }
-            }
-            if (work.Closing || !changed)
-                return;
-            RecordUsage();
-            work.Refresh();
-            if (panels.IsPageVisible(PageIds.Claude))
-                ShowUsage(WidgetIds.Claude);
-            else if (panels.IsPageVisible(PageIds.Chatgpt))
-                ShowUsage(WidgetIds.Chatgpt);
-            else if (panels.IsPageVisible(PageIds.AiLimits))
-                ShowAggregateUsage();
-        }
-        catch (OperationCanceledException) { }
-        finally
-        {
-            usageGate.Release();
-        }
-    }
-
     public void ShowClaudeDirectConsent()
     {
         var body = Ui.Stack(12);
@@ -662,12 +518,12 @@ internal sealed partial class UsageService
                 {
                     settings.ClaudeSource = ClaudeSource.Desktop;
                     settings.ClaudeDesktopDirect = true;
-                    usage[WidgetIds.Claude] = UsageSnapshot.Empty(
+                    data[WidgetIds.Claude] = UsageSnapshot.Empty(
                         WidgetIds.Claude,
                         "Consultando cuotas…"
                     );
                     preferences.Save();
-                    lastAiPoll = DateTimeOffset.MinValue;
+                    data.ResetPoll();
                     _ = RefreshUsageAsync(true, WidgetIds.Claude);
                     ShowUsage(WidgetIds.Claude);
                 },
