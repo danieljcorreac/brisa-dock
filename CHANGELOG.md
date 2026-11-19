@@ -5,6 +5,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 ## [Unreleased]
 
 ### Changed
+- Ship the Claude Code quota bridge as a smaller self-contained executable without changing its cache format.
 - Isolate tile build and refresh failures so a failing widget does not interrupt the other tiles.
 - Include per-widget refresh timings in local health diagnostics and split deployment checks into independent scenarios.
 - Register dock tiles through a single composition point, with per-widget refresh cadence and in-place updates for the applications tile.
