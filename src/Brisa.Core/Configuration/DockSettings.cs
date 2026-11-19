@@ -1,6 +1,6 @@
 namespace Brisa.Core;
 
-public class DockSettings
+public partial class DockSettings
 {
     public int Version { get; set; } = 2;
 
