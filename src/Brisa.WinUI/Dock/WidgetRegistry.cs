@@ -34,7 +34,7 @@ internal sealed class WidgetRegistry : IDisposable
         public double MaxMs;
     }
 
-    readonly Dictionary<string, Func<IDockWidget>> factories = new(StringComparer.Ordinal);
+    readonly WidgetFactories<IDockWidget> factories = new(WidgetCatalog.All);
     readonly Dictionary<string, IDockWidget> instances = new(StringComparer.Ordinal);
     readonly Dictionary<string, TickHealth> health = new(StringComparer.Ordinal);
     readonly List<IDockWidget> active = [];
@@ -43,19 +43,9 @@ internal sealed class WidgetRegistry : IDisposable
     readonly WidgetCadence cadence = new();
     readonly long origin = Stopwatch.GetTimestamp();
 
-    public void Register(string id, Func<IDockWidget> factory)
-    {
-        if (WidgetCatalog.Find(id) == null)
-            throw new InvalidOperationException($"Unknown widget factory '{id}'.");
-        factories.Add(id, factory);
-    }
+    public void Register(string id, Func<IDockWidget> factory) => factories.Register(id, factory);
 
-    public void ValidateRegistration()
-    {
-        foreach (var descriptor in WidgetCatalog.All)
-            if (!factories.ContainsKey(descriptor.Id))
-                throw new InvalidOperationException($"No widget factory for '{descriptor.Id}'.");
-    }
+    public void ValidateRegistration() => factories.ValidateRegistration();
 
     public void BeginRebuild()
     {
@@ -83,7 +73,7 @@ internal sealed class WidgetRegistry : IDisposable
         {
             if (!instances.TryGetValue(id, out var widget))
             {
-                widget = factories[id]();
+                widget = factories.Create(id);
                 if (!StringComparer.Ordinal.Equals(widget.Id, id))
                 {
                     widget.Dispose();

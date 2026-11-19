@@ -6,6 +6,49 @@ namespace Brisa.Tests;
 public sealed class WidgetCatalogTests
 {
     [Fact]
+    public void A_catalog_of_200_definitions_does_not_create_inactive_widgets()
+    {
+        var catalog = Enumerable
+            .Range(1, 200)
+            .Select(i => new WidgetDefinition(
+                $"fixture-{i}",
+                "Fixture",
+                "Fixture",
+                "Fixture",
+                "?",
+                80
+            ))
+            .ToArray();
+        var factories = new WidgetFactories<string>(catalog);
+        var created = new List<string>();
+        foreach (var definition in catalog)
+            factories.Register(definition.Id, () =>
+            {
+                created.Add(definition.Id);
+                return definition.Id;
+            });
+
+        factories.ValidateRegistration();
+        Assert.Empty(created);
+        Assert.Equal("fixture-200", factories.Create("fixture-200"));
+        Assert.Equal("fixture-200", Assert.Single(created));
+    }
+
+    [Fact]
+    public void A_factory_must_have_a_catalog_entry()
+    {
+        var factories = new WidgetFactories<string>(WidgetCatalog.All);
+        Assert.Throws<InvalidOperationException>(() => factories.Register("fixture", () => ""));
+    }
+
+    [Fact]
+    public void A_catalog_entry_must_have_a_factory()
+    {
+        var factories = new WidgetFactories<string>(WidgetCatalog.All);
+        Assert.Throws<InvalidOperationException>(factories.ValidateRegistration);
+    }
+
+    [Fact]
     public void Descriptors_have_unique_ids_and_valid_presentation_data()
     {
         Assert.Equal(
