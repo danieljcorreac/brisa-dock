@@ -7,8 +7,13 @@ using Windows.UI;
 
 namespace Brisa.WinUI;
 
-internal static class Ui
+internal static partial class Ui
 {
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"\b(chatgpt|claude|codex|cpu|ram|ia|windows|brisa|open-meteo)\b"
+    )]
+    private static partial System.Text.RegularExpressions.Regex ContextNamePattern();
+
     public const double DockTileHeight = 64;
     public static bool HighContrast { get; set; }
 
@@ -159,11 +164,8 @@ internal static class Ui
         string value = description.ToLower(
             System.Globalization.CultureInfo.GetCultureInfo("es-ES")
         );
-        value = System.Text.RegularExpressions.Regex.Replace(
-            value,
-            @"\b(chatgpt|claude|codex|cpu|ram|ia|windows|brisa|open-meteo)\b",
-            m =>
-                m.Value switch
+        value = ContextNamePattern()
+            .Replace(value, m => m.Value switch
                 {
                     "chatgpt" => "ChatGPT",
                     "claude" => "Claude",
@@ -174,8 +176,7 @@ internal static class Ui
                     "windows" => "Windows",
                     "brisa" => "Brisa",
                     _ => "Open-Meteo",
-                }
-        );
+                });
         return value.Length == 0 ? "" : char.ToUpper(value[0]) + value[1..];
     }
 

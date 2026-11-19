@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace Brisa.Core;
 
-public sealed record GitHubUpdate(
+public sealed partial record GitHubUpdate(
     string Version,
     long AssetId,
     long Size,
@@ -14,6 +14,12 @@ public sealed record GitHubUpdate(
     string Notes
 )
 {
+    [GeneratedRegex(@"^v\d+\.\d+\.\d+$")]
+    private static partial Regex ReleaseTagPattern();
+
+    [GeneratedRegex(@"^sha256:[a-fA-F0-9]{64}$")]
+    private static partial Regex DigestPattern();
+
     public const string Repository = "danieljcorreac/brisa-dock";
     public string ReleaseUrl => $"https://github.com/{Repository}/releases/tag/v{Version}";
 
@@ -47,8 +53,7 @@ public sealed record GitHubUpdate(
             return null;
         string tag = root.GetProperty("tag_name").GetString() ?? "";
         if (
-            !Regex.IsMatch(tag, @"^v\d+\.\d+\.\d+$")
-            || !System.Version.TryParse(tag[1..], out var version)
+            !ReleaseTagPattern().IsMatch(tag) || !System.Version.TryParse(tag[1..], out var version)
         )
             throw new InvalidDataException("La versión publicada no es válida.");
         if (version <= new Version(current.Major, current.Minor, Math.Max(0, current.Build)))
@@ -69,7 +74,7 @@ public sealed record GitHubUpdate(
         if (
             id <= 0
             || size is <= 0 or > 268435456
-            || !Regex.IsMatch(digest, @"^sha256:[a-fA-F0-9]{64}$")
+            || !DigestPattern().IsMatch(digest)
             || asset.GetProperty("state").GetString() != "uploaded"
         )
             throw new InvalidDataException(

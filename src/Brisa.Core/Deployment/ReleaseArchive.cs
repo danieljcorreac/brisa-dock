@@ -7,8 +7,11 @@ namespace Brisa.Core;
 
 public sealed record ReleaseArchiveInfo(string Version, int FileCount, string ManifestSha256);
 
-public static class ReleaseArchive
+public static partial class ReleaseArchive
 {
+    [GeneratedRegex("^[0-9a-fA-F]{64}$")]
+    private static partial Regex ManifestHashPattern();
+
     const long MaxExpandedBytes = 1024L * 1024 * 1024;
     const long MaxEntryBytes = 256L * 1024 * 1024;
 
@@ -174,7 +177,7 @@ public static class ReleaseArchive
                 || !entries.TryGetValue(name, out var entry)
                 || !manifest.Hashes.TryGetValue(file, out string? hash)
                 || hash == null
-                || !Regex.IsMatch(hash, "^[0-9a-fA-F]{64}$")
+                || !ManifestHashPattern().IsMatch(hash)
                 || !Hash(entry).Equals(hash, StringComparison.OrdinalIgnoreCase)
             )
                 throw new InvalidDataException("Los archivos no coinciden con el manifiesto.");
