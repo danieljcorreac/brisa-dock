@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       RELEASE_VERSION: ${{ inputs.version }}
     steps:
@@ -53,6 +55,12 @@ jobs:
           ./tests/Update.Checks.ps1 -SourceDirectory $build -BaselineDirectory $build
           ./tests/Deployment.Checks.ps1 -SourceDirectory $build
           ./tests/Distribution.Checks.ps1 -RequireRelease
+      - name: Attest the ZIP and installer
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            artifacts/releases/${{ inputs.version }}/Brisa-${{ inputs.version }}-win-x64.zip
+            artifacts/releases/${{ inputs.version }}/Brisa-Setup-${{ inputs.version }}-win-x64.exe
       - name: Create draft Release
         shell: pwsh
         env:
