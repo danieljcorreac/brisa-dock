@@ -10,6 +10,7 @@
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="..\..\src\Brisa.Core\Brisa.Core.csproj" />
+    <ProjectReference Include="..\..\src\Brisa.Bridge\Brisa.Bridge.csproj" />
     <ProjectReference Include="..\Brisa.Checks\Brisa.Checks.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <Target Name="CopyCodexFixture" AfterTargets="Build">
