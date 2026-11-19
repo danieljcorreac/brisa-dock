@@ -27,9 +27,9 @@ tests/
 docs/
 ```
 
-WinUI features are grouped into Applications, Appearance, Maintenance, Productivity, Settings, System and Usage. Shared UI belongs in `UI`, native adapters in `Platform`, and the dock's interaction code in `Dock`. WinUI feature files contribute to the same partial `MainWindow`; moving a file does not create a new runtime component or settings identity.
+WinUI features are grouped into Applications, Appearance, Maintenance, Productivity, Settings, System and Usage. Shared UI belongs in `UI`, native adapters in `Platform`, and the dock's interaction code and widget composition in `Dock`. Add a widget through `WidgetCatalog`, its implementation in the relevant feature folder, and `WidgetRegistrations`. Some panels and shared feature state remain `MainWindow` partials; moving files does not rename persisted identifiers.
 
-Core folders group related pure models and services. They retain the `Brisa.Core` namespace. The application uses `Brisa.WinUI`; the executable name remains `BrisaDock.exe`.
+Core folders group related pure models and services, including settings persistence under `Configuration` and quota models and parsing under `Usage`. They retain the `Brisa.Core` namespace. The application uses `Brisa.WinUI`; the executable name remains `BrisaDock.exe`. `tests/Brisa.Tests` runs logic tests; `tests/Brisa.Checks` holds subprocess fixtures and opt-in probes.
 
 ## Generated and private directories
 

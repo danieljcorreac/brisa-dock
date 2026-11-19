@@ -4,13 +4,16 @@
 - `src/Brisa.WinUI`: dock, feature panels, shared UI, diagnostics and Windows/Shell/audio adapters. `App` and `MainWindow` are the entry points.
 - `src/Brisa.Bridge`: Claude Code statusLine bridge that writes local usage snapshots.
 - `tools/Brisa.Setup`: per-user setup with an embedded, validated archive and no account credentials.
-- `tests/Brisa.Checks`: logic checks and simulated upstream providers.
+- `tests/Brisa.Tests`: xUnit Core cases with deterministic fixtures for upstream providers and persistence.
+- `tests/Brisa.Checks`: diagnostic probes and the simulated Codex subprocess.
 - `tests/*.Checks.ps1`: isolated installation, update, rollback and distribution verification.
 - `scripts`: build and release orchestration; deployment sources live in `scripts/deployment`.
 
 See [layout](LAYOUT.md) for the feature directories and generated files.
 
-`SettingsStore` owns local state. `SettingsBackup` validates portable backups and preserves the installation's connections during restore. Updates and rollback handle application payloads separately from user data.
+`SettingsStore` owns local persistence. `SettingsSaveQueue` receives serialized snapshots on the UI thread, coalesces writes off that thread, and flushes before close, lifecycle checkpoints, backup operations and maintenance. `SettingsBackup` validates portable backups and preserves the installation's connections during restore. Updates and rollback handle application payloads separately from user data.
+
+`WidgetRegistrations` composes `IDockWidget` tile factories over `IDockHost` and the existing feature views. `WidgetRegistry` tracks the active tiles and dispatches their updates; `MainWindow` owns window geometry, editing and panel navigation. Shared features such as the calendar are independent of whether their tile is visible. Running-window refreshes replace only the applications tile and remeasure the dock.
 
 `Ui`, `QuotaMeter` and `PanelAnchor` centralize presentation and navigation positioning. Background sources cannot duplicate in-flight work; usage providers have separate polling budgets. Old snapshots never become invented zero-percent readings.
 

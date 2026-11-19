@@ -4,7 +4,10 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
-No additional changes recorded.
+### Changed
+- Register dock tiles through a single composition point, with per-widget refresh cadence and in-place updates for the applications tile.
+- Coalesce settings writes while preserving the existing file format and synchronous recovery checkpoints.
+- Pin C# formatting and run the Core suite with xUnit through `dotnet test`.
 
 ## [0.17.7] - 2026-11-19
 
