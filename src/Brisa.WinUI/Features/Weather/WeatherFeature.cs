@@ -67,29 +67,14 @@ internal sealed class WeatherFeature : IDockWidget
     public FrameworkElement BuildTile(Action openPanel)
     {
         var d = Definition(WidgetIds.Weather);
-        var stack = Ui.Stack(2);
-        stack.Width = d.Width - 12;
-        stack.HorizontalAlignment = HorizontalAlignment.Center;
-        var value = Ui.Text("", 18, bold: true);
-        value.TextAlignment = TextAlignment.Center;
-        value.TextWrapping = TextWrapping.NoWrap;
-        value.HorizontalAlignment = HorizontalAlignment.Center;
-        var caption = Ui.Text(d.Name.ToUpperInvariant(), 10, Ui.MutedColor);
-        caption.CharacterSpacing = 100;
-        caption.Height = 14;
-        caption.TextWrapping = TextWrapping.NoWrap;
-        caption.MaxWidth = d.Width - 12;
-        caption.TextTrimming = TextTrimming.CharacterEllipsis;
-        caption.TextAlignment = TextAlignment.Center;
-        caption.HorizontalAlignment = HorizontalAlignment.Center;
-        var face = new Grid { Height = 34, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var tile = new CaptionedTile(d, spacedCaption: true);
+        var value = tile.Value;
+        var caption = tile.Caption;
         var weatherFace = Ui.Stack(5, true);
         weatherFace.HorizontalAlignment = HorizontalAlignment.Center;
         weatherFace.Children.Add(Ui.Glyph("\uE753", 20, Ui.Light ? "#987122" : "#E8CE8A"));
         weatherFace.Children.Add(value);
-        face.Children.Add(weatherFace);
-        stack.Children.Add(face);
-        stack.Children.Add(caption);
+        tile.Face.Children.Add(weatherFace);
         void Update()
         {
             var next = weather != null ? $"{weather.Temperature:0}\u00b0" : "";
@@ -102,7 +87,7 @@ internal sealed class WeatherFeature : IDockWidget
                     : "ELIGE CIUDAD";
         }
         updateTile = Update;
-        return tiles.Tile(stack, d.Name, openPanel, d.Width);
+        return tiles.Tile(tile.Body, d.Name, openPanel, d.Width);
     }
 
     async Task RefreshWeatherAsync()

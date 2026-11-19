@@ -41,15 +41,10 @@ internal sealed class SimpleWidget(
     public FrameworkElement BuildTile(Action openPanel)
     {
         previous = null;
-        var stack = Ui.Stack(2);
-        stack.Width = definition.Width - 12;
-        stack.HorizontalAlignment = HorizontalAlignment.Center;
-        var face = new Grid { Height = 34, HorizontalAlignment = HorizontalAlignment.Stretch };
-        value = Ui.Text("", 18, bold: true);
-        value.TextAlignment = TextAlignment.Center;
-        value.TextWrapping = TextWrapping.NoWrap;
-        value.HorizontalAlignment = HorizontalAlignment.Center;
-        face.Children.Add(glyph ? Ui.Glyph(definition.Glyph, 23) : value);
+        var tile = new CaptionedTile(definition, spacedCaption: clock);
+        value = tile.Value;
+        caption = tile.Caption;
+        tile.Face.Children.Add(glyph ? Ui.Glyph(definition.Glyph, 23) : value);
         if (meter)
         {
             progress = new QuotaMeter(0, 3, Ink)
@@ -58,20 +53,9 @@ internal sealed class SimpleWidget(
                 VerticalAlignment = VerticalAlignment.Bottom,
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
-            face.Children.Add(progress);
+            tile.Face.Children.Add(progress);
         }
-        caption = Ui.Text(definition.Name.ToUpperInvariant(), 10, Ui.MutedColor);
-        if (clock)
-            caption.CharacterSpacing = 100;
-        caption.Height = 14;
-        caption.TextWrapping = TextWrapping.NoWrap;
-        caption.TextAlignment = TextAlignment.Center;
-        caption.HorizontalAlignment = HorizontalAlignment.Center;
-        caption.MaxWidth = definition.Width - 12;
-        caption.TextTrimming = TextTrimming.CharacterEllipsis;
-        stack.Children.Add(face);
-        stack.Children.Add(caption);
-        return tiles.Tile(stack, definition.Name, openPanel, definition.Width);
+        return tiles.Tile(tile.Body, definition.Name, openPanel, definition.Width);
     }
 
     static string Ink => Ui.MetricAccent;
