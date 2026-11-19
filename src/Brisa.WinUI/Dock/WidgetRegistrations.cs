@@ -5,9 +5,6 @@ namespace Brisa.WinUI;
 
 public sealed partial class MainWindow
 {
-    (Microsoft.UI.Xaml.FrameworkElement, Action?) BuildSoundTile(Action open) =>
-        BuildMetricTile(this, Definition(WidgetIds.Sound), open, MetricShape.Sound, null);
-
     void RegisterWidgets()
     {
         widgets.Register(WidgetIds.Apps, () =>
@@ -31,9 +28,7 @@ public sealed partial class MainWindow
             new TileWidget(WidgetIds.AiLimits, BuildAggregateUsageTile, ShowAggregateUsage)
         );
         widgets.Register(WidgetIds.Weather, () => weatherFeature);
-        widgets.Register(WidgetIds.Music, () =>
-            new TileWidget(WidgetIds.Music, BuildMusicTile, ShowMusic)
-        );
+        widgets.Register(WidgetIds.Music, () => mediaFeature);
         widgets.Register(WidgetIds.System, () => new SystemWidget(this, stats, metrics.ShowSystem));
 
         widgets.Register(WidgetIds.Cpu, () =>
@@ -58,9 +53,7 @@ public sealed partial class MainWindow
                 metrics.ShowRecycleBin
             )
         );
-        widgets.Register(WidgetIds.Sound, () =>
-            new TileWidget(WidgetIds.Sound, BuildSoundTile, ShowSound)
-        );
+        widgets.Register(WidgetIds.Sound, () => soundFeature);
 
         widgets.Register(WidgetIds.Notes, () =>
             new TileWidget(WidgetIds.Notes, BuildNotesTile, ShowNotes)

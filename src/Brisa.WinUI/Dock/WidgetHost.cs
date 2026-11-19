@@ -16,7 +16,7 @@ public sealed partial class MainWindow : IDockHost
 
     void IDockHost.Refresh() => Tick();
 
-    void IDockHost.SetLivePanelUpdate(Action update) => livePanelUpdate = update;
+    void IDockHost.SetLivePanelUpdate(Action? update) => livePanelUpdate = update;
 
     bool IDockHost.IsWidgetActive(string id) => widgets.IsActive(id);
 

@@ -25,7 +25,7 @@ internal interface IDockHost
     void Launch(string target);
     void ShowMessage(string title, string message);
     void Refresh();
-    void SetLivePanelUpdate(Action update);
+    void SetLivePanelUpdate(Action? update);
     nint WindowHandle { get; }
     bool IsWidgetActive(string id);
     void RegisterTick(Action tick);

@@ -5,9 +5,28 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Brisa.WinUI;
 
-public sealed partial class MainWindow
+internal sealed class SoundFeature(IDockHost host) : IDockWidget
 {
     string? soundOutput;
+
+    public string Id => WidgetIds.Sound;
+
+    public FrameworkElement BuildTile() =>
+        MetricTiles
+            .BuildMetricTile(
+                host,
+                MetricTiles.Definition(Id),
+                OpenPanel,
+                MetricTiles.MetricShape.Sound,
+                null
+            )
+            .Tile;
+
+    public void OpenPanel() => RenderSoundMixer();
+
+    public void Tick(DateTimeOffset now) { }
+
+    public void Dispose() { }
 
     void RenderSoundMixer()
     {
@@ -263,11 +282,16 @@ public sealed partial class MainWindow
                     Ui.Button(
                         "Salida predeterminada y ajustes ↗",
                         "Abrir ajustes de sonido de Windows",
-                        () => Launch("ms-settings:sound")
+                        () => host.Launch("ms-settings:sound")
                     )
                 );
-                ShowPage(PageIds.Sound, "A tu volumen", "SALIDAS · MEZCLADOR · EN DIRECTO", body);
-                livePanelUpdate = Update;
+                host.ShowPage(
+                    PageIds.Sound,
+                    "A tu volumen",
+                    "SALIDAS · MEZCLADOR · EN DIRECTO",
+                    body
+                );
+                host.SetLivePanelUpdate(Update);
                 return;
             }
         }
@@ -280,9 +304,9 @@ public sealed partial class MainWindow
         body.Children.Add(Ui.Button("Actualizar", "Actualizar audio", RenderSoundMixer));
         body.Children.Add(
             Ui.Button("Ajustes de sonido ↗", "Abrir ajustes de sonido", () =>
-                Launch("ms-settings:sound")
+                host.Launch("ms-settings:sound")
             )
         );
-        ShowPage(PageIds.Sound, "A tu volumen", "SONIDO", body);
+        host.ShowPage(PageIds.Sound, "A tu volumen", "SONIDO", body);
     }
 }

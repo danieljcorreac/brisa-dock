@@ -301,9 +301,4 @@ public sealed partial class MainWindow
         AddCalendarEvents(body);
         ShowPage(PageIds.Calendar, "Hoy", "TU DÍA, DE UN VISTAZO", body);
     }
-
-    void ShowSound()
-    {
-        RenderSoundMixer();
-    }
 }

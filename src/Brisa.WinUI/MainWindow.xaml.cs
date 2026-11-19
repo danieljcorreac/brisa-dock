@@ -26,6 +26,8 @@ public sealed partial class MainWindow : Window
     readonly SystemStats stats = new();
     readonly SystemMetricsFeature metrics;
     readonly WeatherFeature weatherFeature;
+    readonly MediaFeature mediaFeature;
+    readonly SoundFeature soundFeature;
     readonly StackPanel row = Ui.Stack(4, true);
     readonly WidgetRegistry widgets;
     readonly Dictionary<string, UsageSnapshot> usage = [];
@@ -63,6 +65,8 @@ public sealed partial class MainWindow : Window
             }));
         metrics = new(this, stats);
         weatherFeature = new(this);
+        mediaFeature = new(this);
+        soundFeature = new(this);
         RegisterWidgets();
         ApplyPreferences();
         countdown.Set(
@@ -203,8 +207,6 @@ public sealed partial class MainWindow : Window
             PollReleaseUpdates();
             if (widgets.IsActive(WidgetIds.Apps) && !editingDock)
                 _ = background.RunAsync(WidgetIds.Apps, _ => RefreshAppsAsync(), lifetime.Token);
-            if (widgets.IsActive(WidgetIds.Music))
-                _ = background.RunAsync("media", _ => RefreshMediaAsync(), lifetime.Token);
             if (DateTimeOffset.Now - lastAiPoll > TimeSpan.FromSeconds(5))
                 _ = background.RunAsync("usage", _ => RefreshUsageAsync(), lifetime.Token);
             foreach (var featureTick in featureTicks)
