@@ -5,7 +5,7 @@ using Windows.Storage.Pickers;
 
 namespace Brisa.WinUI;
 
-public sealed partial class MainWindow
+internal sealed partial class CalendarFeature
 {
     async void ImportCalendar()
     {
@@ -13,13 +13,13 @@ public sealed partial class MainWindow
         picker.FileTypeFilter.Add(".ics");
         try
         {
-            var file = await PickForPanel(picker, () => picker.PickSingleFileAsync());
-            if (file == null || closing)
+            var file = await host.PickForPanel(picker, () => picker.PickSingleFileAsync());
+            if (file == null || host.Closing)
                 return;
             if ((await file.GetBasicPropertiesAsync()).Size > ICalendar.MaxBytes)
                 throw new InvalidDataException();
             var import = ICalendar.Parse(await FileIO.ReadTextAsync(file));
-            if (closing)
+            if (host.Closing)
                 return;
             var body = Ui.Stack(12);
             body.Children.Add(Ui.Text(file.Name, 18, bold: true));
@@ -49,15 +49,15 @@ public sealed partial class MainWindow
                     try
                     {
                         var result = ICalendar.Merge(settings.Events, import.Events);
-                        Save();
-                        ShowMessage(
+                        host.Save();
+                        host.ShowMessage(
                             "Calendario importado",
                             $"{result.Added} eventos añadidos y {result.Updated} actualizados. Los eventos existentes conservan su archivo y preferencias de aviso."
                         );
                     }
                     catch (InvalidDataException e)
                     {
-                        ShowMessage("No se pudo importar", e.Message);
+                        host.ShowMessage("No se pudo importar", e.Message);
                     }
                 },
                 true
@@ -65,7 +65,7 @@ public sealed partial class MainWindow
             apply.IsEnabled = import.Events.Count > 0;
             body.Children.Add(apply);
             body.Children.Add(Ui.Button("Cancelar", "Cancelar importación", ShowCalendar));
-            ShowPage(PageIds.CalendarImport, "Revisar calendario", "IMPORTACIÓN LOCAL", body);
+            host.ShowPage(PageIds.CalendarImport, "Revisar calendario", "IMPORTACIÓN LOCAL", body);
         }
         catch (Exception e)
             when (e
@@ -75,7 +75,7 @@ public sealed partial class MainWindow
                         or System.Runtime.InteropServices.COMException
             )
         {
-            ShowMessage(
+            host.ShowMessage(
                 "Calendario no válido",
                 "Elige un archivo .ics completo de hasta 5 MB. No se modificaron tus eventos."
             );
@@ -92,11 +92,11 @@ public sealed partial class MainWindow
         picker.FileTypeChoices.Add("Calendario iCalendar", new List<string> { ".ics" });
         try
         {
-            var file = await PickForPanel(picker, () => picker.PickSaveFileAsync());
-            if (file == null || closing)
+            var file = await host.PickForPanel(picker, () => picker.PickSaveFileAsync());
+            if (file == null || host.Closing)
                 return;
             await FileIO.WriteTextAsync(file, ICalendar.Export(settings.Events));
-            ShowMessage(
+            host.ShowMessage(
                 "Calendario exportado",
                 "Se guardaron los eventos activos en "
                     + file.Name
@@ -110,7 +110,10 @@ public sealed partial class MainWindow
                         or System.Runtime.InteropServices.COMException
             )
         {
-            ShowMessage("No se pudo exportar", "Elige una carpeta que permita guardar archivos.");
+            host.ShowMessage(
+                "No se pudo exportar",
+                "Elige una carpeta que permita guardar archivos."
+            );
         }
     }
 }

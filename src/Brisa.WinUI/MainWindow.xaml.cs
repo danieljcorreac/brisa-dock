@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
     readonly TasksFeature tasksFeature;
     readonly NotesFeature notesFeature;
     readonly SessionFeature sessions;
+    readonly CalendarFeature calendarFeature;
     bool QuietNow =>
         AlertPolicy.IsQuiet(
             DateTime.Now,
@@ -82,6 +83,7 @@ public sealed partial class MainWindow : Window
         notesFeature = new(this);
         sessions = new(this, PersistSessionCheckpoint);
         sessions.Restore();
+        calendarFeature = new(this);
         RegisterWidgets();
         ApplyPreferences();
         usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "Conecta tu plan");
@@ -623,7 +625,7 @@ public sealed partial class MainWindow : Window
             tasksFeature.Remind(DateTimeOffset.Now);
             if (panel?.AppWindow.IsVisible == true)
                 livePanelUpdate?.Invoke();
-            TickCalendarReminders();
+            calendarFeature.TickCalendarReminders();
         }
         finally
         {

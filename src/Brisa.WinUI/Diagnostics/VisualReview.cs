@@ -163,7 +163,7 @@ public sealed partial class MainWindow
             metrics.ShowSystem,
             metrics.ShowBattery,
             soundFeature.OpenPanel,
-            ShowCalendar,
+            calendarFeature.ShowCalendar,
             tasksFeature.ShowTasks,
             notesFeature.ShowNotes,
             sessions.ShowFocus,
@@ -175,8 +175,8 @@ public sealed partial class MainWindow
             () => ShowProgress(WidgetIds.DayProgress),
             () => ShowProgress(WidgetIds.MonthProgress),
             () => ShowProgress(WidgetIds.YearProgress),
-            ShowCalendar,
-            ShowCalendar,
+            calendarFeature.ShowCalendar,
+            calendarFeature.ShowCalendar,
             ShowWorldTime,
             metrics.ShowStorage,
             metrics.ShowNetwork,
@@ -201,9 +201,9 @@ public sealed partial class MainWindow
             ShowRecoveryBackups,
             ShowAccessibilityPreferences,
             () => tasksFeature.ShowTaskEditor(settings.Tasks[0].Id),
-            () => ShowEventEditor(null),
-            ShowCalendarSeries,
-            ShowArchivedEvents,
+            () => calendarFeature.ShowEventEditor(null),
+            calendarFeature.ShowCalendarSeries,
+            calendarFeature.ShowArchivedEvents,
             () => ShowGroupEditor(null),
             ShowClaudeDirectConsent,
             ShowClaudeSetup,
@@ -225,9 +225,9 @@ public sealed partial class MainWindow
             ReviewGroup,
             () => ShowGroupEditor("review-group"),
             ReviewSeries,
-            () => ShowOccurrenceChanges("review-series"),
+            () => calendarFeature.ShowOccurrenceChanges("review-series"),
             ReviewOccurrence,
-            ShowArchivedEvents,
+            calendarFeature.ShowArchivedEvents,
         ];
         reviewIndex = (reviewIndex + 1) % reviewPages.Length;
         activeAnchor = null;
@@ -273,7 +273,7 @@ public sealed partial class MainWindow
                 Archived: true
             )
         );
-        ShowCalendarSeries();
+        calendarFeature.ShowCalendarSeries();
     }
 
     void ReviewOccurrence()
@@ -286,6 +286,6 @@ public sealed partial class MainWindow
             )
             .FirstOrDefault();
         if (occurrence != null)
-            ShowEventEditor("review-series", occurrence);
+            calendarFeature.ShowEventEditor("review-series", occurrence);
     }
 }

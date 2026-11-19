@@ -10,6 +10,12 @@ public sealed partial class MainWindow : IDockHost
 
     nint IDockHost.WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(this);
 
+    Task<T?> IDockHost.PickForPanel<T>(
+        object picker,
+        Func<Windows.Foundation.IAsyncOperation<T>> choose
+    )
+        where T : class => PickForPanel(picker, choose);
+
     void IDockHost.Launch(string target) => Launch(target);
 
     void IDockHost.ShowMessage(string title, string message) => ShowMessage(title, message);

@@ -90,12 +90,12 @@ public sealed partial class MainWindow
 
         Register(
             WidgetIds.Clock,
-            ShowCalendar,
+            calendarFeature.ShowCalendar,
             now => SimpleWidget.Clock(settings, now),
             clock: true
         );
-        Register(WidgetIds.Date, ShowCalendar, SimpleWidget.Date);
-        Register(WidgetIds.DayNumber, ShowCalendar, SimpleWidget.DayNumber);
+        Register(WidgetIds.Date, calendarFeature.ShowCalendar, SimpleWidget.Date);
+        Register(WidgetIds.DayNumber, calendarFeature.ShowCalendar, SimpleWidget.DayNumber);
         Register(
             WidgetIds.DayProgress,
             () => ShowProgress(WidgetIds.DayProgress),

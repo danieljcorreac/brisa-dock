@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Brisa.WinUI;
 
-public sealed partial class MainWindow
+internal sealed partial class CalendarFeature
 {
     DateTimeOffset lastCalendarReminderCheck;
 
@@ -85,7 +85,7 @@ public sealed partial class MainWindow
                         {
                             Archived = true,
                         };
-                        Save();
+                        host.Save();
                         ShowCalendar();
                     }
                 )
@@ -137,7 +137,7 @@ public sealed partial class MainWindow
         );
     }
 
-    void ShowEventEditor(string? id, CalendarOccurrence? occurrence = null)
+    public void ShowEventEditor(string? id, CalendarOccurrence? occurrence = null)
     {
         var existing = settings.Events.FirstOrDefault(e => e.Id == id);
         var body = Ui.Stack(12);
@@ -372,7 +372,7 @@ public sealed partial class MainWindow
                         selectedCalendarDate = startDate.Date;
                         calendarMonth = new(startDate.Year, startDate.Month, 1);
                         lastCalendarReminderCheck = DateTimeOffset.MinValue;
-                        Save();
+                        host.Save();
                         ShowCalendar();
                     }
                     catch (ArgumentOutOfRangeException)
@@ -395,7 +395,7 @@ public sealed partial class MainWindow
             )
         );
         body.Children.Add(Ui.Button("Cancelar", "Cancelar evento", ShowCalendar));
-        ShowPage(
+        host.ShowPage(
             PageIds.EventEditor,
             occurrence != null ? "Editar esta cita"
                 : existing == null ? "Nuevo evento"
@@ -415,7 +415,7 @@ public sealed partial class MainWindow
                 return;
             settings.Events[at] = updated;
             lastCalendarReminderCheck = DateTimeOffset.MinValue;
-            Save();
+            host.Save();
             ShowCalendar();
         }
         catch (Exception e)
@@ -426,14 +426,14 @@ public sealed partial class MainWindow
                         or ArgumentException
             )
         {
-            ShowMessage(
+            host.ShowMessage(
                 "Calendario",
                 "No se pudo aplicar el cambio a la serie. Los datos anteriores se conservan."
             );
         }
     }
 
-    void ShowCalendarSeries()
+    public void ShowCalendarSeries()
     {
         var body = Ui.Stack(10);
         if (!settings.Events.Any(e => !e.Archived && e.RecurrenceIcs != null))
@@ -451,10 +451,10 @@ public sealed partial class MainWindow
                 )
             );
         body.Children.Add(Ui.Button("Volver", "Volver al calendario", ShowCalendar));
-        ShowPage(PageIds.CalendarSeries, "Series recurrentes", "CALENDARIO LOCAL", body);
+        host.ShowPage(PageIds.CalendarSeries, "Series recurrentes", "CALENDARIO LOCAL", body);
     }
 
-    void ShowOccurrenceChanges(string id)
+    public void ShowOccurrenceChanges(string id)
     {
         var series = settings.Events.FirstOrDefault(e => e.Id == id);
         if (series == null)
@@ -499,10 +499,10 @@ public sealed partial class MainWindow
             )
         );
         body.Children.Add(Ui.Button("Volver", "Volver al calendario", ShowCalendar));
-        ShowPage(PageIds.CalendarExceptions, series.Title, "CAMBIOS INDIVIDUALES", body);
+        host.ShowPage(PageIds.CalendarExceptions, series.Title, "CAMBIOS INDIVIDUALES", body);
     }
 
-    void ShowArchivedEvents()
+    public void ShowArchivedEvents()
     {
         var body = Ui.Stack(10);
         if (!settings.Events.Any(e => e.Archived))
@@ -515,17 +515,17 @@ public sealed partial class MainWindow
                     {
                         Archived = false,
                     };
-                    Save();
+                    host.Save();
                     ShowArchivedEvents();
                 })
             );
         body.Children.Add(Ui.Button("Volver al calendario", "Volver al calendario", ShowCalendar));
-        ShowPage(PageIds.EventArchive, "Eventos archivados", "RECUPERAR EVENTOS", body);
+        host.ShowPage(PageIds.EventArchive, "Eventos archivados", "RECUPERAR EVENTOS", body);
     }
 
-    void TickCalendarReminders()
+    public void TickCalendarReminders()
     {
-        if (QuietNow || windowsIntegration?.TrayActive != true)
+        if (host.QuietNow || !host.TrayActive)
             return;
         if (DateTimeOffset.Now - lastCalendarReminderCheck < TimeSpan.FromSeconds(15))
             return;
@@ -547,7 +547,7 @@ public sealed partial class MainWindow
                 || settings.CalendarReminderKeys.Contains(occurrence.Key)
             )
                 continue;
-            if (!windowsIntegration.Notify("Evento próximo", occurrence.Title))
+            if (!host.Notify("Evento próximo", occurrence.Title))
                 continue;
             settings.CalendarReminderKeys.Add(occurrence.Key);
             if (item.RecurrenceIcs == null)
@@ -563,6 +563,6 @@ public sealed partial class MainWindow
                 settings.CalendarReminderKeys.Count - 2000
             );
         if (changed)
-            Save();
+            host.Save();
     }
 }

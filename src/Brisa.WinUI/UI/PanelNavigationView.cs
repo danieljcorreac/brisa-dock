@@ -15,7 +15,7 @@ public sealed partial class MainWindow
             PageIds.WindowsSettings => ShowWindowsSettings,
             PageIds.Backups => ShowBackupSettings,
             PageIds.Tasks => tasksFeature.ShowTasks,
-            PageIds.Calendar => ShowCalendar,
+            PageIds.Calendar => calendarFeature.ShowCalendar,
             PageIds.Claude => () => ShowUsage(PageIds.Claude),
             PageIds.Chatgpt => () => ShowUsage(PageIds.Chatgpt),
             _ => null,
