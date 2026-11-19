@@ -2,14 +2,14 @@ using Brisa.Core;
 
 namespace Brisa.WinUI;
 
-public sealed partial class MainWindow
+internal sealed partial class AppLibraryFeature
 {
     int recentRequest;
 
-    async void ShowRecentDocuments(string name, string? shortcut, AppWindowInfo? window)
+    public async void ShowRecentDocuments(string name, string? shortcut, AppWindowInfo? window)
     {
         int request = ++recentRequest;
-        ShowPage(
+        host.ShowPage(
             PageIds.RecentDocuments,
             name,
             "ARCHIVOS RECIENTES DE WINDOWS",
@@ -21,10 +21,9 @@ public sealed partial class MainWindow
             RecentDocuments.Read(window == null ? 0 : (nint)window.Handle, shortcut)
         );
         if (
-            closing
+            host.Closing
             || request != recentRequest
-            || panel?.PageId != PageIds.RecentDocuments
-            || !panel.AppWindow.IsVisible
+            || !host.IsPageVisible(PageIds.RecentDocuments)
         )
             return;
         var body = Ui.Stack(12);
@@ -61,11 +60,11 @@ public sealed partial class MainWindow
                 content.Children.Add(Ui.Text(item.Path, 11, Ui.MutedColor));
                 body.Children.Add(
                     Ui.Button(content, "Abrir documento reciente " + item.Name, () =>
-                        Launch(item.Path)
+                        host.Launch(item.Path)
                     )
                 );
             }
         }
-        ShowPage(PageIds.RecentDocuments, name, "ARCHIVOS RECIENTES DE WINDOWS", body);
+        host.ShowPage(PageIds.RecentDocuments, name, "ARCHIVOS RECIENTES DE WINDOWS", body);
     }
 }

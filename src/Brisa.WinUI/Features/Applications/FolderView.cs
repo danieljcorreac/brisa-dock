@@ -7,12 +7,12 @@ using Windows.Storage.Pickers;
 
 namespace Brisa.WinUI;
 
-public sealed partial class MainWindow
+internal sealed partial class AppLibraryFeature
 {
     int folderRequest;
     bool pickingShortcut;
 
-    async void AddFolderShortcut()
+    public async void AddFolderShortcut()
     {
         if (pickingShortcut)
             return;
@@ -21,12 +21,12 @@ public sealed partial class MainWindow
         {
             var picker = new FolderPicker();
             picker.FileTypeFilter.Add("*");
-            var folder = await PickForPanel(picker, () => picker.PickSingleFolderAsync());
-            if (folder == null || closing)
+            var folder = await host.PickForPanel(picker, () => picker.PickSingleFolderAsync());
+            if (folder == null || host.Closing)
                 return;
             if (settings.Apps.Count >= 20)
             {
-                ShowMessage(
+                host.ShowMessage(
                     "Dock completo",
                     "Puedes fijar hasta 20 accesos. Retira uno antes de añadir otra carpeta."
                 );
@@ -35,7 +35,7 @@ public sealed partial class MainWindow
             if (PinApplication(folder.DisplayName, folder.Path, true))
                 ShowAppsManager();
             else
-                ShowMessage(
+                host.ShowMessage(
                     "Carpeta ya fijada",
                     "Esta carpeta ya está en tus accesos. Puedes verla y organizarla en Aplicaciones y carpetas."
                 );
@@ -47,8 +47,8 @@ public sealed partial class MainWindow
                         or UnauthorizedAccessException
             )
         {
-            if (!closing)
-                ShowMessage(
+            if (!host.Closing)
+                host.ShowMessage(
                     "No se pudo elegir la carpeta",
                     "Vuelve a intentarlo desde Aplicaciones y grupos."
                 );
@@ -59,25 +59,25 @@ public sealed partial class MainWindow
         }
     }
 
-    async void ShowFolderStack(string path)
+    public async void ShowFolderStack(string path)
     {
         string page = PageIds.FolderStackPrefix + ++folderRequest;
         string title = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         if (string.IsNullOrWhiteSpace(title))
             title = "Carpeta";
-        ShowPage(page, title, "VISTA RÁPIDA DE CARPETA", Ui.Text("Leyendo la carpeta…", 13));
-        bool Current() => !closing && panel?.PageId == page && panel.AppWindow.IsVisible;
+        host.ShowPage(page, title, "VISTA RÁPIDA DE CARPETA", Ui.Text("Leyendo la carpeta…", 13));
+        bool Current() => !host.Closing && host.IsPageVisible(page);
         try
         {
-            var listing = await Task.Run(() => FolderBrowser.Read(path), lifetime.Token)
-                .WaitAsync(TimeSpan.FromSeconds(5), lifetime.Token);
+            var listing = await Task.Run(() => FolderBrowser.Read(path), host.Lifetime)
+                .WaitAsync(TimeSpan.FromSeconds(5), host.Lifetime);
             if (!Current())
                 return;
             var body = Ui.Stack(12);
             body.Children.Add(Ui.Text(listing.Path, 11, Ui.MutedColor));
             body.Children.Add(
                 Ui.Button("Abrir en el Explorador", "Abrir esta carpeta en el Explorador", () =>
-                    Launch(listing.Path)
+                    host.Launch(listing.Path)
                 )
             );
             string? parent = Directory.GetParent(listing.Path)?.FullName;
@@ -146,7 +146,7 @@ public sealed partial class MainWindow
                         if (entry.Directory)
                             ShowFolderStack(entry.Path);
                         else
-                            Launch(entry.Path);
+                            host.Launch(entry.Path);
                     });
                     button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                     return (FrameworkElement)button;
@@ -163,7 +163,7 @@ public sealed partial class MainWindow
                         Ui.MutedColor
                     )
                 );
-            ShowPage(page, title, "VISTA RÁPIDA DE CARPETA", body);
+            host.ShowPage(page, title, "VISTA RÁPIDA DE CARPETA", body);
         }
         catch (OperationCanceledException) { }
         catch (Exception e)
@@ -175,7 +175,7 @@ public sealed partial class MainWindow
             )
         {
             if (Current())
-                ShowMessage(
+                host.ShowMessage(
                     "Carpeta no disponible",
                     "La carpeta ha cambiado, no tienes acceso o la lectura está tardando demasiado. Puedes volver a intentarlo desde su acceso."
                 );

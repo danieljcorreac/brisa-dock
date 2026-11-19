@@ -190,7 +190,7 @@ public sealed partial class MainWindow
             {
                 if (app.Folder)
                 {
-                    ShowFolderStack(app.Target);
+                    appLibrary.ShowFolderStack(app.Target);
                     return;
                 }
                 var current = RunningApps.ForTarget(
@@ -274,19 +274,19 @@ public sealed partial class MainWindow
         visibilityCard.Children.Add(visibility);
         visibilityCard.Children.Add(visibilityStatus);
         body.Children.Add(Ui.Card(visibilityCard, 12));
-        if (!string.IsNullOrWhiteSpace(shortcutFeedback))
-            body.Children.Add(Ui.Text(shortcutFeedback, 12, Ui.Accent));
+        if (!string.IsNullOrWhiteSpace(appLibrary.ShortcutFeedback))
+            body.Children.Add(Ui.Text(appLibrary.ShortcutFeedback, 12, Ui.Accent));
         var quick = Ui.Stack(8);
         quick.Children.Add(Ui.Text("ACCESOS RÁPIDOS", 11, Ui.MutedColor, true));
         void Quick(string label, string target)
         {
-            bool pinned = IsPinned(target);
+            bool pinned = appLibrary.IsPinned(target);
             var button = Ui.Button(
                 label + (pinned ? " · Añadido" : " · Añadir"),
                 "Añadir acceso a " + label,
                 () =>
                 {
-                    if (PinApplication(label, target))
+                    if (appLibrary.PinApplication(label, target))
                         ShowAppsManager();
                 }
             );
@@ -301,9 +301,7 @@ public sealed partial class MainWindow
                 "Buscar Chrome entre las aplicaciones instaladas",
                 () =>
                 {
-                    installedSearch = "Chrome";
-                    installedSource = 0;
-                    ShowInstalledApps();
+                    appLibrary.SearchInstalledApps("Chrome");
                 }
             )
         );
@@ -331,7 +329,7 @@ public sealed partial class MainWindow
             Ui.Button(
                 "Explorar aplicaciones",
                 "Buscar aplicaciones instaladas",
-                ShowInstalledApps,
+                appLibrary.ShowInstalledApps,
                 true
             )
         );
@@ -339,7 +337,11 @@ public sealed partial class MainWindow
             Ui.Button("Elegir archivo o acceso…", "Añadir aplicación o archivo al dock", AddApp)
         );
         body.Children.Add(
-            Ui.Button("Añadir carpeta…", "Añadir carpeta con vista rápida", AddFolderShortcut)
+            Ui.Button(
+                "Añadir carpeta…",
+                "Añadir carpeta con vista rápida",
+                appLibrary.AddFolderShortcut
+            )
         );
         body.Children.Add(
             new Expander

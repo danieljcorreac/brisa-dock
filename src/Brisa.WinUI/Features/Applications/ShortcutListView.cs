@@ -126,7 +126,7 @@ public sealed partial class MainWindow
             var edit = Ui.Button(content, "Editar " + label, () =>
             {
                 if (shortcut)
-                    ShowShortcutEditor(key[4..]);
+                    appLibrary.ShowShortcutEditor(key[4..]);
                 else
                     ShowGroupEditor(key[6..]);
             });
@@ -145,7 +145,7 @@ public sealed partial class MainWindow
                 () =>
                 {
                     if (shortcut)
-                        UnpinShortcut(key[4..], true);
+                        appLibrary.UnpinShortcut(key[4..], true);
                     else
                     {
                         settings.AppGroups.RemoveAll(g => g.Id == key[6..]);

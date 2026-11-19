@@ -102,26 +102,26 @@ public sealed partial class MainWindow
         Register(WidgetIds.DayNumber, calendarFeature.ShowCalendar, SimpleWidget.DayNumber);
         Register(
             WidgetIds.DayProgress,
-            () => ShowProgress(WidgetIds.DayProgress),
+            () => localUtilities.ShowProgress(WidgetIds.DayProgress),
             now => SimpleWidget.Progress(CalendarProgress.Day(now.LocalDateTime), "DEL DÍA"),
             meter: true
         );
         Register(
             WidgetIds.MonthProgress,
-            () => ShowProgress(WidgetIds.MonthProgress),
+            () => localUtilities.ShowProgress(WidgetIds.MonthProgress),
             now => SimpleWidget.Progress(CalendarProgress.Month(now.LocalDateTime), "DEL MES"),
             meter: true
         );
         Register(
             WidgetIds.YearProgress,
-            () => ShowProgress(WidgetIds.YearProgress),
+            () => localUtilities.ShowProgress(WidgetIds.YearProgress),
             now => SimpleWidget.Progress(CalendarProgress.Year(now.LocalDateTime), "DEL AÑO"),
             meter: true
         );
-        Register(WidgetIds.WorldTime, ShowWorldTime, _ =>
-            SimpleWidget.WorldTime(settings, WorldNow())
+        Register(WidgetIds.WorldTime, localUtilities.ShowWorldTime, _ =>
+            SimpleWidget.WorldTime(settings, localUtilities.WorldNow())
         );
-        Register(WidgetIds.Search, ShowSearch, _ => new("", "BUSCAR"), glyph: true);
+        Register(WidgetIds.Search, localUtilities.ShowSearch, _ => new("", "BUSCAR"), glyph: true);
         Register(WidgetIds.Keyboard, OpenKeyboard, _ => new("", "TECLADO"), glyph: true);
     }
 

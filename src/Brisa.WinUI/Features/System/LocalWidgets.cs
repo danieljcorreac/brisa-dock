@@ -11,9 +11,11 @@ using Path = System.IO.Path;
 
 namespace Brisa.WinUI;
 
-public sealed partial class MainWindow
+internal sealed class LocalUtilitiesFeature(IDockHost host)
 {
-    void ShowProgress(string id)
+    DockSettings settings => host.Settings;
+
+    public void ShowProgress(string id)
     {
         var body = Ui.Stack(16);
         var content = Ui.Stack(10);
@@ -50,7 +52,7 @@ public sealed partial class MainWindow
                 : $"Día {now.DayOfYear} de {(DateTime.IsLeapYear(now.Year) ? 366 : 365)} · {now.Year}";
         }
         Update();
-        ShowPage(
+        host.ShowPage(
             id,
             id == WidgetIds.DayProgress ? "Tu día"
                 : id == WidgetIds.MonthProgress ? "Tu mes"
@@ -58,10 +60,10 @@ public sealed partial class MainWindow
             "PROGRESO · EN DIRECTO",
             body
         );
-        livePanelUpdate = Update;
+        host.SetLivePanelUpdate(Update);
     }
 
-    DateTimeOffset WorldNow()
+    public DateTimeOffset WorldNow()
     {
         try
         {
@@ -88,7 +90,7 @@ public sealed partial class MainWindow
         }
     }
 
-    void ShowWorldTime()
+    public void ShowWorldTime()
     {
         var body = Ui.Stack(12);
         var clock = Ui.Stack(8);
@@ -130,16 +132,16 @@ public sealed partial class MainWindow
             if (select.SelectedItem is TimeZoneInfo zone)
             {
                 settings.WorldTimeZone = zone.Id;
-                Save();
+                host.Save();
                 Update();
             }
         };
         body.Children.Add(select);
-        ShowPage(PageIds.WorldTime, "En otra parte", "HORA MUNDIAL · EN DIRECTO", body);
-        livePanelUpdate = Update;
+        host.ShowPage(PageIds.WorldTime, "En otra parte", "HORA MUNDIAL · EN DIRECTO", body);
+        host.SetLivePanelUpdate(Update);
     }
 
-    void ShowSearch()
+    public void ShowSearch()
     {
         var body = Ui.Stack(12);
         var input = new TextBox
@@ -158,9 +160,9 @@ public sealed partial class MainWindow
             if (query.Length == 0)
                 return;
             if (Directory.Exists(query))
-                Launch(Path.GetFullPath(query));
+                host.Launch(Path.GetFullPath(query));
             else
-                Launch("https://www.bing.com/search?q=" + Uri.EscapeDataString(query));
+                host.Launch("https://www.bing.com/search?q=" + Uri.EscapeDataString(query));
         }
         input.KeyDown += (_, e) =>
         {
@@ -171,6 +173,6 @@ public sealed partial class MainWindow
         body.Children.Add(
             Ui.Text("Las búsquedas web se abren en el navegador predeterminado.", 12, Ui.MutedColor)
         );
-        ShowPage(PageIds.Search, "Encuentra algo", "BÚSQUEDA", body);
+        host.ShowPage(PageIds.Search, "Encuentra algo", "BÚSQUEDA", body);
     }
 }

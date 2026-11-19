@@ -129,7 +129,7 @@ public sealed partial class MainWindow
         var add = Tile(
             Ui.Glyph("\uE710", 16, Ui.MutedColor),
             "A\u00f1adir aplicaci\u00f3n",
-            ShowInstalledApps,
+            appLibrary.ShowInstalledApps,
             30
         );
         var addMenu = new MenuFlyout();
@@ -145,7 +145,7 @@ public sealed partial class MainWindow
             Text = "Añadir carpeta…",
             Icon = Ui.Glyph("\uE8B7", 16),
         };
-        folderItem.Click += (_, _) => AddFolderShortcut();
+        folderItem.Click += (_, _) => appLibrary.AddFolderShortcut();
         addMenu.Items.Add(folderItem);
         var organize = new MenuFlyoutItem
         {
@@ -202,7 +202,7 @@ public sealed partial class MainWindow
             {
                 if (shortcut?.Folder == true)
                 {
-                    ShowFolderStack(target);
+                    appLibrary.ShowFolderStack(target);
                     return;
                 }
                 var current = CurrentApp();
@@ -251,7 +251,7 @@ public sealed partial class MainWindow
             );
             if (shortcut?.Folder != true)
                 Item("Archivos recientes…", () =>
-                    ShowRecentDocuments(
+                    appLibrary.ShowRecentDocuments(
                         name,
                         shortcut?.Target,
                         CurrentApp()?.Windows.FirstOrDefault()
@@ -265,7 +265,7 @@ public sealed partial class MainWindow
                 });
             menu.Items.Add(new MenuFlyoutSeparator());
             if (shortcut != null)
-                Item("Editar acceso", () => ShowShortcutEditor(shortcut.Id));
+                Item("Editar acceso", () => appLibrary.ShowShortcutEditor(shortcut.Id));
             if (shortcut != null)
             {
                 EnablePinnedDrag(button, shortcut.Id, null, () =>
@@ -284,7 +284,7 @@ public sealed partial class MainWindow
                         BuildDock();
                     });
                 menu.Items.Add(new MenuFlyoutSeparator());
-                Item("Desfijar del dock", () => UnpinShortcut(shortcut.Id));
+                Item("Desfijar del dock", () => appLibrary.UnpinShortcut(shortcut.Id));
             }
             else
                 Item("Fijar en el dock", () =>
@@ -294,7 +294,7 @@ public sealed partial class MainWindow
                         ShowMessage("Dock completo", "Puedes fijar hasta 20 accesos.");
                         return;
                     }
-                    PinApplication(name, target);
+                    appLibrary.PinApplication(name, target);
                 });
             AttachAppMenu(button, menu);
             apps.Children.Add(button);

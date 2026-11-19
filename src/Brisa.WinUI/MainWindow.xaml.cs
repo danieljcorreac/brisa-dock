@@ -33,6 +33,8 @@ public sealed partial class MainWindow : Window
     readonly SessionFeature sessions;
     readonly CalendarFeature calendarFeature;
     readonly UsageService usageFeature;
+    readonly LocalUtilitiesFeature localUtilities;
+    readonly AppLibraryFeature appLibrary;
     bool QuietNow =>
         AlertPolicy.IsQuiet(
             DateTime.Now,
@@ -83,6 +85,16 @@ public sealed partial class MainWindow : Window
         sessions.Restore();
         calendarFeature = new(this);
         usageFeature = new(this, store.DirectoryPath);
+        localUtilities = new(this);
+        appLibrary = new(
+            this,
+            ShowAppsManager,
+            LoadIconAsync,
+            () => runningApps,
+            BringAppIntoView,
+            AddApp,
+            ShowAppWindows
+        );
         RegisterWidgets();
         ApplyPreferences();
         SetReviewQuotas();
@@ -540,6 +552,17 @@ public sealed partial class MainWindow : Window
         return button;
     }
 
+    void BringAppIntoView(string key) =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!closing)
+                appMotionTargets
+                    .FirstOrDefault(entry => entry.Key == key)
+                    .Tile?.StartBringIntoView(
+                        new BringIntoViewOptions { AnimationDesired = false }
+                    );
+        });
+
     async Task LoadIconAsync(Grid holder, string target, double? size = null)
     {
         try
@@ -733,9 +756,9 @@ public sealed partial class MainWindow : Window
 
     async void AddApp()
     {
-        if (pickingShortcut)
+        if (appLibrary.PickingShortcut)
             return;
-        pickingShortcut = true;
+        appLibrary.PickingShortcut = true;
         try
         {
             var picker = new Windows.Storage.Pickers.FileOpenPicker();
@@ -752,7 +775,10 @@ public sealed partial class MainWindow : Window
                     return;
                 }
                 if (
-                    PinApplication(System.IO.Path.GetFileNameWithoutExtension(file.Name), file.Path)
+                    appLibrary.PinApplication(
+                        System.IO.Path.GetFileNameWithoutExtension(file.Name),
+                        file.Path
+                    )
                 )
                     ShowAppsManager();
                 else
@@ -771,7 +797,7 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
-            pickingShortcut = false;
+            appLibrary.PickingShortcut = false;
         }
     }
 }

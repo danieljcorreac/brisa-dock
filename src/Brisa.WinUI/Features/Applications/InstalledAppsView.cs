@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Brisa.WinUI;
 
-public sealed partial class MainWindow
+internal sealed partial class AppLibraryFeature
 {
     string installedSearch = "";
     string shortcutFeedback = "";
@@ -13,9 +13,9 @@ public sealed partial class MainWindow
         installedRequest,
         shortcutRequest;
 
-    void ShowInstalledApps() => OpenInstalledApps(false);
+    public void ShowInstalledApps() => OpenInstalledApps(false);
 
-    async void OpenInstalledApps(bool force)
+    public async void OpenInstalledApps(bool force)
     {
         int request = ++installedRequest;
         var body = Ui.Stack(12);
@@ -78,7 +78,7 @@ public sealed partial class MainWindow
         );
         search.TextChanged += (_, _) => installedSearch = search.Text;
         source.SelectionChanged += (_, _) => installedSource = source.SelectedIndex;
-        ShowPage(
+        host.ShowPage(
             PageIds.InstalledApps,
             "Añadir accesos",
             "APLICACIONES · ARCHIVOS · CARPETAS",
@@ -88,11 +88,10 @@ public sealed partial class MainWindow
         {
             var installed = await InstalledApplications.Read(force);
             if (
-                closing
+                host.Closing
                 || request != installedRequest
                 || body.XamlRoot == null
-                || panel?.PageId != PageIds.InstalledApps
-                || !panel.AppWindow.IsVisible
+                || !host.IsPageVisible(PageIds.InstalledApps)
             )
                 return;
             void Render()
@@ -170,7 +169,7 @@ public sealed partial class MainWindow
             debounce.Tick += (_, _) =>
             {
                 debounce.Stop();
-                if (panel?.PageId == PageIds.InstalledApps && panel.AppWindow.IsVisible)
+                if (host.IsPageVisible(PageIds.InstalledApps))
                 {
                     results.ChangeView(null, 0, null, true);
                     Render();
@@ -201,7 +200,7 @@ public sealed partial class MainWindow
         }
     }
 
-    bool IsPinned(string target)
+    public bool IsPinned(string target)
     {
         string identity = ShortcutKey(target);
         return settings.Apps.Any(a => ShortcutKey(a.Target) == identity);
@@ -213,7 +212,7 @@ public sealed partial class MainWindow
             Environment.GetFolderPath(Environment.SpecialFolder.Windows)
         );
 
-    void UnpinShortcut(string id, bool showManager = false)
+    public void UnpinShortcut(string id, bool showManager = false)
     {
         var shortcut = settings.Apps.FirstOrDefault(a => a.Id == id);
         if (shortcut == null)
@@ -222,18 +221,19 @@ public sealed partial class MainWindow
         shortcutFeedback = "Se ha retirado el acceso a " + shortcut.Name + " del dock.";
         if (
             settings.ShowRunningApps
-            && RunningApps.ForTarget(ShortcutIdentity.Resolve(shortcut.Target), runningApps) != null
+            && RunningApps.ForTarget(ShortcutIdentity.Resolve(shortcut.Target), getRunningApps())
+                != null
         )
             shortcutFeedback =
                 shortcut.Name
                 + " ya no está fijada. Su icono seguirá visible mientras tenga ventanas abiertas.";
-        Save();
-        BuildDock();
+        host.Save();
+        host.RebuildDock();
         if (showManager)
             ShowAppsManager();
     }
 
-    bool PinApplication(string name, string target, bool folder = false)
+    public bool PinApplication(string name, string target, bool folder = false)
     {
         if (settings.Apps.Count >= 20 || IsPinned(target))
             return false;
@@ -242,21 +242,13 @@ public sealed partial class MainWindow
         PinnedLayout.EnsureVisible(settings);
         shortcutFeedback =
             name + " se ha añadido al dock, en Aplicaciones. Puedes organizarlo en Mis accesos.";
-        Save();
-        BuildDock();
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (!closing)
-                appMotionTargets
-                    .FirstOrDefault(entry => entry.Key == "app:" + added.Id)
-                    .Tile?.StartBringIntoView(
-                        new BringIntoViewOptions { AnimationDesired = false }
-                    );
-        });
+        host.Save();
+        host.RebuildDock();
+        bringIntoView("app:" + added.Id);
         return true;
     }
 
-    async void ShowShortcutEditor(string id)
+    public async void ShowShortcutEditor(string id)
     {
         var app = settings.Apps.FirstOrDefault(a => a.Id == id);
         if (app == null)
@@ -348,8 +340,8 @@ public sealed partial class MainWindow
                     if (at < 0)
                         return;
                     settings.Apps[at] = app with { Name = name.Text.Trim() };
-                    Save();
-                    BuildDock();
+                    host.Save();
+                    host.RebuildDock();
                     ShowAppsManager();
                 },
                 true
@@ -359,18 +351,17 @@ public sealed partial class MainWindow
             Ui.Button("Desfijar del dock", "Desfijar " + app.Name, () => UnpinShortcut(id, true))
         );
         body.Children.Add(Ui.Button("Volver", "Volver a mis aplicaciones", ShowAppsManager));
-        ShowPage(PageIds.ShortcutEditor, "Editar acceso", "TU DOCK · A TU MANERA", body);
+        host.ShowPage(PageIds.ShortcutEditor, "Editar acceso", "TU DOCK · A TU MANERA", body);
         if (app.Folder)
             return;
         try
         {
             var apps = await Task.Run(DesktopWindows.Read);
             if (
-                closing
+                host.Closing
                 || request != shortcutRequest
                 || body.XamlRoot == null
-                || panel?.PageId != PageIds.ShortcutEditor
-                || !panel.AppWindow.IsVisible
+                || !host.IsPageVisible(PageIds.ShortcutEditor)
             )
                 return;
             available = RunningApps.ForTarget(ShortcutIdentity.Resolve(app.Target), apps);

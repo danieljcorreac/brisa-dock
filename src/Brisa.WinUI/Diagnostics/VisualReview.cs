@@ -15,7 +15,7 @@ public sealed partial class MainWindow
             : options.Has("--review-claude") ? () => usageFeature.ShowUsage(WidgetIds.Claude)
             : options.Has("--review-backups") ? ShowBackupSettings
             : options.Has("--review-app-manager") ? ShowAppsManager
-            : options.Has("--review-apps") ? ShowInstalledApps
+            : options.Has("--review-apps") ? appLibrary.ShowInstalledApps
             : options.Has("--review-app-windows") ? ReviewAppWindow
             : options.Has("--review-windows") ? ShowWindowsSettings
             : options.Has("--review-accessibility") ? ShowAccessibilityPreferences
@@ -172,15 +172,15 @@ public sealed partial class MainWindow
             usageFeature.ShowAggregateUsage,
             sessions.ShowTimer,
             sessions.ShowStopwatch,
-            () => ShowProgress(WidgetIds.DayProgress),
-            () => ShowProgress(WidgetIds.MonthProgress),
-            () => ShowProgress(WidgetIds.YearProgress),
+            () => localUtilities.ShowProgress(WidgetIds.DayProgress),
+            () => localUtilities.ShowProgress(WidgetIds.MonthProgress),
+            () => localUtilities.ShowProgress(WidgetIds.YearProgress),
             calendarFeature.ShowCalendar,
             calendarFeature.ShowCalendar,
-            ShowWorldTime,
+            localUtilities.ShowWorldTime,
             metrics.ShowStorage,
             metrics.ShowNetwork,
-            ShowSearch,
+            localUtilities.ShowSearch,
             metrics.ShowRecycleBin,
             () =>
                 ShowMessage(
@@ -209,8 +209,8 @@ public sealed partial class MainWindow
             usageFeature.ShowClaudeSetup,
             () => usageFeature.ShowUsageHistory(WidgetIds.Claude),
             () => usageFeature.ShowUsageHistory(WidgetIds.Chatgpt),
-            () => ShowFolderStack(store.DirectoryPath),
-            () => ShowRecentDocuments("Archivos de ejemplo", null, null),
+            () => appLibrary.ShowFolderStack(store.DirectoryPath),
+            () => appLibrary.ShowRecentDocuments("Archivos de ejemplo", null, null),
             () =>
                 ShowBackupPreview(
                     SettingsBackup.Read(SettingsBackup.Export(settings)),
