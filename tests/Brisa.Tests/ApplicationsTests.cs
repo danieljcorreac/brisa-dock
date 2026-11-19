@@ -24,7 +24,7 @@ public sealed class ApplicationsTests
     }
 
     [Fact]
-    public void Normalizes_and_reorders_application_groups()
+    public void Groups_running_windows_by_executable_and_filters_duplicates()
     {
         var groupedApps = RunningApps.Group([
             new(2, "Second", @"C:\Apps\Tool.exe", "Tool"),
@@ -38,7 +38,11 @@ public sealed class ApplicationsTests
                 && groupedApps[0].Windows.Select(w => w.Handle).SequenceEqual(new long[] { 1, 2 }),
             "Running windows grouped by executable with stable ordering and duplicate filtering"
         );
-        var groupedSettings = new DockSettings
+    }
+
+    static DockSettings GroupFixture()
+    {
+        var settings = new DockSettings
         {
             Apps = [new("a", "App A", "a.exe"), new("b", "App B", "b.exe")],
             AppGroups =
@@ -48,7 +52,14 @@ public sealed class ApplicationsTests
                 new("work", "Duplicate", ["b"]),
             ],
         };
-        groupedSettings.Normalize();
+        settings.Normalize();
+        return settings;
+    }
+
+    [Fact]
+    public void Normalizes_group_names_accents_and_exclusive_membership()
+    {
+        var groupedSettings = GroupFixture();
         Assert.True(
             groupedSettings.AppGroups.Count == 2
                 && groupedSettings.AppGroups[0].Name == "Work"
@@ -57,17 +68,36 @@ public sealed class ApplicationsTests
                 && groupedSettings.AppGroups[1].AppIds.SequenceEqual(new[] { "b" }),
             "Groups normalize duplicate identities, missing shortcuts and exclusive membership"
         );
+    }
+
+    [Fact]
+    public void An_unknown_group_preserves_membership()
+    {
+        var groupedSettings = GroupFixture();
         Assert.True(
             !AppGroups.Assign(groupedSettings, "a", "missing")
                 && groupedSettings.AppGroups[0].AppIds.Contains("a"),
             "Invalid group assignment preserves existing membership"
         );
+    }
+
+    [Fact]
+    public void Moving_a_shortcut_transfers_group_membership()
+    {
+        var groupedSettings = GroupFixture();
         Assert.True(
             AppGroups.Assign(groupedSettings, "a", "play")
                 && groupedSettings.AppGroups[0].AppIds.Count == 0
                 && groupedSettings.AppGroups[1].AppIds.SequenceEqual(new[] { "b", "a" }),
             "Moving a shortcut transfers membership without losing pinned app"
         );
+    }
+
+    [Fact]
+    public void Group_membership_survives_settings_roundtrip()
+    {
+        var groupedSettings = GroupFixture();
+        AppGroups.Assign(groupedSettings, "a", "play");
         var roundtripGroups = JsonSerializer.Deserialize<DockSettings>(
             JsonSerializer.Serialize(groupedSettings)
         )!;
@@ -77,61 +107,105 @@ public sealed class ApplicationsTests
                 && roundtripGroups.Apps.Count == 2,
             "Group names, order and members survive settings roundtrip"
         );
+    }
+
+    [Fact]
+    public void Unpinning_a_shortcut_removes_its_group_references()
+    {
+        var groupedSettings = GroupFixture();
+        AppGroups.Assign(groupedSettings, "a", "play");
         AppGroups.RemoveShortcut(groupedSettings, "a");
         Assert.True(
             groupedSettings.Apps.Count == 1
                 && groupedSettings.AppGroups.All(g => !g.AppIds.Contains("a")),
             "Unpinning removes group references without affecting other shortcuts"
         );
-        roundtripGroups.AppGroups.Clear();
-        Assert.True(
-            roundtripGroups.Apps.Count == 2,
-            "Dissolving groups preserves all pinned shortcuts"
-        );
+    }
+
+    [Fact]
+    public void Clearing_groups_preserves_pinned_shortcuts()
+    {
+        var groupedSettings = GroupFixture();
+        AppGroups.Assign(groupedSettings, "a", "play");
+        var roundtrip = JsonSerializer.Deserialize<DockSettings>(
+            JsonSerializer.Serialize(groupedSettings)
+        )!;
+        roundtrip.Normalize();
+        roundtrip.AppGroups.Clear();
+        Assert.Equal(2, roundtrip.Apps.Count);
+    }
+
+    [Fact]
+    public void Empty_group_data_gets_safe_defaults()
+    {
         Assert.True(
             AppGroups.Normalize([new("empty", "", null!, null!)], []).Single()
                 is { Name: "Grupo", Accent: "mint", AppIds.Count: 0 },
             "Malformed empty group data receives safe defaults"
         );
-        Assert.True(
-            WindowPreviewLayout.Fit(1920, 1080, new(10, 10, 300, 150), new(0, 0, 800, 600))
-                == new PreviewRect(26, 10, 267, 150),
-            "Window preview preserves aspect ratio and centers inside slot"
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, 10, 26, 10, 267, 150)]
+    [InlineData(100, 200, 0, 112, 0, 75, 150)]
+    public void Fits_window_previews_without_distortion(
+        int width,
+        int height,
+        int slotOrigin,
+        int left,
+        int top,
+        int expectedWidth,
+        int expectedHeight
+    )
+    {
+        Assert.Equal(
+            new PreviewRect(left, top, expectedWidth, expectedHeight),
+            WindowPreviewLayout.Fit(
+                width,
+                height,
+                new(slotOrigin, slotOrigin, 300, 150),
+                new(0, 0, 800, 600)
+            )
         );
-        Assert.True(
-            WindowPreviewLayout.Fit(100, 200, new(0, 0, 300, 150), new(0, 0, 800, 600))
-                == new PreviewRect(112, 0, 75, 150),
-            "Portrait window preview fits without distortion"
+    }
+
+    [Theory]
+    [InlineData(1920, 10, -40, 300, 150)]
+    [InlineData(0, 0, 0, 100, 100)]
+    public void Hides_previews_outside_the_viewport_or_with_an_invalid_source(
+        int width,
+        int left,
+        int top,
+        int slotWidth,
+        int slotHeight
+    ) =>
+        Assert.Null(
+            WindowPreviewLayout.Fit(
+                width,
+                1080,
+                new(left, top, slotWidth, slotHeight),
+                new(0, 0, 800, 600)
+            )
         );
-        Assert.True(
-            WindowPreviewLayout.Fit(1920, 1080, new(10, -40, 300, 150), new(0, 0, 800, 600)) == null
-                && WindowPreviewLayout.Fit(0, 1080, new(0, 0, 100, 100), new(0, 0, 800, 600))
-                    == null,
-            "Native previews stay hidden outside viewport or for invalid source size"
-        );
+
+    [Fact]
+    public void Quotes_the_startup_executable_without_shell_expansion()
+    {
         Assert.True(
             StartupCommand.Build(@"C:\My Apps\BrisaDock.exe") == "\"C:\\My Apps\\BrisaDock.exe\"",
             "Startup executable path is quoted without shell expansion"
         );
-        try
-        {
-            StartupCommand.Build("C:\\Bad\"name.exe");
-            Assert.Fail("Invalid startup path must fail");
-        }
-        catch (ArgumentException)
-        {
-            Assert.True(true, "Startup rejects embedded quotes");
-        }
-        try
-        {
-            StartupCommand.Build("C:\\" + new string('a', 260) + ".exe");
-            Assert.Fail("Overlong startup path must fail");
-        }
-        catch (ArgumentException)
-        {
-            Assert.True(true, "Startup rejects command beyond Windows Run limit");
-        }
     }
+
+    [Fact]
+    public void Startup_rejects_embedded_quotes() =>
+        Assert.Throws<ArgumentException>(() => StartupCommand.Build("C:\\Bad\"name.exe"));
+
+    [Fact]
+    public void Startup_rejects_a_command_beyond_the_Windows_Run_limit() =>
+        Assert.Throws<ArgumentException>(() =>
+            StartupCommand.Build("C:\\" + new string('a', 260) + ".exe")
+        );
 
     [Fact]
     public void Matches_shell_shortcuts_and_running_applications()
