@@ -65,7 +65,7 @@ public sealed partial class MainWindow
             apply.IsEnabled = import.Events.Count > 0;
             body.Children.Add(apply);
             body.Children.Add(Ui.Button("Cancelar", "Cancelar importación", ShowCalendar));
-            ShowPage("calendar-import", "Revisar calendario", "IMPORTACIÓN LOCAL", body);
+            ShowPage(PageIds.CalendarImport, "Revisar calendario", "IMPORTACIÓN LOCAL", body);
         }
         catch (Exception e)
             when (e

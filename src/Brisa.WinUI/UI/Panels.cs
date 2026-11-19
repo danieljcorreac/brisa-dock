@@ -169,7 +169,7 @@ public sealed partial class MainWindow
             Render();
         };
         Render();
-        ShowPage("gallery", "Explora tus widgets", "COLECCIÓN", body, true);
+        ShowPage(PageIds.Gallery, "Explora tus widgets", "COLECCIÓN", body, true);
     }
 
     void ShowSettings() => ShowPreferencesHome();
@@ -299,7 +299,7 @@ public sealed partial class MainWindow
         foreach (var task in remaining)
             body.Children.Add(Ui.Text("○  " + task.Text, 12));
         AddCalendarEvents(body);
-        ShowPage("calendar", "Hoy", "TU DÍA, DE UN VISTAZO", body);
+        ShowPage(PageIds.Calendar, "Hoy", "TU DÍA, DE UN VISTAZO", body);
     }
 
     void ShowSystem()
@@ -346,7 +346,7 @@ public sealed partial class MainWindow
                 Launch("taskmgr.exe")
             )
         );
-        ShowPage("system", "El pulso de tu PC", "CPU Y MEMORIA · EN DIRECTO", body);
+        ShowPage(PageIds.System, "El pulso de tu PC", "CPU Y MEMORIA · EN DIRECTO", body);
         livePanelUpdate = Update;
     }
 
@@ -399,7 +399,7 @@ public sealed partial class MainWindow
                 Launch("ms-settings:powersleep")
             )
         );
-        ShowPage("battery", "Tu energía", "ENERGÍA · EN DIRECTO", body);
+        ShowPage(PageIds.Battery, "Tu energía", "ENERGÍA · EN DIRECTO", body);
         livePanelUpdate = Update;
     }
 

@@ -1,3 +1,4 @@
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -32,7 +33,7 @@ public sealed partial class MainWindow
             || (
                 !force
                 && (
-                    !settings.Widgets.Contains("music")
+                    !settings.Widgets.Contains(WidgetIds.Music)
                     || DateTimeOffset.Now - lastMediaPoll < TimeSpan.FromSeconds(2)
                 )
             )
@@ -148,11 +149,14 @@ public sealed partial class MainWindow
         {
             mediaReading = false;
         }
-        if (!lifetime.IsCancellationRequested && updates.TryGetValue("music", out var update))
+        if (
+            !lifetime.IsCancellationRequested
+            && updates.TryGetValue(WidgetIds.Music, out var update)
+        )
             update();
         if (
             !lifetime.IsCancellationRequested
-            && panel?.PageId == "music"
+            && panel?.PageId == PageIds.Music
             && panel.AppWindow.IsVisible
             && before
                 != (
@@ -196,7 +200,7 @@ public sealed partial class MainWindow
         line.VerticalAlignment = VerticalAlignment.Center;
         line.Children.Add(tile);
         line.Children.Add(pause);
-        updates["music"] = () =>
+        updates[WidgetIds.Music] = () =>
         {
             title.Text = mediaTitle;
             artist.Text = mediaArtist;
@@ -233,7 +237,7 @@ public sealed partial class MainWindow
                     + (string.IsNullOrWhiteSpace(mediaArtist) ? "" : " \u00b7 " + mediaArtist)
             );
         };
-        updates["music"]();
+        updates[WidgetIds.Music]();
         return new Border
         {
             Child = line,
@@ -298,7 +302,7 @@ public sealed partial class MainWindow
                     return;
                 preferredMediaSession = choices[sources.SelectedIndex];
                 await RefreshMediaAsync(true);
-                if (!closing && panel?.PageId == "music" && panel.AppWindow.IsVisible)
+                if (!closing && panel?.PageId == PageIds.Music && panel.AppWindow.IsVisible)
                     RenderMusic();
             };
             body.Children.Add(sources);
@@ -348,7 +352,7 @@ public sealed partial class MainWindow
                 if (
                     closing
                     || !timelineSession.Equals(mediaSession)
-                    || panel?.PageId != "music"
+                    || panel?.PageId != PageIds.Music
                     || !panel.AppWindow.IsVisible
                 )
                     return;
@@ -450,7 +454,7 @@ public sealed partial class MainWindow
             {
                 _ = RefreshMediaAsync(true);
             }));
-        ShowPage("music", "Lo que suena", "MULTIMEDIA DE WINDOWS", body);
+        ShowPage(PageIds.Music, "Lo que suena", "MULTIMEDIA DE WINDOWS", body);
         livePanelUpdate = timelineUpdate;
     }
 }

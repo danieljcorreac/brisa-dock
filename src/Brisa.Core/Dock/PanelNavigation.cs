@@ -5,33 +5,34 @@ public static class PanelNavigation
     public static string? Parent(string page) =>
         page switch
         {
-            "appearance"
-            or "layout-preferences"
-            or "widget-preferences"
-            or "apps-manager"
-            or "windows-settings"
-            or "installation"
-            or "backups"
-            or "accessibility" => "settings",
-            "dock-settings" => "layout-preferences",
-            "gallery" or "order" => "widget-preferences",
-            "installed-apps"
-            or "shortcut-editor"
-            or "app-group"
-            or "group-editor"
-            or "app-windows"
-            or "recent-documents" => "apps-manager",
-            "update-preview" or "restore-version" => "installation",
-            "health" => "windows-settings",
-            "backup-preview" or "backup-recovery" => "backups",
-            "task-editor" => "tasks",
-            "event-editor"
-            or "calendar-series"
-            or "calendar-exceptions"
-            or "event-archive"
-            or "calendar-import" => "calendar",
-            "claude-setup" or "claude-direct-consent" => "claude",
-            _ when page.StartsWith("folder-stack-", StringComparison.Ordinal) => "apps-manager",
+            PageIds.Appearance
+            or PageIds.LayoutPreferences
+            or PageIds.WidgetPreferences
+            or PageIds.AppsManager
+            or PageIds.WindowsSettings
+            or PageIds.Installation
+            or PageIds.Backups
+            or PageIds.Accessibility => PageIds.Settings,
+            PageIds.DockSettings => PageIds.LayoutPreferences,
+            PageIds.Gallery or PageIds.Order => PageIds.WidgetPreferences,
+            PageIds.InstalledApps
+            or PageIds.ShortcutEditor
+            or PageIds.AppGroup
+            or PageIds.GroupEditor
+            or PageIds.AppWindows
+            or PageIds.RecentDocuments => PageIds.AppsManager,
+            PageIds.UpdatePreview or PageIds.RestoreVersion => PageIds.Installation,
+            PageIds.Health => PageIds.WindowsSettings,
+            PageIds.BackupPreview or PageIds.BackupRecovery => PageIds.Backups,
+            PageIds.TaskEditor => PageIds.Tasks,
+            PageIds.EventEditor
+            or PageIds.CalendarSeries
+            or PageIds.CalendarExceptions
+            or PageIds.EventArchive
+            or PageIds.CalendarImport => PageIds.Calendar,
+            PageIds.ClaudeSetup or PageIds.ClaudeDirectConsent => PageIds.Claude,
+            _ when page.StartsWith(PageIds.FolderStackPrefix, StringComparison.Ordinal) =>
+                PageIds.AppsManager,
             _ => null,
         };
 }

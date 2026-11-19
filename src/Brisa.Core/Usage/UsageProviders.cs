@@ -6,7 +6,7 @@ namespace Brisa.Core;
 
 public sealed class ClaudeFileProvider(string directory) : IUsageProvider
 {
-    public string Id => "claude";
+    public string Id => WidgetIds.Claude;
 
     public Task<UsageSnapshot> RefreshAsync(CancellationToken cancellationToken)
     {
@@ -53,7 +53,7 @@ public sealed class CodexUsageProvider(string? configuredExecutable = null) : IU
         .Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
         .InformationalVersion;
 
-    public string Id => "chatgpt";
+    public string Id => WidgetIds.Chatgpt;
 
     public static string? FindExecutable(string? configured = null)
     {

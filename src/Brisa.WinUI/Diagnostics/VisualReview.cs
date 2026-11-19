@@ -12,7 +12,7 @@ public sealed partial class MainWindow
             return;
         Action? page =
             options.Has("--review-appearance") ? ShowAppearance
-            : options.Has("--review-claude") ? () => ShowUsage("claude")
+            : options.Has("--review-claude") ? () => ShowUsage(WidgetIds.Claude)
             : options.Has("--review-backups") ? ShowBackupSettings
             : options.Has("--review-app-manager") ? ShowAppsManager
             : options.Has("--review-apps") ? ShowInstalledApps
@@ -51,31 +51,34 @@ public sealed partial class MainWindow
         if (!ReviewFixtures)
             return;
         var now = DateTimeOffset.Now;
-        usage["claude"] = new(
-            "claude",
+        usage[WidgetIds.Claude] = new(
+            WidgetIds.Claude,
             ConnectionState.Connected,
             "Datos de ejemplo",
             "Revisión visual · datos de ejemplo",
             now,
             [
-                new("5 h", 67, now.AddHours(2), 300),
-                new("Semana", 73, now.AddDays(3), 10080),
-                new("Fable", 26, now.AddDays(3), 10080),
+                new(QuotaWindows.ShortSession, 67, now.AddHours(2), 300),
+                new(QuotaWindows.Week, 73, now.AddDays(3), 10080),
+                new(QuotaWindows.Fable, 26, now.AddDays(3), 10080),
             ]
         );
-        usage["chatgpt"] = new(
-            "chatgpt",
+        usage[WidgetIds.Chatgpt] = new(
+            WidgetIds.Chatgpt,
             ConnectionState.Connected,
             "Datos de ejemplo",
             "Revisión visual · datos de ejemplo",
             now,
-            [new("5 h", 35, now.AddHours(2), 300), new("Semana", 100, now.AddDays(3), 10080)]
+            [
+                new(QuotaWindows.ShortSession, 35, now.AddHours(2), 300),
+                new(QuotaWindows.Week, 100, now.AddDays(3), 10080),
+            ]
         );
         var options = LaunchOptions.Current;
         if (options.Has("--review-docs"))
         {
-            settings.Theme = options.Has("--review-light") ? "light" : "glass";
-            settings.Material = "solid";
+            settings.Theme = options.Has("--review-light") ? Theme.Light : Theme.Glass;
+            settings.Material = Material.Solid;
             settings.Scale = 1;
             settings.IconSize = 30;
             settings.TrayIcon = false;
@@ -86,14 +89,14 @@ public sealed partial class MainWindow
             settings.WeatherLocation = null;
             settings.Widgets =
             [
-                "apps",
-                "claude",
-                "chatgpt",
-                "tasks",
-                "sound",
-                "cpu",
-                "ram",
-                "clock",
+                WidgetIds.Apps,
+                WidgetIds.Claude,
+                WidgetIds.Chatgpt,
+                WidgetIds.Tasks,
+                WidgetIds.Sound,
+                WidgetIds.Cpu,
+                WidgetIds.Ram,
+                WidgetIds.Clock,
             ];
             settings.Apps =
             [
@@ -112,17 +115,20 @@ public sealed partial class MainWindow
             ApplyPreferences();
         }
         if (options.Has("--review-usage-error"))
-            usage["claude"] = usage["claude"] with
+            usage[WidgetIds.Claude] = usage[WidgetIds.Claude] with
             {
                 State = ConnectionState.Error,
                 Message =
                     "Fallo de conexión simulado. Se conserva la última lectura, sin actualizar.",
             };
         if (options.Has("--review-usage-expired"))
-            usage["claude"] = usage["claude"] with { UpdatedAt = now.AddMinutes(-20) };
+            usage[WidgetIds.Claude] = usage[WidgetIds.Claude] with
+            {
+                UpdatedAt = now.AddMinutes(-20),
+            };
         if (options.Has("--review-usage-empty"))
-            usage["claude"] = new(
-                "claude",
+            usage[WidgetIds.Claude] = new(
+                WidgetIds.Claude,
                 ConnectionState.Unavailable,
                 "Claude no ha facilitado porcentajes de cuota. Datos de ejemplo.",
                 "Revisión visual",
@@ -130,8 +136,8 @@ public sealed partial class MainWindow
                 []
             );
         settings.QuotaHistory.Clear();
-        foreach (var provider in new[] { "claude", "chatgpt" })
-        foreach (var window in new[] { "5 h", "Semana" })
+        foreach (var provider in new[] { WidgetIds.Claude, WidgetIds.Chatgpt })
+        foreach (var window in new[] { QuotaWindows.ShortSession, QuotaWindows.Week })
             for (int i = 0; i < 12; i++)
                 settings.QuotaHistory.Add(
                     new(
@@ -152,8 +158,8 @@ public sealed partial class MainWindow
         reviewPages ??=
         [
             ShowAppsManager,
-            () => ShowUsage("claude"),
-            () => ShowUsage("chatgpt"),
+            () => ShowUsage(WidgetIds.Claude),
+            () => ShowUsage(WidgetIds.Chatgpt),
             ShowSystem,
             ShowBattery,
             ShowSound,
@@ -166,9 +172,9 @@ public sealed partial class MainWindow
             ShowAggregateUsage,
             ShowTimer,
             ShowStopwatch,
-            () => ShowProgress("day-progress"),
-            () => ShowProgress("month-progress"),
-            () => ShowProgress("year-progress"),
+            () => ShowProgress(WidgetIds.DayProgress),
+            () => ShowProgress(WidgetIds.MonthProgress),
+            () => ShowProgress(WidgetIds.YearProgress),
             ShowCalendar,
             ShowCalendar,
             ShowWorldTime,
@@ -201,8 +207,8 @@ public sealed partial class MainWindow
             () => ShowGroupEditor(null),
             ShowClaudeDirectConsent,
             ShowClaudeSetup,
-            () => ShowUsageHistory("claude"),
-            () => ShowUsageHistory("chatgpt"),
+            () => ShowUsageHistory(WidgetIds.Claude),
+            () => ShowUsageHistory(WidgetIds.Chatgpt),
             () => ShowFolderStack(store.DirectoryPath),
             () => ShowRecentDocuments("Archivos de ejemplo", null, null),
             () =>

@@ -78,7 +78,12 @@ public sealed partial class MainWindow
         );
         search.TextChanged += (_, _) => installedSearch = search.Text;
         source.SelectionChanged += (_, _) => installedSource = source.SelectedIndex;
-        ShowPage("installed-apps", "Añadir accesos", "APLICACIONES · ARCHIVOS · CARPETAS", body);
+        ShowPage(
+            PageIds.InstalledApps,
+            "Añadir accesos",
+            "APLICACIONES · ARCHIVOS · CARPETAS",
+            body
+        );
         try
         {
             var installed = await InstalledApplications.Read(force);
@@ -86,7 +91,7 @@ public sealed partial class MainWindow
                 closing
                 || request != installedRequest
                 || body.XamlRoot == null
-                || panel?.PageId != "installed-apps"
+                || panel?.PageId != PageIds.InstalledApps
                 || !panel.AppWindow.IsVisible
             )
                 return;
@@ -165,7 +170,7 @@ public sealed partial class MainWindow
             debounce.Tick += (_, _) =>
             {
                 debounce.Stop();
-                if (panel?.PageId == "installed-apps" && panel.AppWindow.IsVisible)
+                if (panel?.PageId == PageIds.InstalledApps && panel.AppWindow.IsVisible)
                 {
                     results.ChangeView(null, 0, null, true);
                     Render();
@@ -354,7 +359,7 @@ public sealed partial class MainWindow
             Ui.Button("Desfijar del dock", "Desfijar " + app.Name, () => UnpinShortcut(id, true))
         );
         body.Children.Add(Ui.Button("Volver", "Volver a mis aplicaciones", ShowAppsManager));
-        ShowPage("shortcut-editor", "Editar acceso", "TU DOCK · A TU MANERA", body);
+        ShowPage(PageIds.ShortcutEditor, "Editar acceso", "TU DOCK · A TU MANERA", body);
         if (app.Folder)
             return;
         try
@@ -364,7 +369,7 @@ public sealed partial class MainWindow
                 closing
                 || request != shortcutRequest
                 || body.XamlRoot == null
-                || panel?.PageId != "shortcut-editor"
+                || panel?.PageId != PageIds.ShortcutEditor
                 || !panel.AppWindow.IsVisible
             )
                 return;

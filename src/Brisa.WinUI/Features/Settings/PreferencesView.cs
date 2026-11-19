@@ -1,3 +1,4 @@
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -81,7 +82,7 @@ public sealed partial class MainWindow
             )
         );
         body.Children.Add(Ui.Button("Salir de Brisa", "Salir de Brisa", Close));
-        ShowPage("settings", "Preferencias", "BRISA", body);
+        ShowPage(PageIds.Settings, "Preferencias", "BRISA", body);
     }
 
     void ShowLayoutPreferences()
@@ -99,7 +100,7 @@ public sealed partial class MainWindow
         body.Children.Add(
             Ui.Button("Volver a preferencias", "Volver a preferencias", ShowSettings)
         );
-        ShowPage("layout-preferences", "Tu dock", "DISPOSICIÓN", body);
+        ShowPage(PageIds.LayoutPreferences, "Tu dock", "DISPOSICIÓN", body);
     }
 
     void ShowWidgetPreferences()
@@ -124,7 +125,7 @@ public sealed partial class MainWindow
         body.Children.Add(
             Ui.Button("Volver a preferencias", "Volver a preferencias", ShowSettings)
         );
-        ShowPage("widget-preferences", "Tus widgets", "COLECCIÓN", body);
+        ShowPage(PageIds.WidgetPreferences, "Tus widgets", "COLECCIÓN", body);
     }
 
     void ShowAccessibilityPreferences()
@@ -197,6 +198,6 @@ public sealed partial class MainWindow
         body.Children.Add(
             Ui.Button("Volver a preferencias", "Volver a preferencias", ShowSettings)
         );
-        ShowPage("accessibility", "Accesibilidad", "A TU RITMO", body);
+        ShowPage(PageIds.Accessibility, "Accesibilidad", "A TU RITMO", body);
     }
 }

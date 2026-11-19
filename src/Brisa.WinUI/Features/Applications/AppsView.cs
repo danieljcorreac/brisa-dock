@@ -21,7 +21,7 @@ public sealed partial class MainWindow
             || draggingPinned
             || openDockMenus > 0
             || readingApps
-            || !settings.Widgets.Contains("apps")
+            || !settings.Widgets.Contains(WidgetIds.Apps)
             || DateTimeOffset.Now - lastAppPoll < TimeSpan.FromSeconds(2)
         )
             return;
@@ -305,7 +305,7 @@ public sealed partial class MainWindow
                 new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions
                 {
                     Placement =
-                        settings.Edge == "top"
+                        settings.Edge == Edge.Top
                             ? Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom
                             : Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Top,
                 }
@@ -383,7 +383,7 @@ public sealed partial class MainWindow
             )
         );
         ShowPage(
-            "app-windows",
+            PageIds.AppWindows,
             app.Name,
             (app.Windows.Count == 1 ? "1 VENTANA" : $"{app.Windows.Count} VENTANAS")
                 + " · VISTAS PREVIAS",

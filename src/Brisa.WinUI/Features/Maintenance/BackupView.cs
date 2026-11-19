@@ -38,7 +38,7 @@ public sealed partial class MainWindow
                 Ui.MutedColor
             )
         );
-        ShowPage("backups", "Tus copias", "DATOS · PREFERENCIAS · RECUPERACIÓN", body);
+        ShowPage(PageIds.Backups, "Tus copias", "DATOS · PREFERENCIAS · RECUPERACIÓN", body);
     }
 
     async void ExportBackup()
@@ -123,12 +123,12 @@ public sealed partial class MainWindow
             Ui.Text(
                 "Color: "
                     + (
-                        source.Theme == "glass" ? "Azulado"
-                        : source.Theme == "light" ? "Claro"
+                        source.Theme == Theme.Glass ? "Azulado"
+                        : source.Theme == Theme.Light ? "Claro"
                         : "Medianoche"
                     )
                     + " · "
-                    + (source.Material == "solid" ? "Sólido" : "Translúcido")
+                    + (source.Material == Material.Solid ? "Sólido" : "Translúcido")
                     + "\nCiudad: "
                     + (source.WeatherLocation?.Name ?? "Sin configurar"),
                 12,
@@ -150,7 +150,7 @@ public sealed partial class MainWindow
             )
         );
         body.Children.Add(Ui.Button("Cancelar", "Cancelar restauración", ShowBackupSettings));
-        ShowPage("backup-preview", "Revisar copia", "ANTES DE RESTAURAR", body);
+        ShowPage(PageIds.BackupPreview, "Revisar copia", "ANTES DE RESTAURAR", body);
     }
 
     void ShowRecoveryBackups()
@@ -213,7 +213,7 @@ public sealed partial class MainWindow
             body.Children.Add(Ui.Text("No se pudieron consultar las copias de recuperación.", 13));
         }
         body.Children.Add(Ui.Button("Volver", "Volver a copias de seguridad", ShowBackupSettings));
-        ShowPage("backup-recovery", "Recuperar datos", "ESTADOS ANTERIORES", body);
+        ShowPage(PageIds.BackupRecovery, "Recuperar datos", "ESTADOS ANTERIORES", body);
     }
 
     void RestoreBackup(DockSettings source)

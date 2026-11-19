@@ -27,7 +27,7 @@ public static class WidgetCatalog
     public static readonly WidgetDefinition[] All =
     [
         new(
-            "apps",
+            WidgetIds.Apps,
             "Aplicaciones",
             "Escritorio",
             "Accesos a aplicaciones, archivos y carpetas, y tus ventanas abiertas.",
@@ -35,7 +35,7 @@ public static class WidgetCatalog
             220
         ),
         new(
-            "claude",
+            WidgetIds.Claude,
             "Claude",
             "Inteligencia artificial",
             "Cuota del plan desde Claude Desktop o Claude Code.",
@@ -43,7 +43,7 @@ public static class WidgetCatalog
             226
         ),
         new(
-            "chatgpt",
+            WidgetIds.Chatgpt,
             "ChatGPT · Codex",
             "Inteligencia artificial",
             "Límites del plan a través del conector oficial de Codex.",
@@ -51,26 +51,40 @@ public static class WidgetCatalog
             226
         ),
         new(
-            "system",
+            WidgetIds.System,
             "Sistema",
             "Escritorio",
             "CPU y memoria de tu PC, en tiempo real.",
             "\uE9D9",
             112
         ),
-        new("battery", "Batería", "Escritorio", "Carga y alimentación del equipo.", "\uE83F", 80),
         new(
-            "sound",
+            WidgetIds.Battery,
+            "Batería",
+            "Escritorio",
+            "Carga y alimentación del equipo.",
+            "\uE83F",
+            80
+        ),
+        new(
+            WidgetIds.Sound,
             "Sonido",
             "Escritorio",
             "Volumen y silencio del dispositivo de salida.",
             "\uE767",
             62
         ),
-        new("clock", "Hoy", "Tu día", "Hora, fecha y calendario mensual.", "\uE787", 114),
-        new("tasks", "Tareas", "Tu día", "Anota lo pendiente y márcalo al terminar.", "\uE73A", 80),
+        new(WidgetIds.Clock, "Hoy", "Tu día", "Hora, fecha y calendario mensual.", "\uE787", 114),
         new(
-            "notes",
+            WidgetIds.Tasks,
+            "Tareas",
+            "Tu día",
+            "Anota lo pendiente y márcalo al terminar.",
+            "\uE73A",
+            80
+        ),
+        new(
+            WidgetIds.Notes,
             "Notas",
             "Tu día",
             "Una nota rápida que se guarda en este equipo.",
@@ -78,7 +92,7 @@ public static class WidgetCatalog
             66
         ),
         new(
-            "focus",
+            WidgetIds.Focus,
             "Foco",
             "Tu día",
             "Temporizador de 25 minutos, con pausa y reinicio.",
@@ -86,7 +100,7 @@ public static class WidgetCatalog
             84
         ),
         new(
-            "music",
+            WidgetIds.Music,
             "Reproducción",
             "Tu día",
             "Título y controles de la sesión multimedia de Windows.",
@@ -94,7 +108,7 @@ public static class WidgetCatalog
             164
         ),
         new(
-            "weather",
+            WidgetIds.Weather,
             "Tiempo",
             "Tu día",
             "Temperatura y previsión del día en la ciudad que elijas.",
@@ -102,7 +116,7 @@ public static class WidgetCatalog
             96
         ),
         new(
-            "ai-limits",
+            WidgetIds.AiLimits,
             "Límites de IA",
             "Inteligencia artificial",
             "Claude y Codex juntos, con cuota y reinicios.",
@@ -110,16 +124,23 @@ public static class WidgetCatalog
             276
         ),
         new(
-            "timer",
+            WidgetIds.Timer,
             "Temporizador",
             "Tu día",
             "Horas, minutos y segundos, pausa y duraciones favoritas.",
             "\uE916",
             92
         ),
-        new("stopwatch", "Cronómetro", "Tu día", "Tiempo transcurrido y vueltas.", "\uE768", 96),
         new(
-            "day-progress",
+            WidgetIds.Stopwatch,
+            "Cronómetro",
+            "Tu día",
+            "Tiempo transcurrido y vueltas.",
+            "\uE768",
+            96
+        ),
+        new(
+            WidgetIds.DayProgress,
             "Progreso del día",
             "Tiempo y relojes",
             "El día transcurrido, con porcentaje y barra.",
@@ -127,7 +148,7 @@ public static class WidgetCatalog
             100
         ),
         new(
-            "month-progress",
+            WidgetIds.MonthProgress,
             "Progreso del mes",
             "Tiempo y relojes",
             "El mes transcurrido, incluidos días y horas.",
@@ -135,7 +156,7 @@ public static class WidgetCatalog
             100
         ),
         new(
-            "year-progress",
+            WidgetIds.YearProgress,
             "Progreso del año",
             "Tiempo y relojes",
             "El año transcurrido, respetando años bisiestos.",
@@ -143,7 +164,7 @@ public static class WidgetCatalog
             100
         ),
         new(
-            "date",
+            WidgetIds.Date,
             "Fecha",
             "Tiempo y relojes",
             "Fecha completa y acceso al calendario.",
@@ -151,7 +172,7 @@ public static class WidgetCatalog
             128
         ),
         new(
-            "day-number",
+            WidgetIds.DayNumber,
             "Día del mes",
             "Tiempo y relojes",
             "El día como una pequeña hoja de calendario.",
@@ -159,7 +180,7 @@ public static class WidgetCatalog
             72
         ),
         new(
-            "world-time",
+            WidgetIds.WorldTime,
             "Hora mundial",
             "Tiempo y relojes",
             "Una zona horaria elegida, con su diferencia horaria.",
@@ -167,7 +188,7 @@ public static class WidgetCatalog
             120
         ),
         new(
-            "storage",
+            WidgetIds.Storage,
             "Almacenamiento",
             "Escritorio",
             "Espacio libre y ocupado de la unidad elegida.",
@@ -175,7 +196,7 @@ public static class WidgetCatalog
             110
         ),
         new(
-            "network",
+            WidgetIds.Network,
             "Red",
             "Escritorio",
             "Descarga y subida agregadas de interfaces activas.",
@@ -183,7 +204,7 @@ public static class WidgetCatalog
             120
         ),
         new(
-            "search",
+            WidgetIds.Search,
             "Buscar",
             "Aplicaciones y archivos",
             "Busca en la web o abre una ruta de carpeta.",
@@ -191,7 +212,7 @@ public static class WidgetCatalog
             62
         ),
         new(
-            "recycle-bin",
+            WidgetIds.RecycleBin,
             "Papelera",
             "Aplicaciones y archivos",
             "Elementos y tamaño de la papelera de Windows.",
@@ -199,15 +220,29 @@ public static class WidgetCatalog
             72
         ),
         new(
-            "keyboard",
+            WidgetIds.Keyboard,
             "Teclado en pantalla",
             "Escritorio",
             "Abre o cierra el teclado en pantalla de Windows.",
             "\uE765",
             62
         ),
-        new("cpu", "CPU", "Escritorio", "Carga de CPU con indicador circular.", "\uE9D9", 76),
-        new("ram", "RAM", "Escritorio", "Memoria en uso con indicador circular.", "\uE950", 76),
+        new(
+            WidgetIds.Cpu,
+            "CPU",
+            "Escritorio",
+            "Carga de CPU con indicador circular.",
+            "\uE9D9",
+            76
+        ),
+        new(
+            WidgetIds.Ram,
+            "RAM",
+            "Escritorio",
+            "Memoria en uso con indicador circular.",
+            "\uE950",
+            76
+        ),
     ];
 
     public static WidgetDefinition? Find(string id) => All.FirstOrDefault(w => w.Id == id);
@@ -216,10 +251,16 @@ public static class WidgetCatalog
 public class DockSettings
 {
     public int Version { get; set; } = 2;
-    public string Theme { get; set; } = "glass";
-    public string Material { get; set; } = "auto";
+
+    [System.Text.Json.Serialization.JsonConverter(typeof(DockSettingConverter<Theme>))]
+    public Theme Theme { get; set; } = Theme.Glass;
+
+    [System.Text.Json.Serialization.JsonConverter(typeof(DockSettingConverter<Material>))]
+    public Material Material { get; set; } = Material.Auto;
     public double TintStrength { get; set; } = .3;
-    public string Edge { get; set; } = "bottom";
+
+    [System.Text.Json.Serialization.JsonConverter(typeof(DockSettingConverter<Edge>))]
+    public Edge Edge { get; set; } = Edge.Bottom;
     public string? MonitorId { get; set; }
     public double Scale { get; set; } = 1;
     public bool AlwaysOnTop { get; set; } = true;
@@ -252,11 +293,22 @@ public class DockSettings
     public bool TimerSound { get; set; } = true;
     public string? StorageDrive { get; set; }
     public bool CodexEnabled { get; set; }
-    public string ClaudeSource { get; set; } = "code";
+
+    [System.Text.Json.Serialization.JsonConverter(typeof(DockSettingConverter<ClaudeSource>))]
+    public ClaudeSource ClaudeSource { get; set; } = ClaudeSource.Code;
     public bool ClaudeDesktopDirect { get; set; }
     public string? CodexExecutable { get; set; }
     public List<string> Widgets { get; set; } =
-    ["apps", "claude", "chatgpt", "system", "battery", "sound", "tasks", "clock"];
+    [
+        WidgetIds.Apps,
+        WidgetIds.Claude,
+        WidgetIds.Chatgpt,
+        WidgetIds.System,
+        WidgetIds.Battery,
+        WidgetIds.Sound,
+        WidgetIds.Tasks,
+        WidgetIds.Clock,
+    ];
     public List<AppShortcut> Apps { get; set; } =
     [
         new("files", "Archivos", "explorer.exe"),
@@ -285,14 +337,11 @@ public class DockSettings
 
     public void Normalize()
     {
-        ClaudeSource = ClaudeSource is "code" or "desktop" or "off" ? ClaudeSource : "code";
-        Theme = Theme is "glass" or "midnight" or "light" ? Theme : "glass";
         Material =
-            Material is "solid" or "translucent" ? Material
-            : Theme == "midnight" ? "solid"
-            : "translucent";
+            Material is Material.Solid or Material.Translucent ? Material
+            : Theme == Theme.Midnight ? Material.Solid
+            : Material.Translucent;
         TintStrength = double.IsFinite(TintStrength) ? Math.Clamp(TintStrength, .1, .8) : .3;
-        Edge = Edge == "top" ? "top" : "bottom";
         Scale = double.IsFinite(Scale) ? Math.Clamp(Scale, .75, 1.25) : 1;
         WidgetSpacing = double.IsFinite(WidgetSpacing) ? Math.Clamp(WidgetSpacing, 0, 24) : 4;
         DockPadding = double.IsFinite(DockPadding) ? Math.Clamp(DockPadding, 4, 24) : 12;
@@ -320,7 +369,7 @@ public class DockSettings
         QuotaHistory = (QuotaHistory ?? [])
             .Where(s =>
                 s != null
-                && s.Provider is "claude" or "chatgpt"
+                && s.Provider is WidgetIds.Claude or WidgetIds.Chatgpt
                 && double.IsFinite(s.UsedPercent)
                 && s.UsedPercent is >= 0 and <= 100
             )
@@ -536,8 +585,8 @@ public static class UsageParser
             foreach (
                 var (key, label, minutes) in new[]
                 {
-                    ("five_hour", "Sesión", 300),
-                    ("seven_day", "Semana", 10080),
+                    ("five_hour", QuotaWindows.Session, 300),
+                    ("seven_day", QuotaWindows.Week, 10080),
                 }
             )
                 if (
@@ -561,8 +610,8 @@ public static class UsageParser
                         continue;
                     string? label = kind.GetString() switch
                     {
-                        "session" => "Sesión",
-                        "weekly_all" => "Semana",
+                        "session" => QuotaWindows.Session,
+                        "weekly_all" => QuotaWindows.Week,
                         _ => null,
                     };
                     if (
@@ -573,16 +622,24 @@ public static class UsageParser
                         && model.ValueKind == JsonValueKind.Object
                         && model.TryGetProperty("display_name", out var name)
                         && name.ValueKind == JsonValueKind.String
-                        && name.GetString()?.Contains("Fable", StringComparison.OrdinalIgnoreCase)
+                        && name.GetString()
+                            ?.Contains(QuotaWindows.Fable, StringComparison.OrdinalIgnoreCase)
                             == true
                     )
-                        label = "Fable";
+                        label = QuotaWindows.Fable;
                     if (label != null && !windows.Any(w => w.Label == label))
-                        windows.Add(new(label, p, Reset(row), label == "Sesión" ? 300 : 10080));
+                        windows.Add(
+                            new(
+                                label,
+                                p,
+                                Reset(row),
+                                QuotaWindows.KindOf(label) == QuotaWindowKind.Session ? 300 : 10080
+                            )
+                        );
                 }
         }
         return new UsageSnapshot(
-            "claude",
+            WidgetIds.Claude,
             windows.Count > 0 ? ConnectionState.Connected : ConnectionState.Unavailable,
             windows.Count > 0
                 ? "Cuotas de tu cuenta de Claude · consulta directa"
@@ -591,8 +648,8 @@ public static class UsageParser
             now,
             windows
                 .OrderBy(w =>
-                    w.Label == "Sesión" ? 0
-                    : w.Label == "Semana" ? 1
+                    QuotaWindows.KindOf(w.Label) == QuotaWindowKind.Session ? 0
+                    : QuotaWindows.KindOf(w.Label) == QuotaWindowKind.Week ? 1
                     : 2
                 )
                 .ToArray()
@@ -635,7 +692,7 @@ public static class UsageParser
     {
         if (result.ValueKind != JsonValueKind.Object)
             return new(
-                "chatgpt",
+                WidgetIds.Chatgpt,
                 ConnectionState.Unavailable,
                 "Respuesta de cuota no disponible.",
                 "Codex app-server",
@@ -656,7 +713,7 @@ public static class UsageParser
             bucket = single;
         if (bucket.ValueKind != JsonValueKind.Object)
             return new(
-                "chatgpt",
+                WidgetIds.Chatgpt,
                 ConnectionState.Unavailable,
                 "El servicio no ha devuelto límites para este plan.",
                 "Codex app-server",
@@ -680,16 +737,16 @@ public static class UsageParser
                     : null;
             string label = minutes switch
             {
-                >= 10080 => "Semana",
+                >= 10080 => QuotaWindows.Week,
                 >= 1440 => "Día",
                 >= 60 => $"{minutes / 60} h",
                 > 0 => $"{minutes} min",
-                _ => key == "primary" ? "Sesión" : "Otra cuota",
+                _ => key == "primary" ? QuotaWindows.Session : "Otra cuota",
             };
             windows.Add(new(label, used, Unix(w, "resetsAt"), minutes));
         }
         return new UsageSnapshot(
-            "chatgpt",
+            WidgetIds.Chatgpt,
             windows.Count > 0 ? ConnectionState.Connected : ConnectionState.Unavailable,
             windows.Count > 0 ? "Límites del plan · Codex" : "Sin ventanas de cuota disponibles",
             "Codex app-server",
@@ -710,8 +767,8 @@ public static class UsageParser
             foreach (
                 var (key, name, minutes) in new[]
                 {
-                    ("five_hour", "Sesión", 300),
-                    ("seven_day", "Semana", 10080),
+                    ("five_hour", QuotaWindows.Session, 300),
+                    ("seven_day", QuotaWindows.Week, 10080),
                 }
             )
                 if (
@@ -729,15 +786,16 @@ public static class UsageParser
                         row.ValueKind == JsonValueKind.Object
                         && row.TryGetProperty("display_name", out var name)
                         && name.ValueKind == JsonValueKind.String
-                        && name.GetString()?.Contains("Fable", StringComparison.OrdinalIgnoreCase)
+                        && name.GetString()
+                            ?.Contains(QuotaWindows.Fable, StringComparison.OrdinalIgnoreCase)
                             == true
                         && Percentage(row, "used_percentage") is double p
-                        && !windows.Any(w => w.Label == "Fable")
+                        && !windows.Any(w => QuotaWindows.KindOf(w.Label) == QuotaWindowKind.Fable)
                     )
-                        windows.Add(new("Fable", p, Unix(row, "resets_at"), 10080));
+                        windows.Add(new(QuotaWindows.Fable, p, Unix(row, "resets_at"), 10080));
         }
         return new UsageSnapshot(
-            "claude",
+            WidgetIds.Claude,
             windows.Count > 0 ? ConnectionState.Connected : ConnectionState.Unavailable,
             windows.Count > 0
                 ? "Cuota del plan de Claude"

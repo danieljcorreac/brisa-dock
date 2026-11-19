@@ -18,15 +18,14 @@ public sealed partial class MainWindow
             ? Ui.Light ? "#966019"
                 : "#E9B16C"
         : Ui.Light
-            ? id == "claude" ? "#A35D3E"
+            ? id == WidgetIds.Claude ? "#A35D3E"
                 : "#326E62"
-        : id == "claude" ? "#EAB494"
+        : id == WidgetIds.Claude ? "#EAB494"
         : "#A8DECE";
 
     static string QuotaShortLabel(QuotaWindow window) =>
-        window.DurationMinutes == 300 ? "5 h"
-        : window.Label == "Semana" || window.DurationMinutes == 10080 && window.Label != "Fable"
-            ? "Semana"
+        window.DurationMinutes == 300 ? QuotaWindows.ShortSession
+        : QuotaWindows.DisplayKind(window) == QuotaWindowKind.Week ? QuotaWindows.Week
         : window.Label;
 
     static Border UsageLogo(string id)
@@ -38,8 +37,8 @@ public sealed partial class MainWindow
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        var ink = Ui.Brush(id == "claude" ? "#A66142" : "#275E53");
-        if (id == "claude")
+        var ink = Ui.Brush(id == WidgetIds.Claude ? "#A66142" : "#275E53");
+        if (id == WidgetIds.Claude)
         {
             for (int i = 0; i < 12; i++)
             {
@@ -78,7 +77,7 @@ public sealed partial class MainWindow
             Width = 36,
             Height = 36,
             CornerRadius = new CornerRadius(10),
-            Background = Ui.Brush(id == "claude" ? "#FFE9DB" : "#ECF7F3"),
+            Background = Ui.Brush(id == WidgetIds.Claude ? "#FFE9DB" : "#ECF7F3"),
             Child = art,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -86,13 +85,13 @@ public sealed partial class MainWindow
 
     FrameworkElement UsageTile(string id)
     {
-        string accent = id == "claude" ? "#EAB494" : "#A8DECE";
+        string accent = id == WidgetIds.Claude ? "#EAB494" : "#A8DECE";
         var layout = Ui.Stack(9, true);
         layout.VerticalAlignment = VerticalAlignment.Center;
         layout.Children.Add(UsageLogo(id));
         var info = Ui.Stack(2);
         info.Width = 164;
-        var title = Ui.Text(id == "claude" ? "Claude" : "ChatGPT · Codex", 11, bold: true);
+        var title = Ui.Text(id == WidgetIds.Claude ? "Claude" : "ChatGPT · Codex", 11, bold: true);
         title.Height = 15;
         info.Children.Add(title);
         title.TextWrapping = TextWrapping.NoWrap;
@@ -115,7 +114,7 @@ public sealed partial class MainWindow
             )
                 return;
             lastWindowsReference = snapshot.Windows;
-            var windows = snapshot.Windows.Take(id == "claude" ? 3 : 2).ToArray();
+            var windows = snapshot.Windows.Take(id == WidgetIds.Claude ? 3 : 2).ToArray();
             if (displayedState == snapshot.State && displayedWindows.SequenceEqual(windows))
                 return;
             displayedState = snapshot.State;
@@ -123,7 +122,7 @@ public sealed partial class MainWindow
             line.Visibility =
                 snapshot.Windows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             title.Text =
-                (id == "claude" ? "Claude" : "ChatGPT · Codex")
+                (id == WidgetIds.Claude ? "Claude" : "ChatGPT · Codex")
                 + (snapshot.IsPreviousReading ? " · anterior" : "");
             while (meters.Count > windows.Length)
             {
@@ -174,7 +173,7 @@ public sealed partial class MainWindow
         };
         var tile = Tile(
             layout,
-            id == "claude" ? "Claude · uso del plan" : "ChatGPT · límites de Codex",
+            id == WidgetIds.Claude ? "Claude · uso del plan" : "ChatGPT · límites de Codex",
             () => ShowUsage(id),
             226
         );
@@ -186,7 +185,7 @@ public sealed partial class MainWindow
     {
         var snapshot = usage[id].WithFreshness(DateTimeOffset.Now);
         var body = Ui.Stack(12);
-        string accent = id == "claude" ? "#EAB494" : "#A8DECE";
+        string accent = id == WidgetIds.Claude ? "#EAB494" : "#A8DECE";
         var state = snapshot.State switch
         {
             ConnectionState.Connected => "Conectado",
@@ -200,7 +199,7 @@ public sealed partial class MainWindow
         identity.Children.Add(UsageLogo(id));
         var identityText = Ui.Stack(3);
         identityText.Children.Add(
-            Ui.Text(id == "claude" ? "Claude" : "ChatGPT · Codex", 18, bold: true)
+            Ui.Text(id == WidgetIds.Claude ? "Claude" : "ChatGPT · Codex", 18, bold: true)
         );
         identityText.Children.Add(Ui.Text(state, 12, Ui.Accent));
         identity.Children.Add(identityText);
@@ -256,7 +255,7 @@ public sealed partial class MainWindow
                 )
             );
         var options = Ui.Stack(12);
-        if (id == "chatgpt")
+        if (id == WidgetIds.Chatgpt)
         {
             options.Children.Add(
                 Ui.Text(
@@ -281,7 +280,7 @@ public sealed partial class MainWindow
                         {
                             settings.CodexEnabled = true;
                             Save();
-                            _ = RefreshUsageAsync(true, "chatgpt");
+                            _ = RefreshUsageAsync(true, WidgetIds.Chatgpt);
                         },
                         true
                     )
@@ -326,12 +325,12 @@ public sealed partial class MainWindow
         else
         {
             options.Children.Add(Ui.Text("ELIGE CÓMO LEER TU CUOTA", 11, Ui.MutedColor, true));
-            void SelectSource(string source)
+            void SelectSource(ClaudeSource source)
             {
                 settings.ClaudeSource = source;
                 usage[id] = UsageSnapshot.Empty(
                     id,
-                    source == "off"
+                    source == ClaudeSource.Off
                         ? "Lectura de Claude desactivada."
                         : "Comprobando la fuente elegida…"
                 );
@@ -339,27 +338,29 @@ public sealed partial class MainWindow
                 Save();
                 Tick();
                 ShowUsage(id);
-                _ = RefreshUsageAsync(true, "claude");
+                _ = RefreshUsageAsync(true, WidgetIds.Claude);
             }
             options.Children.Add(
                 Ui.Button(
-                    settings.ClaudeSource == "desktop"
+                    settings.ClaudeSource == ClaudeSource.Desktop
                         ? "✓ Usando Claude Desktop"
                         : "Conectar con Claude Desktop",
                     "Leer cuotas del historial local de Claude Desktop",
-                    () => SelectSource("desktop"),
-                    settings.ClaudeSource == "desktop"
+                    () => SelectSource(ClaudeSource.Desktop),
+                    settings.ClaudeSource == ClaudeSource.Desktop
                 )
             );
             options.Children.Add(
                 Ui.Button(
-                    settings.ClaudeSource == "code" ? "✓ Usando Claude Code" : "Usar Claude Code",
+                    settings.ClaudeSource == ClaudeSource.Code
+                        ? "✓ Usando Claude Code"
+                        : "Usar Claude Code",
                     "Leer cuotas del puente de Claude Code",
-                    () => SelectSource("code"),
-                    settings.ClaudeSource == "code"
+                    () => SelectSource(ClaudeSource.Code),
+                    settings.ClaudeSource == ClaudeSource.Code
                 )
             );
-            if (settings.ClaudeSource == "desktop")
+            if (settings.ClaudeSource == ClaudeSource.Desktop)
             {
                 if (settings.ClaudeDesktopDirect)
                 {
@@ -384,7 +385,7 @@ public sealed partial class MainWindow
                             () =>
                             {
                                 settings.ClaudeDesktopDirect = false;
-                                SelectSource("desktop");
+                                SelectSource(ClaudeSource.Desktop);
                             }
                         )
                     );
@@ -415,7 +416,7 @@ public sealed partial class MainWindow
                     )
                 );
             }
-            else if (settings.ClaudeSource == "code")
+            else if (settings.ClaudeSource == ClaudeSource.Code)
             {
                 options.Children.Add(
                     Ui.Text(
@@ -433,12 +434,12 @@ public sealed partial class MainWindow
                     )
                 );
             }
-            if (settings.ClaudeSource != "off")
+            if (settings.ClaudeSource != ClaudeSource.Off)
                 options.Children.Add(
                     Ui.Button(
                         "Desconectar de Brisa",
                         "Desactivar la lectura de cuotas de Claude",
-                        () => SelectSource("off")
+                        () => SelectSource(ClaudeSource.Off)
                     )
                 );
             options.Children.Add(
@@ -448,15 +449,18 @@ public sealed partial class MainWindow
             );
         }
         var actions = new List<FrameworkElement>();
-        bool enabled = id == "chatgpt" ? settings.CodexEnabled : settings.ClaudeSource != "off";
+        bool enabled =
+            id == WidgetIds.Chatgpt
+                ? settings.CodexEnabled
+                : settings.ClaudeSource != ClaudeSource.Off;
         if (enabled)
         {
             var refresh = Ui.Button(
-                id == "claude"
-                && !(settings.ClaudeSource == "desktop" && settings.ClaudeDesktopDirect)
+                id == WidgetIds.Claude
+                && !(settings.ClaudeSource == ClaudeSource.Desktop && settings.ClaudeDesktopDirect)
                     ? "Comprobar lectura"
                     : "Actualizar cuotas",
-                "Actualizar lectura de " + (id == "claude" ? "Claude" : "Codex"),
+                "Actualizar lectura de " + (id == WidgetIds.Claude ? "Claude" : "Codex"),
                 () => _ = RefreshUsageAsync(true, id)
             );
             refresh.IsEnabled = snapshot.State != ConnectionState.Loading;
@@ -480,8 +484,8 @@ public sealed partial class MainWindow
         );
         ShowPage(
             id,
-            id == "claude" ? "Tu plan de Claude" : "Tu plan de ChatGPT",
-            id == "claude" ? "CLAUDE · LÍMITES DEL PLAN" : "CHATGPT · CODEX",
+            id == WidgetIds.Claude ? "Tu plan de Claude" : "Tu plan de ChatGPT",
+            id == WidgetIds.Claude ? "CLAUDE · LÍMITES DEL PLAN" : "CHATGPT · CODEX",
             body
         );
     }
@@ -500,23 +504,23 @@ public sealed partial class MainWindow
             lastAiPoll = DateTimeOffset.Now;
             bool changed = false;
             if (
-                (provider == null || provider == "claude")
+                (provider == null || provider == WidgetIds.Claude)
                 && (
-                    settings.Widgets.Contains("claude")
-                    || settings.Widgets.Contains("ai-limits")
+                    settings.Widgets.Contains(WidgetIds.Claude)
+                    || settings.Widgets.Contains(WidgetIds.AiLimits)
                     || force
                 )
             )
             {
-                string source = settings.ClaudeSource;
+                ClaudeSource source = settings.ClaudeSource;
                 bool direct = settings.ClaudeDesktopDirect;
                 string key = "claude:" + source + ":" + direct;
-                if (source == "off")
+                if (source == ClaudeSource.Off)
                 {
-                    if (usage["claude"].State != ConnectionState.Disconnected)
+                    if (usage[WidgetIds.Claude].State != ConnectionState.Disconnected)
                     {
-                        usage["claude"] = UsageSnapshot.Empty(
-                            "claude",
+                        usage[WidgetIds.Claude] = UsageSnapshot.Empty(
+                            WidgetIds.Claude,
                             "Lectura de Claude desactivada."
                         );
                         changed = true;
@@ -526,7 +530,7 @@ public sealed partial class MainWindow
                     usageSchedule.TryStart(
                         key,
                         DateTimeOffset.Now,
-                        TimeSpan.FromSeconds(source == "desktop" && direct ? 300 : 30),
+                        TimeSpan.FromSeconds(source == ClaudeSource.Desktop && direct ? 300 : 30),
                         force
                     )
                 )
@@ -535,24 +539,24 @@ public sealed partial class MainWindow
                     {
                         var claude = source switch
                         {
-                            "desktop" when direct => await claudeDirect.RefreshAsync(
+                            ClaudeSource.Desktop when direct => await claudeDirect.RefreshAsync(
                                 lifetime.Token
                             ),
-                            "desktop" => await new ClaudeDesktopProvider().RefreshAsync(
+                            ClaudeSource.Desktop => await new ClaudeDesktopProvider().RefreshAsync(
                                 lifetime.Token
                             ),
                             _ => await new ClaudeFileProvider(store.DirectoryPath).RefreshAsync(
                                 lifetime.Token
                             ),
                         };
-                        if (source == "desktop" && direct)
+                        if (source == ClaudeSource.Desktop && direct)
                             usageSchedule.SetAutomaticDue(key, claudeDirect.NextAttemptAt);
                         if (
                             source == settings.ClaudeSource
                             && direct == settings.ClaudeDesktopDirect
                         )
                         {
-                            usage["claude"] = claude;
+                            usage[WidgetIds.Claude] = claude;
                             changed = true;
                         }
                         else
@@ -566,11 +570,11 @@ public sealed partial class MainWindow
             }
             string codexKey = "chatgpt:" + settings.CodexExecutable;
             if (
-                (provider == null || provider == "chatgpt")
+                (provider == null || provider == WidgetIds.Chatgpt)
                 && settings.CodexEnabled
                 && (
-                    settings.Widgets.Contains("chatgpt")
-                    || settings.Widgets.Contains("ai-limits")
+                    settings.Widgets.Contains(WidgetIds.Chatgpt)
+                    || settings.Widgets.Contains(WidgetIds.AiLimits)
                     || force
                 )
                 && usageSchedule.TryStart(
@@ -584,20 +588,20 @@ public sealed partial class MainWindow
                 string? executable = settings.CodexExecutable;
                 try
                 {
-                    usage["chatgpt"] = usage["chatgpt"] with
+                    usage[WidgetIds.Chatgpt] = usage[WidgetIds.Chatgpt] with
                     {
                         State = ConnectionState.Loading,
                         Message = "Consultando mediante Codex CLI…",
                     };
                     Tick();
-                    if (panel?.PageId == "chatgpt" && panel.AppWindow.IsVisible)
-                        ShowUsage("chatgpt");
+                    if (panel?.PageId == PageIds.Chatgpt && panel.AppWindow.IsVisible)
+                        ShowUsage(WidgetIds.Chatgpt);
                     var result = await new CodexUsageProvider(executable).RefreshAsync(
                         lifetime.Token
                     );
                     if (settings.CodexEnabled && settings.CodexExecutable == executable)
                     {
-                        usage["chatgpt"] = result;
+                        usage[WidgetIds.Chatgpt] = result;
                         changed = true;
                     }
                 }
@@ -612,9 +616,9 @@ public sealed partial class MainWindow
             Tick();
             if (panel?.AppWindow.IsVisible == true)
             {
-                if (panel.PageId is "claude" or "chatgpt")
+                if (panel.PageId is WidgetIds.Claude or WidgetIds.Chatgpt)
                     ShowUsage(panel.PageId);
-                else if (panel.PageId == "ai-limits")
+                else if (panel.PageId == PageIds.AiLimits)
                     ShowAggregateUsage();
             }
         }
@@ -654,22 +658,27 @@ public sealed partial class MainWindow
                 "Autorizar el uso de la sesión de Desktop sólo para consultar cuotas",
                 () =>
                 {
-                    settings.ClaudeSource = "desktop";
+                    settings.ClaudeSource = ClaudeSource.Desktop;
                     settings.ClaudeDesktopDirect = true;
-                    usage["claude"] = UsageSnapshot.Empty("claude", "Consultando cuotas…");
+                    usage[WidgetIds.Claude] = UsageSnapshot.Empty(
+                        WidgetIds.Claude,
+                        "Consultando cuotas…"
+                    );
                     Save();
                     lastAiPoll = DateTimeOffset.MinValue;
-                    _ = RefreshUsageAsync(true, "claude");
-                    ShowUsage("claude");
+                    _ = RefreshUsageAsync(true, WidgetIds.Claude);
+                    ShowUsage(WidgetIds.Claude);
                 },
                 true
             )
         );
         body.Children.Add(
-            Ui.Button("Volver", "Volver sin activar consulta directa", () => ShowUsage("claude"))
+            Ui.Button("Volver", "Volver sin activar consulta directa", () =>
+                ShowUsage(WidgetIds.Claude)
+            )
         );
         ShowPage(
-            "claude-direct-consent",
+            PageIds.ClaudeDirectConsent,
             "Consulta directa de Claude",
             "SESIÓN LOCAL · SÓLO CUOTAS",
             body
@@ -695,7 +704,7 @@ public sealed partial class MainWindow
             }
             settings.CodexExecutable = file.Path;
             Save();
-            ShowUsage("chatgpt");
+            ShowUsage(WidgetIds.Chatgpt);
         }
         catch
         {
@@ -771,7 +780,7 @@ public sealed partial class MainWindow
             )
         );
         ShowPage(
-            "claude-setup",
+            PageIds.ClaudeSetup,
             "Conectar Claude",
             "PUENTE LOCAL · CONFIGURACIÓN VOLUNTARIA",
             body

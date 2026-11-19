@@ -61,7 +61,7 @@ public sealed partial class MainWindow
 
     async void ShowFolderStack(string path)
     {
-        string page = "folder-stack-" + ++folderRequest;
+        string page = PageIds.FolderStackPrefix + ++folderRequest;
         string title = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         if (string.IsNullOrWhiteSpace(title))
             title = "Carpeta";

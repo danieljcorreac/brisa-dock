@@ -236,7 +236,7 @@ public sealed partial class MainWindow
             motion.X = initialShift + delta;
             motion.Y =
                 Ui.ReducedMotion ? 0
-                : settings.Edge == "bottom" ? -3
+                : settings.Edge == Edge.Bottom ? -3
                 : 3;
             var others = otherIds;
             int next = WidgetDragMath.Destination(dragSlots, definition.Id, center, destination);
@@ -534,6 +534,6 @@ public sealed partial class MainWindow
                 Ui.MutedColor
             )
         );
-        ShowPage("order", "Organiza tu dock", "ARRASTRAR · MOVER · GUARDAR", body);
+        ShowPage(PageIds.Order, "Organiza tu dock", "ARRASTRAR · MOVER · GUARDAR", body);
     }
 }

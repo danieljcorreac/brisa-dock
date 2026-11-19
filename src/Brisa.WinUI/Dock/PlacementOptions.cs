@@ -1,3 +1,4 @@
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -17,10 +18,10 @@ public sealed partial class MainWindow
                         "Abajo",
                         "Borde inferior",
                         ChoiceUi.Screen(),
-                        settings.Edge == "bottom",
+                        settings.Edge == Edge.Bottom,
                         () =>
                         {
-                            settings.Edge = "bottom";
+                            settings.Edge = Edge.Bottom;
                             Save();
                             PositionDock();
                             refresh();
@@ -30,10 +31,10 @@ public sealed partial class MainWindow
                         "Arriba",
                         "Borde superior",
                         ChoiceUi.Screen(top: true),
-                        settings.Edge == "top",
+                        settings.Edge == Edge.Top,
                         () =>
                         {
-                            settings.Edge = "top";
+                            settings.Edge = Edge.Top;
                             Save();
                             PositionDock();
                             refresh();

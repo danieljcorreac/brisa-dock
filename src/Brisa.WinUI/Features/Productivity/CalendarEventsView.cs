@@ -396,7 +396,7 @@ public sealed partial class MainWindow
         );
         body.Children.Add(Ui.Button("Cancelar", "Cancelar evento", ShowCalendar));
         ShowPage(
-            "event-editor",
+            PageIds.EventEditor,
             occurrence != null ? "Editar esta cita"
                 : existing == null ? "Nuevo evento"
                 : "Editar evento",
@@ -451,7 +451,7 @@ public sealed partial class MainWindow
                 )
             );
         body.Children.Add(Ui.Button("Volver", "Volver al calendario", ShowCalendar));
-        ShowPage("calendar-series", "Series recurrentes", "CALENDARIO LOCAL", body);
+        ShowPage(PageIds.CalendarSeries, "Series recurrentes", "CALENDARIO LOCAL", body);
     }
 
     void ShowOccurrenceChanges(string id)
@@ -499,7 +499,7 @@ public sealed partial class MainWindow
             )
         );
         body.Children.Add(Ui.Button("Volver", "Volver al calendario", ShowCalendar));
-        ShowPage("calendar-exceptions", series.Title, "CAMBIOS INDIVIDUALES", body);
+        ShowPage(PageIds.CalendarExceptions, series.Title, "CAMBIOS INDIVIDUALES", body);
     }
 
     void ShowArchivedEvents()
@@ -520,7 +520,7 @@ public sealed partial class MainWindow
                 })
             );
         body.Children.Add(Ui.Button("Volver al calendario", "Volver al calendario", ShowCalendar));
-        ShowPage("event-archive", "Eventos archivados", "RECUPERAR EVENTOS", body);
+        ShowPage(PageIds.EventArchive, "Eventos archivados", "RECUPERAR EVENTOS", body);
     }
 
     void TickCalendarReminders()

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -265,7 +266,7 @@ public sealed partial class MainWindow
                         () => Launch("ms-settings:sound")
                     )
                 );
-                ShowPage("sound", "A tu volumen", "SALIDAS · MEZCLADOR · EN DIRECTO", body);
+                ShowPage(PageIds.Sound, "A tu volumen", "SALIDAS · MEZCLADOR · EN DIRECTO", body);
                 livePanelUpdate = Update;
                 return;
             }
@@ -282,6 +283,6 @@ public sealed partial class MainWindow
                 Launch("ms-settings:sound")
             )
         );
-        ShowPage("sound", "A tu volumen", "SONIDO", body);
+        ShowPage(PageIds.Sound, "A tu volumen", "SONIDO", body);
     }
 }

@@ -370,7 +370,7 @@ public sealed partial class MainWindow
         };
         void Commit()
         {
-            if (closing || list.XamlRoot == null || panel?.PageId != "apps-manager")
+            if (closing || list.XamlRoot == null || panel?.PageId != PageIds.AppsManager)
                 return;
             if (PinnedLayout.ApplyVisibleOrder(settings, rows.Select(row => row.Key)))
             {

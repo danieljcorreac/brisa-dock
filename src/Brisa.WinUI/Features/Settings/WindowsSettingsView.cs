@@ -1,3 +1,4 @@
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -16,7 +17,7 @@ public sealed partial class MainWindow
             if (lifetime.IsCancellationRequested)
                 return;
             bool monitorSettingsOpen =
-                panel?.AppWindow.IsVisible == true && panel.PageId == "dock-settings";
+                panel?.AppWindow.IsVisible == true && panel.PageId == PageIds.DockSettings;
             BuildDock();
             if (monitorSettingsOpen)
                 ShowDockSettings();
@@ -411,7 +412,7 @@ public sealed partial class MainWindow
             )
         );
         ShowPage(
-            "windows-settings",
+            PageIds.WindowsSettings,
             "Brisa y Windows",
             "BANDEJA \u00b7 INICIO \u00b7 ATAJOS",
             body

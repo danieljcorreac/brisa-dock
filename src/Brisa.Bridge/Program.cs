@@ -12,8 +12,12 @@ try
     using var doc = JsonDocument.Parse(raw);
     var now = DateTimeOffset.Now;
     var snapshot = UsageParser.ClaudeStatusLine(doc.RootElement, now);
-    var five = snapshot.Windows.FirstOrDefault(w => w.Label == "Sesión");
-    var seven = snapshot.Windows.FirstOrDefault(w => w.Label == "Semana");
+    var five = snapshot.Windows.FirstOrDefault(w =>
+        QuotaWindows.KindOf(w.Label) == QuotaWindowKind.Session
+    );
+    var seven = snapshot.Windows.FirstOrDefault(w =>
+        QuotaWindows.KindOf(w.Label) == QuotaWindowKind.Week
+    );
     Directory.CreateDirectory(directory);
     // Unique temp file also works with multiple Claude sessions writing concurrently.
     string destination = Path.Combine(directory, "claude-usage.json");
@@ -41,7 +45,7 @@ try
                             resets_at = seven.ResetsAt?.ToUnixTimeSeconds(),
                         },
                     model_scoped = snapshot
-                        .Windows.Where(w => w.Label == "Fable")
+                        .Windows.Where(w => QuotaWindows.KindOf(w.Label) == QuotaWindowKind.Fable)
                         .Select(w => new
                         {
                             display_name = w.Label,

@@ -10,7 +10,7 @@ public sealed partial class MainWindow
     {
         int request = ++recentRequest;
         ShowPage(
-            "recent-documents",
+            PageIds.RecentDocuments,
             name,
             "ARCHIVOS RECIENTES DE WINDOWS",
             Ui.Text("Consultando los documentos facilitados por Windows…", 13)
@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         if (
             closing
             || request != recentRequest
-            || panel?.PageId != "recent-documents"
+            || panel?.PageId != PageIds.RecentDocuments
             || !panel.AppWindow.IsVisible
         )
             return;
@@ -66,6 +66,6 @@ public sealed partial class MainWindow
                 );
             }
         }
-        ShowPage("recent-documents", name, "ARCHIVOS RECIENTES DE WINDOWS", body);
+        ShowPage(PageIds.RecentDocuments, name, "ARCHIVOS RECIENTES DE WINDOWS", body);
     }
 }

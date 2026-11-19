@@ -1,3 +1,4 @@
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -23,9 +24,9 @@ public sealed partial class MainWindow
         foreach (
             var (id, name, color) in new[]
             {
-                ("glass", "Azulado", "#26364A"),
-                ("midnight", "Medianoche", "#111722"),
-                ("light", "Claro", "#EEF3FA"),
+                (Theme.Glass, "Azulado", "#26364A"),
+                (Theme.Midnight, "Medianoche", "#111722"),
+                (Theme.Light, "Claro", "#EEF3FA"),
             }
         )
         {
@@ -96,12 +97,12 @@ public sealed partial class MainWindow
                     Width = 17,
                     Height = 3,
                     CornerRadius = new CornerRadius(1),
-                    Background = Ui.Brush(id == "light" ? "#486D63" : "#B9E9D6"),
+                    Background = Ui.Brush(id == Theme.Light ? "#486D63" : "#B9E9D6"),
                     VerticalAlignment = VerticalAlignment.Center,
                 }
             );
             string alpha =
-                settings.Material == "solid"
+                settings.Material == Material.Solid
                     ? "FF"
                     : ((byte)(60 + settings.TintStrength * 170)).ToString("X2");
             scene.Children.Add(
@@ -139,10 +140,10 @@ public sealed partial class MainWindow
                         "Sólido",
                         "Color uniforme",
                         ChoiceUi.Screen(solid: true),
-                        settings.Material == "solid",
+                        settings.Material == Material.Solid,
                         () =>
                         {
-                            settings.Material = "solid";
+                            settings.Material = Material.Solid;
                             ApplyAppearance();
                             ShowAppearance();
                         }
@@ -151,10 +152,10 @@ public sealed partial class MainWindow
                         "Translúcido",
                         "Fondo difuminado",
                         ChoiceUi.Screen(solid: false),
-                        settings.Material == "translucent",
+                        settings.Material == Material.Translucent,
                         () =>
                         {
-                            settings.Material = "translucent";
+                            settings.Material = Material.Translucent;
                             ApplyAppearance();
                             ShowAppearance();
                         }
@@ -162,7 +163,7 @@ public sealed partial class MainWindow
                 }
             )
         );
-        if (settings.Material == "translucent")
+        if (settings.Material == Material.Translucent)
         {
             var strength = new Slider
             {
@@ -209,7 +210,7 @@ public sealed partial class MainWindow
         body.Children.Add(
             Ui.Button("Volver a preferencias", "Volver a preferencias de Brisa", ShowSettings)
         );
-        ShowPage("appearance", "A tu estilo", "COLOR · MATERIAL", body);
+        ShowPage(PageIds.Appearance, "A tu estilo", "COLOR · MATERIAL", body);
     }
 
     void ApplyAppearance()

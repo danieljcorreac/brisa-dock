@@ -4,9 +4,9 @@ public static class PinnedLayout
 {
     public static bool EnsureVisible(DockSettings settings)
     {
-        if (settings.Widgets.Contains("apps"))
+        if (settings.Widgets.Contains(WidgetIds.Apps))
             return false;
-        settings.Widgets.Insert(0, "apps");
+        settings.Widgets.Insert(0, WidgetIds.Apps);
         return true;
     }
 

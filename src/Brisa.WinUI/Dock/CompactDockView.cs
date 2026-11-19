@@ -1,3 +1,4 @@
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -31,7 +32,7 @@ public sealed partial class MainWindow
         }
         var cpu = Add("CPU", 0);
         var ram = Add("RAM", 1);
-        updates["system"] = () =>
+        updates[WidgetIds.System] = () =>
         {
             cpu.Text = $"{stats.Cpu:0}%";
             ram.Text = $"{stats.MemoryPercent:0}%";

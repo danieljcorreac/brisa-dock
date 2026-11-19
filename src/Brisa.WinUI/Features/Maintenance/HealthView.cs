@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -108,7 +109,7 @@ public sealed partial class MainWindow
                 }
             )
         );
-        ShowPage("health", "Estado de Brisa", "CONSUMO · ESTABILIDAD", body);
+        ShowPage(PageIds.Health, "Estado de Brisa", "CONSUMO · ESTABILIDAD", body);
         Update();
         livePanelUpdate = Update;
     }

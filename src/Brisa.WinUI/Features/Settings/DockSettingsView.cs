@@ -1,3 +1,4 @@
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -125,6 +126,11 @@ public sealed partial class MainWindow
                 Ui.MutedColor
             )
         );
-        ShowPage("dock-settings", "El dock", "COMPORTAMIENTO · ESPACIO · ICONOS · RELOJ", body);
+        ShowPage(
+            PageIds.DockSettings,
+            "El dock",
+            "COMPORTAMIENTO · ESPACIO · ICONOS · RELOJ",
+            body
+        );
     }
 }

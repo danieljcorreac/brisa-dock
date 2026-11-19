@@ -9,7 +9,7 @@ namespace Brisa.WinUI;
 
 public sealed partial class MainWindow
 {
-    string quotaHistoryProvider = "claude";
+    string quotaHistoryProvider = WidgetIds.Claude;
 
     void RecordUsage()
     {
@@ -38,7 +38,8 @@ public sealed partial class MainWindow
                     continue;
                 if (
                     !windowsIntegration.Notify(
-                        "Cuota de " + (snapshot.ProviderId == "claude" ? "Claude" : "Codex"),
+                        "Cuota de "
+                            + (snapshot.ProviderId == WidgetIds.Claude ? "Claude" : "Codex"),
                         $"{window.Label}: {window.UsedPercent:0}% utilizado."
                     )
                 )
@@ -210,7 +211,7 @@ public sealed partial class MainWindow
         ShowPage(
             "quota-history",
             "Historial y avisos",
-            provider == "claude" ? "CLAUDE" : "CHATGPT · CODEX",
+            provider == WidgetIds.Claude ? "CLAUDE" : "CHATGPT · CODEX",
             body
         );
     }

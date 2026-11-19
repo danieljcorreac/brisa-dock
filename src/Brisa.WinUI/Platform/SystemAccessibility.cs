@@ -83,7 +83,7 @@ public sealed partial class MainWindow
             settings.FollowSystemAccessibility,
             animations,
             contrast,
-            settings.Material == "translucent"
+            settings.Material == Material.Translucent
         );
         Ui.HighContrast = mode.HighContrast;
         Ui.ReducedMotion = mode.ReducedMotion;

@@ -271,37 +271,40 @@ internal sealed class PanelWindow : Window
     static string PageGlyph(string id) =>
         id switch
         {
-            "claude" or "chatgpt" or "ai-limits" => "\uE99A",
-            "settings" or "dock-settings" or "layout-preferences" => "\uE713",
-            "appearance" => "\uE790",
-            "order" => "\uE70F",
-            "calendar" => "\uE787",
-            "tasks" => "\uE73E",
-            "notes" => "\uE70B",
-            "sound" => "\uE767",
-            "music" => "\uE8D6",
-            "weather" => "\uE753",
-            "timer" or "stopwatch" or "focus" => "\uE916",
-            "system" => "\uE9D9",
-            "network" => "\uE839",
-            "storage" => "\uEDA2",
-            "battery" => "\uE83F",
-            "world-time" => "\uE774",
-            "day-progress" or "month-progress" or "year-progress" => "\uE787",
-            "search" => "\uE721",
-            "recycle-bin" => "\uE74D",
-            "backups" or "backup-preview" or "backup-recovery" => "\uE74E",
-            "windows-settings" => "\uE770",
-            "task-editor" => "\uE70F",
-            "event-editor"
-            or "calendar-series"
-            or "calendar-exceptions"
-            or "event-archive"
-            or "calendar-import" => "\uE787",
-            "apps-manager" or "app-group" or "group-editor" or "recent-documents" => "\uE8B7",
-            "quota-history" or "claude-setup" or "claude-direct-consent" => "\uE99A",
-            "accessibility" => "\uE776",
-            _ => id.StartsWith("folder-stack-") ? "\uE8B7" : "\uE8A9",
+            PageIds.Claude or PageIds.Chatgpt or PageIds.AiLimits => "\uE99A",
+            PageIds.Settings or PageIds.DockSettings or PageIds.LayoutPreferences => "\uE713",
+            PageIds.Appearance => "\uE790",
+            PageIds.Order => "\uE70F",
+            PageIds.Calendar => "\uE787",
+            PageIds.Tasks => "\uE73E",
+            PageIds.Notes => "\uE70B",
+            PageIds.Sound => "\uE767",
+            PageIds.Music => "\uE8D6",
+            PageIds.Weather => "\uE753",
+            PageIds.Timer or PageIds.Stopwatch or PageIds.Focus => "\uE916",
+            PageIds.System => "\uE9D9",
+            PageIds.Network => "\uE839",
+            PageIds.Storage => "\uEDA2",
+            PageIds.Battery => "\uE83F",
+            PageIds.WorldTime => "\uE774",
+            WidgetIds.DayProgress or WidgetIds.MonthProgress or WidgetIds.YearProgress => "\uE787",
+            PageIds.Search => "\uE721",
+            PageIds.RecycleBin => "\uE74D",
+            PageIds.Backups or PageIds.BackupPreview or PageIds.BackupRecovery => "\uE74E",
+            PageIds.WindowsSettings => "\uE770",
+            PageIds.TaskEditor => "\uE70F",
+            PageIds.EventEditor
+            or PageIds.CalendarSeries
+            or PageIds.CalendarExceptions
+            or PageIds.EventArchive
+            or PageIds.CalendarImport => "\uE787",
+            PageIds.AppsManager
+            or PageIds.AppGroup
+            or PageIds.GroupEditor
+            or PageIds.RecentDocuments => "\uE8B7",
+            "quota-history" or PageIds.ClaudeSetup or PageIds.ClaudeDirectConsent => "\uE99A",
+            PageIds.Accessibility => "\uE776",
+            _ => id.StartsWith(PageIds.FolderStackPrefix) ? "\uE8B7" : "\uE8A9",
         };
 
     public void RefreshMaterial()
@@ -445,7 +448,7 @@ internal sealed class PanelWindow : Window
         // allow asynchronous loading/results pages to grow to their content.
         // The gallery keeps its full frame while adding/removing widgets.
         if (preserveFrame)
-            bounds = id is "gallery" or "installed-apps"
+            bounds = id is PageIds.Gallery or PageIds.InstalledApps
                 ? new(
                     previousPosition.X,
                     previousPosition.Y,
@@ -487,7 +490,7 @@ internal sealed class PanelWindow : Window
             Ui.Enter(layout, bounds.Y < dock.AppWindow.Position.Y ? 7 : -7);
         // Templates (notably expanders and multiline inputs) need one real
         // layout pass before their desired height is reliable.
-        if ((replacement || entering) && id != "gallery")
+        if ((replacement || entering) && id != PageIds.Gallery)
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
             {
                 if (

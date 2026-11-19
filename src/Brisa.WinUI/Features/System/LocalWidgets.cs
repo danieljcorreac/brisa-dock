@@ -51,16 +51,17 @@ public sealed partial class MainWindow
     {
         Action? action = d.Id switch
         {
-            "timer" => ShowTimer,
-            "stopwatch" => ShowStopwatch,
-            "day-progress" or "month-progress" or "year-progress" => () => ShowProgress(d.Id),
-            "date" or "day-number" => ShowCalendar,
-            "world-time" => ShowWorldTime,
-            "storage" => ShowStorage,
-            "network" => ShowNetwork,
-            "search" => ShowSearch,
-            "recycle-bin" => ShowRecycleBin,
-            "keyboard" => () =>
+            WidgetIds.Timer => ShowTimer,
+            WidgetIds.Stopwatch => ShowStopwatch,
+            WidgetIds.DayProgress or WidgetIds.MonthProgress or WidgetIds.YearProgress => () =>
+                ShowProgress(d.Id),
+            WidgetIds.Date or WidgetIds.DayNumber => ShowCalendar,
+            WidgetIds.WorldTime => ShowWorldTime,
+            WidgetIds.Storage => ShowStorage,
+            WidgetIds.Network => ShowNetwork,
+            WidgetIds.Search => ShowSearch,
+            WidgetIds.RecycleBin => ShowRecycleBin,
+            WidgetIds.Keyboard => () =>
             {
                 try
                 {
@@ -71,7 +72,7 @@ public sealed partial class MainWindow
                     ShowMessage("Teclado", "Windows no ha permitido abrir el teclado en pantalla.");
                 }
             },
-            "cpu" or "ram" => ShowSystem,
+            WidgetIds.Cpu or WidgetIds.Ram => ShowSystem,
             _ => null,
         };
         if (action == null)
@@ -95,9 +96,9 @@ public sealed partial class MainWindow
         QuotaMeter? progress = null;
         Polyline? graph = null;
         ProgressRing? ring = null;
-        if (d.Id is "search" or "keyboard" or "recycle-bin")
+        if (d.Id is WidgetIds.Search or WidgetIds.Keyboard or WidgetIds.RecycleBin)
             face.Children.Add(Ui.Glyph(d.Glyph, 23));
-        else if (d.Id is "cpu" or "ram")
+        else if (d.Id is WidgetIds.Cpu or WidgetIds.Ram)
         {
             var grid = new Grid
             {
@@ -122,7 +123,7 @@ public sealed partial class MainWindow
         else
             face.Children.Add(value);
         stack.Children.Add(caption);
-        if (d.Id.EndsWith("-progress") || d.Id == "storage")
+        if (d.Id.EndsWith("-progress") || d.Id == WidgetIds.Storage)
         {
             progress = new QuotaMeter(0, 3, Ui.Light ? "#467C6C" : "#B8E5D4")
             {
@@ -132,7 +133,7 @@ public sealed partial class MainWindow
             };
             face.Children.Add(progress);
         }
-        if (d.Id == "network")
+        if (d.Id == WidgetIds.Network)
         {
             graph = new Polyline
             {
@@ -145,49 +146,49 @@ public sealed partial class MainWindow
             graph.HorizontalAlignment = HorizontalAlignment.Center;
             face.Children.Add(graph);
         }
-        var bin = d.Id == "recycle-bin" ? DesktopUtilities.RecycleBin() : null;
+        var bin = d.Id == WidgetIds.RecycleBin ? DesktopUtilities.RecycleBin() : null;
         updates[d.Id] = () =>
         {
             var now = DateTime.Now;
             switch (d.Id)
             {
-                case "timer":
+                case WidgetIds.Timer:
                     value.Text = timerFinished
                         ? "Listo ✓"
                         : DurationText(countdown.Remaining(DateTimeOffset.Now));
                     caption.Text = countdown.Running ? "EN MARCHA" : "TEMPORIZADOR";
                     break;
-                case "stopwatch":
+                case WidgetIds.Stopwatch:
                     value.Text = DurationText(chronometer.Elapsed);
                     caption.Text = chronometer.IsRunning ? "CRONOMETRANDO" : "CRONÓMETRO";
                     break;
-                case "day-progress":
-                case "month-progress":
-                case "year-progress":
+                case WidgetIds.DayProgress:
+                case WidgetIds.MonthProgress:
+                case WidgetIds.YearProgress:
                     double percent =
-                        d.Id == "day-progress" ? CalendarProgress.Day(now)
-                        : d.Id == "month-progress" ? CalendarProgress.Month(now)
+                        d.Id == WidgetIds.DayProgress ? CalendarProgress.Day(now)
+                        : d.Id == WidgetIds.MonthProgress ? CalendarProgress.Month(now)
                         : CalendarProgress.Year(now);
                     value.Text = $"{percent:0.0}%";
                     progress!.Set(percent, Ui.Light ? "#467C6C" : "#B8E5D4");
                     caption.Text =
-                        d.Id == "day-progress" ? "DEL DÍA"
-                        : d.Id == "month-progress" ? "DEL MES"
+                        d.Id == WidgetIds.DayProgress ? "DEL DÍA"
+                        : d.Id == WidgetIds.MonthProgress ? "DEL MES"
                         : "DEL AÑO";
                     break;
-                case "date":
+                case WidgetIds.Date:
                     value.Text = now.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("es-ES"));
                     value.FontSize = 13;
                     caption.Text = now.ToString("dddd", CultureInfo.GetCultureInfo("es-ES"))
                         .ToUpperInvariant();
                     break;
-                case "day-number":
+                case WidgetIds.DayNumber:
                     value.Text = now.Day.ToString();
                     value.FontSize = 24;
                     caption.Text = now.ToString("MMM", CultureInfo.GetCultureInfo("es-ES"))
                         .ToUpperInvariant();
                     break;
-                case "world-time":
+                case WidgetIds.WorldTime:
                     var world = WorldNow();
                     value.Text = world.ToString(
                         settings.Clock12Hour
@@ -200,7 +201,7 @@ public sealed partial class MainWindow
                         + (world.Offset < TimeSpan.Zero ? "−" : "+")
                         + world.Offset.Duration().ToString(@"hh\:mm");
                     break;
-                case "storage":
+                case WidgetIds.Storage:
                     var drive = ReadStorage();
                     value.Text =
                         drive == null ? "—" : $"{drive.AvailableFreeSpace / 1073741824d:0} GB";
@@ -217,7 +218,7 @@ public sealed partial class MainWindow
                         Ui.Light ? "#467C6C" : "#B8E5D4"
                     );
                     break;
-                case "network":
+                case WidgetIds.Network:
                     value.Text = "↓ " + LocalMetrics.Rate(localMetrics.Download);
                     value.FontSize = 12;
                     caption.Text = "↑ " + LocalMetrics.Rate(localMetrics.Upload);
@@ -236,29 +237,29 @@ public sealed partial class MainWindow
                         graph.Points = points;
                     }
                     break;
-                case "recycle-bin":
+                case WidgetIds.RecycleBin:
                     caption.Text = bin.HasValue
                         ? bin.Value.Items.ToString("N0", CultureInfo.GetCultureInfo("es-ES"))
                         : "PAPELERA";
                     break;
-                case "cpu":
+                case WidgetIds.Cpu:
                     value.Text = $"{stats.Cpu:0}%";
                     ring!.Value = stats.Cpu;
                     break;
-                case "ram":
+                case WidgetIds.Ram:
                     value.Text = $"{stats.MemoryPercent:0}%";
                     ring!.Value = stats.MemoryPercent;
                     break;
-                case "keyboard":
+                case WidgetIds.Keyboard:
                     caption.Text = "TECLADO";
                     break;
-                case "search":
+                case WidgetIds.Search:
                     caption.Text = "BUSCAR";
                     break;
             }
         };
         var tile = Tile(stack, d.Name, action, d.Width);
-        if (d.Id is "cpu" or "ram")
+        if (d.Id is WidgetIds.Cpu or WidgetIds.Ram)
             tile.Padding = new Thickness(3);
         return tile;
     }
@@ -266,8 +267,8 @@ public sealed partial class MainWindow
     void TickLocalWidgets()
     {
         if (
-            settings.Widgets.Contains("network")
-            || panel?.PageId == "network" && panel.AppWindow.IsVisible
+            settings.Widgets.Contains(WidgetIds.Network)
+            || panel?.PageId == PageIds.Network && panel.AppWindow.IsVisible
         )
             localMetrics.ReadNetwork();
         if (countdown.CompleteIfDue(DateTimeOffset.Now))
@@ -277,7 +278,7 @@ public sealed partial class MainWindow
             if (settings.TimerSound && !QuietNow)
                 DesktopUtilities.TimerAlert();
         }
-        if (panel?.PageId == "timer" && panel.AppWindow.IsVisible)
+        if (panel?.PageId == PageIds.Timer && panel.AppWindow.IsVisible)
         {
             if (timerCounter != null)
                 timerCounter.Text = DurationText(countdown.Remaining(DateTimeOffset.Now));
@@ -303,7 +304,11 @@ public sealed partial class MainWindow
                     : timerFinished ? "Volver a iniciar"
                     : "Iniciar";
         }
-        if (panel?.PageId == "stopwatch" && panel.AppWindow.IsVisible && stopwatchCounter != null)
+        if (
+            panel?.PageId == PageIds.Stopwatch
+            && panel.AppWindow.IsVisible
+            && stopwatchCounter != null
+        )
             stopwatchCounter.Text = DurationText(chronometer.Elapsed);
     }
 
@@ -453,7 +458,7 @@ public sealed partial class MainWindow
             Save();
         };
         body.Children.Add(sound);
-        ShowPage("timer", "A tu ritmo", "TEMPORIZADOR", body);
+        ShowPage(PageIds.Timer, "A tu ritmo", "TEMPORIZADOR", body);
     }
 
     void ShowStopwatch()
@@ -504,7 +509,7 @@ public sealed partial class MainWindow
         body.Children.Add(
             Ui.Text("Las vueltas se conservan durante esta sesión de Brisa.", 11, Ui.MutedColor)
         );
-        ShowPage("stopwatch", "Cada segundo", "CRONÓMETRO", body);
+        ShowPage(PageIds.Stopwatch, "Cada segundo", "CRONÓMETRO", body);
     }
 
     void ShowProgress(string id)
@@ -531,23 +536,23 @@ public sealed partial class MainWindow
         {
             var now = DateTime.Now;
             double percent =
-                id == "day-progress" ? CalendarProgress.Day(now)
-                : id == "month-progress" ? CalendarProgress.Month(now)
+                id == WidgetIds.DayProgress ? CalendarProgress.Day(now)
+                : id == WidgetIds.MonthProgress ? CalendarProgress.Month(now)
                 : CalendarProgress.Year(now);
             value.Text = $"{percent:0.00}%";
             meter.Set(percent, Ui.Light ? "#467C6C" : "#B8E5D4");
             detail.Text =
-                id == "day-progress"
+                id == WidgetIds.DayProgress
                     ? now.ToString("dddd d MMMM · HH:mm", CultureInfo.GetCultureInfo("es-ES"))
-                : id == "month-progress"
+                : id == WidgetIds.MonthProgress
                     ? $"Día {now.Day} de {DateTime.DaysInMonth(now.Year, now.Month)} · {now:MMMM yyyy}"
                 : $"Día {now.DayOfYear} de {(DateTime.IsLeapYear(now.Year) ? 366 : 365)} · {now.Year}";
         }
         Update();
         ShowPage(
             id,
-            id == "day-progress" ? "Tu día"
-                : id == "month-progress" ? "Tu mes"
+            id == WidgetIds.DayProgress ? "Tu día"
+                : id == WidgetIds.MonthProgress ? "Tu mes"
                 : "Tu año",
             "PROGRESO · EN DIRECTO",
             body
@@ -629,7 +634,7 @@ public sealed partial class MainWindow
             }
         };
         body.Children.Add(select);
-        ShowPage("world-time", "En otra parte", "HORA MUNDIAL · EN DIRECTO", body);
+        ShowPage(PageIds.WorldTime, "En otra parte", "HORA MUNDIAL · EN DIRECTO", body);
         livePanelUpdate = Update;
     }
 
@@ -712,7 +717,7 @@ public sealed partial class MainWindow
             )
         );
         Update();
-        ShowPage("storage", "Un poco de espacio", "ALMACENAMIENTO · EN DIRECTO", body);
+        ShowPage(PageIds.Storage, "Un poco de espacio", "ALMACENAMIENTO · EN DIRECTO", body);
         livePanelUpdate = Update;
     }
 
@@ -751,7 +756,7 @@ public sealed partial class MainWindow
             up.Text = "↑ " + LocalMetrics.Rate(localMetrics.Upload);
         }
         Update();
-        ShowPage("network", "En movimiento", "RED · EN DIRECTO", body);
+        ShowPage(PageIds.Network, "En movimiento", "RED · EN DIRECTO", body);
         livePanelUpdate = Update;
     }
 
@@ -787,7 +792,7 @@ public sealed partial class MainWindow
         body.Children.Add(
             Ui.Text("Las búsquedas web se abren en el navegador predeterminado.", 12, Ui.MutedColor)
         );
-        ShowPage("search", "Encuentra algo", "BÚSQUEDA", body);
+        ShowPage(PageIds.Search, "Encuentra algo", "BÚSQUEDA", body);
     }
 
     void ShowRecycleBin()
@@ -812,6 +817,6 @@ public sealed partial class MainWindow
         body.Children.Add(
             Ui.Text("Windows pedirá confirmación antes de vaciar la papelera.", 12, Ui.MutedColor)
         );
-        ShowPage("recycle-bin", "La papelera", "WINDOWS", body);
+        ShowPage(PageIds.RecycleBin, "La papelera", "WINDOWS", body);
     }
 }

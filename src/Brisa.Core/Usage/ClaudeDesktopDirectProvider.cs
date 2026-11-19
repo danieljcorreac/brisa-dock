@@ -6,7 +6,7 @@ namespace Brisa.Core;
 
 public sealed class ClaudeDesktopDirectProvider : IUsageProvider
 {
-    public string Id => "claude";
+    public string Id => WidgetIds.Claude;
     readonly HttpClient client;
     readonly Func<ClaudeDesktopCredential> credential;
     readonly Func<DateTimeOffset> clock;
@@ -143,7 +143,7 @@ public sealed class ClaudeDesktopDirectProvider : IUsageProvider
                 Message = message + " Se conserva la última lectura, sin actualizar.",
             }
             : new(
-                "claude",
+                WidgetIds.Claude,
                 ConnectionState.Error,
                 message,
                 "Claude Desktop · consulta directa",

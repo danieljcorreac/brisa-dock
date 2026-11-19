@@ -255,39 +255,105 @@ Check(
     WidgetDragMath.ScrollOffset(400, 400, 50, 500, 5) <= 82,
     "A delayed UI frame cannot produce a large scroll jump"
 );
+foreach (
+    var (property, values) in new (string, string[])[]
+    {
+        ("Edge", ["bottom", "top"]),
+        ("Theme", ["glass", "midnight", "light"]),
+        ("Material", ["auto", "solid", "translucent"]),
+        ("ClaudeSource", ["code", "desktop", "off"]),
+    }
+)
+{
+    foreach (var literal in values)
+    {
+        var fixture = $"{{\"{property}\":\"{literal}\"}}";
+        var roundTrip = JsonSerializer.SerializeToUtf8Bytes(
+            JsonSerializer.Deserialize<DockSettings>(fixture)
+        );
+        Check(
+            roundTrip.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(fixture[1..^1])) >= 0,
+            $"Persisted {property} token {literal} survives JSON round trip byte for byte"
+        );
+    }
+}
+foreach (
+    var token in new[]
+    {
+        "\"unknown\"",
+        "null",
+        "\"Top\"",
+        "\"MIDNIGHT\"",
+        "\"SOLID\"",
+        "\"Desktop\"",
+    }
+)
+{
+    var fixture = JsonSerializer.Deserialize<DockSettings>(
+        $$"""{"Edge":{{token}},"Theme":{{token}},"Material":{{token}},"ClaudeSource":{{token}},"Note":"keep"}"""
+    )!;
+    fixture.Normalize();
+    Check(
+        fixture.Edge == Edge.Bottom
+            && fixture.Theme == Theme.Glass
+            && fixture.Material == Material.Translucent
+            && fixture.ClaudeSource == ClaudeSource.Code
+            && fixture.Note == "keep",
+        $"Unknown, null and noncanonical preference token {token} preserves other settings"
+    );
+}
+var resetFixture = DateTimeOffset.FromUnixTimeSeconds(1800000000);
+foreach (
+    var (label, kind) in new[]
+    {
+        ("Sesión", QuotaWindowKind.Session),
+        ("Semana", QuotaWindowKind.Week),
+        ("Fable", QuotaWindowKind.Fable),
+    }
+)
+{
+    Check(
+        QuotaWindows.KindOf(label) == kind
+            && UsageHistory.AlertKey("claude", new(label, 90, resetFixture))
+                == $"claude:{label}:1800000000",
+        $"Typing the quota window {label} keeps its legacy alert key"
+    );
+}
 var oldMidnightMaterial = JsonSerializer.Deserialize<DockSettings>("{\"Theme\":\"midnight\"}")!;
 oldMidnightMaterial.Normalize();
 var oldGlassMaterial = JsonSerializer.Deserialize<DockSettings>("{\"Theme\":\"glass\"}")!;
 oldGlassMaterial.Normalize();
 Check(
-    oldMidnightMaterial.Material == "solid" && oldGlassMaterial.Material == "translucent",
+    oldMidnightMaterial.Material == Material.Solid
+        && oldGlassMaterial.Material == Material.Translucent,
     "Legacy themes preserve their material when the separate appearance preference is absent"
 );
 var independentAppearance = new DockSettings
 {
-    Theme = "midnight",
-    Material = "translucent",
+    Theme = Theme.Midnight,
+    Material = Material.Translucent,
     TintStrength = .45,
 };
 independentAppearance.Normalize();
 Check(
-    independentAppearance.Material == "translucent" && independentAppearance.Theme == "midnight",
+    independentAppearance.Material == Material.Translucent
+        && independentAppearance.Theme == Theme.Midnight,
     "Translucency can be selected independently of the midnight color"
 );
 var materialBackup = SettingsBackup.Read(SettingsBackup.Export(independentAppearance)).Settings;
 Check(
-    materialBackup.Material == "translucent" && materialBackup.TintStrength == .45,
+    materialBackup.Material == Material.Translucent && materialBackup.TintStrength == .45,
     "Portable copies preserve material and tint strength"
 );
 var invalidAppearance = new DockSettings
 {
-    Theme = "light",
-    Material = "unknown",
+    Theme = Theme.Light,
+    Material = JsonSerializer.Deserialize<DockSettings>("{\"Material\":\"unknown\"}")!.Material,
     TintStrength = double.NaN,
 };
 invalidAppearance.Normalize();
 Check(
-    invalidAppearance.Material == "translucent" && invalidAppearance.TintStrength == .3,
+    invalidAppearance.Material == Material.Translucent && invalidAppearance.TintStrength == .3,
     "Invalid appearance data falls back to safe values"
 );
 independentAppearance.TintStrength = 5;
@@ -912,23 +978,23 @@ Check(
     ).Windows.Count == 0,
     "Desktop ignores implausible future timestamps"
 );
-var sourceSettings = new DockSettings { ClaudeSource = "desktop" };
+var sourceSettings = new DockSettings { ClaudeSource = ClaudeSource.Desktop };
 sourceSettings.Normalize();
 Check(
     JsonSerializer.Deserialize<DockSettings>(JsonSerializer.Serialize(sourceSettings))!.ClaudeSource
-        == "desktop",
+        == ClaudeSource.Desktop,
     "Claude source selection survives settings roundtrip"
 );
-sourceSettings.ClaudeSource = "unknown";
+sourceSettings = JsonSerializer.Deserialize<DockSettings>("{\"ClaudeSource\":\"unknown\"}")!;
 sourceSettings.Normalize();
 Check(
-    sourceSettings.ClaudeSource == "code",
+    sourceSettings.ClaudeSource == ClaudeSource.Code,
     "Unknown Claude sources fall back to the existing Code connector"
 );
-var restoreConnection = new DockSettings { ClaudeSource = "off" };
-SettingsBackup.Apply(restoreConnection, new DockSettings { ClaudeSource = "desktop" });
+var restoreConnection = new DockSettings { ClaudeSource = ClaudeSource.Off };
+SettingsBackup.Apply(restoreConnection, new DockSettings { ClaudeSource = ClaudeSource.Desktop });
 Check(
-    restoreConnection.ClaudeSource == "off",
+    restoreConnection.ClaudeSource == ClaudeSource.Off,
     "Restoring a backup cannot silently enable the Desktop quota reader"
 );
 var sourceHistory = new List<QuotaSample>();
@@ -1942,7 +2008,7 @@ catch (JsonException)
 var settings = new DockSettings
 {
     Widgets = ["claude", "claude", "future-widget", "notes"],
-    Theme = "invalid",
+    Theme = JsonSerializer.Deserialize<DockSettings>("{\"Theme\":\"invalid\"}")!.Theme,
     Scale = 99,
     Tasks = [new("one", "Tarea ñ")],
     Note = "Nota €",
@@ -1950,7 +2016,7 @@ var settings = new DockSettings
 settings.Normalize();
 Check(
     settings.Widgets.SequenceEqual(new[] { "claude", "notes" })
-        && settings.Theme == "glass"
+        && settings.Theme == Theme.Glass
         && settings.Scale == 1.25,
     "Normalize unknown widgets, duplicates and preferences"
 );
@@ -2029,7 +2095,7 @@ var transactionalStore = new SettingsStore(Path.Combine(directory, "restore-tran
 var transactionalCurrent = new DockSettings
 {
     Note = "Original state",
-    ClaudeSource = "desktop",
+    ClaudeSource = ClaudeSource.Desktop,
     ClaudeDesktopDirect = true,
     CodexEnabled = true,
     MonitorId = "saved-screen",
@@ -2040,7 +2106,7 @@ transactionalStore.Save(transactionalCurrent);
 var transactionalIncoming = new DockSettings
 {
     Note = "Incoming state",
-    ClaudeSource = "off",
+    ClaudeSource = ClaudeSource.Off,
     ClaudeDesktopDirect = false,
     CodexEnabled = false,
     Tasks = [new("restored", "Restored task")],

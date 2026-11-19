@@ -68,7 +68,7 @@ internal sealed class DockBehavior : IDisposable
         var a = monitorBounds();
         return new(
             visible.X,
-            settings.Edge == "top" ? a.Y - window.AppWindow.Size.Height + 3 : a.Y + a.Height - 3
+            settings.Edge == Edge.Top ? a.Y - window.AppWindow.Size.Height + 3 : a.Y + a.Height - 3
         );
     }
 
@@ -202,11 +202,11 @@ internal static class DesktopState
         && c.Y >= p.Y
         && c.Y < p.Y + size.Height;
 
-    public static bool PointerAtEdge(RectInt32 a, string edge, int left, int width)
+    public static bool PointerAtEdge(RectInt32 a, Edge edge, int left, int width)
     {
         if (!GetCursorPos(out var c) || c.X < left || c.X > left + width)
             return false;
-        return edge == "top"
+        return edge == Edge.Top
             ? c.Y >= a.Y && c.Y <= a.Y + 3
             : c.Y >= a.Y + a.Height - 4 && c.Y < a.Y + a.Height;
     }

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -160,7 +161,7 @@ public sealed partial class MainWindow
                         return;
                     status.Text = "Comprobando los archivos del paquete…";
                     var package = await Task.Run(() => VerifyLocalPackage(folder.Path));
-                    if (closing || panel?.PageId != "installation")
+                    if (closing || panel?.PageId != PageIds.Installation)
                         return;
                     ShowUpdatePreview(folder.Path, package);
                 }
@@ -205,7 +206,7 @@ public sealed partial class MainWindow
             )
         );
         ShowPage(
-            "installation",
+            PageIds.Installation,
             "Instalación y actualizaciones",
             "TU VERSIÓN · RECUPERACIÓN",
             body
@@ -236,7 +237,7 @@ public sealed partial class MainWindow
             )
         );
         body.Children.Add(Ui.Button("Volver", "Volver sin actualizar", ShowInstallation));
-        ShowPage("update-preview", "Revisar actualización", "ANTES DE APLICAR", body);
+        ShowPage(PageIds.UpdatePreview, "Revisar actualización", "ANTES DE APLICAR", body);
     }
 
     void ShowRestorePreview(string version)
@@ -262,7 +263,7 @@ public sealed partial class MainWindow
         body.Children.Add(
             Ui.Button("Volver", "Volver sin recuperar la instalación", ShowInstallation)
         );
-        ShowPage("restore-version", "Revisar recuperación", "VERSIÓN ANTERIOR", body);
+        ShowPage(PageIds.RestoreVersion, "Revisar recuperación", "VERSIÓN ANTERIOR", body);
     }
 
     async void StartMaintenance(

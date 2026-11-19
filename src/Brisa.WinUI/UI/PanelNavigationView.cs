@@ -7,34 +7,34 @@ public sealed partial class MainWindow
     Action? PageAction(string page) =>
         page switch
         {
-            "settings" => ShowSettings,
-            "layout-preferences" => ShowLayoutPreferences,
-            "widget-preferences" => ShowWidgetPreferences,
-            "apps-manager" => ShowAppsManager,
-            "installation" => ShowInstallation,
-            "windows-settings" => ShowWindowsSettings,
-            "backups" => ShowBackupSettings,
-            "tasks" => ShowTasks,
-            "calendar" => ShowCalendar,
-            "claude" => () => ShowUsage("claude"),
-            "chatgpt" => () => ShowUsage("chatgpt"),
+            PageIds.Settings => ShowSettings,
+            PageIds.LayoutPreferences => ShowLayoutPreferences,
+            PageIds.WidgetPreferences => ShowWidgetPreferences,
+            PageIds.AppsManager => ShowAppsManager,
+            PageIds.Installation => ShowInstallation,
+            PageIds.WindowsSettings => ShowWindowsSettings,
+            PageIds.Backups => ShowBackupSettings,
+            PageIds.Tasks => ShowTasks,
+            PageIds.Calendar => ShowCalendar,
+            PageIds.Claude => () => ShowUsage(PageIds.Claude),
+            PageIds.Chatgpt => () => ShowUsage(PageIds.Chatgpt),
             _ => null,
         };
 
     static string PageLabel(string page) =>
         page switch
         {
-            "settings" => "Preferencias",
-            "layout-preferences" => "Dock y pantalla",
-            "widget-preferences" => "Widgets",
-            "apps-manager" => "Aplicaciones y carpetas",
-            "installation" => "Instalación y actualizaciones",
-            "windows-settings" => "Brisa y Windows",
-            "backups" => "Copias y recuperación",
-            "tasks" => "Tareas",
-            "calendar" => "Calendario",
-            "claude" => "Claude",
-            "chatgpt" => "ChatGPT",
+            PageIds.Settings => "Preferencias",
+            PageIds.LayoutPreferences => "Dock y pantalla",
+            PageIds.WidgetPreferences => "Widgets",
+            PageIds.AppsManager => "Aplicaciones y carpetas",
+            PageIds.Installation => "Instalación y actualizaciones",
+            PageIds.WindowsSettings => "Brisa y Windows",
+            PageIds.Backups => "Copias y recuperación",
+            PageIds.Tasks => "Tareas",
+            PageIds.Calendar => "Calendario",
+            PageIds.Claude => "Claude",
+            PageIds.Chatgpt => "ChatGPT",
             _ => "Preferencias",
         };
 
@@ -46,10 +46,10 @@ public sealed partial class MainWindow
         if (id == "quota-history")
             parent = quotaHistoryProvider;
         panel?.SetBackNavigation(
-            id == "message" ? messageReturn
+            id == PageIds.Message ? messageReturn
                 : parent == null ? null
                 : PageAction(parent),
-            id == "message" ? "Volver" : "Volver a " + PageLabel(parent ?? "settings")
+            id == PageIds.Message ? "Volver" : "Volver a " + PageLabel(parent ?? PageIds.Settings)
         );
     }
 }

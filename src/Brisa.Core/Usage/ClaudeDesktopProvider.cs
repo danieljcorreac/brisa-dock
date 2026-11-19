@@ -6,7 +6,7 @@ namespace Brisa.Core;
 public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsageProvider
 {
     public const int MaxBytes = 4 * 1024 * 1024;
-    public string Id => "claude";
+    public string Id => WidgetIds.Claude;
     public static string DefaultPath =>
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -48,7 +48,7 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsagePr
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
             return new(
-                "claude",
+                WidgetIds.Claude,
                 ConnectionState.Error,
                 "No se pudo leer el historial de Claude Desktop. Puede estar actualizándose; vuelve a comprobarlo.",
                 "Claude Desktop · historial local",
@@ -60,7 +60,7 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsagePr
 
     static UsageSnapshot Empty(string message) =>
         new(
-            "claude",
+            WidgetIds.Claude,
             ConnectionState.Unavailable,
             message,
             "Claude Desktop · historial local",
@@ -130,7 +130,11 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsagePr
             return Empty("Claude Desktop todavía no ha guardado una lectura de cuotas válida.");
         List<QuotaWindow> windows = [];
         foreach (
-            var (key, label, minutes) in new[] { ("fh", "Sesión", 300), ("sd", "Semana", 10080) }
+            var (key, label, minutes) in new[]
+            {
+                ("fh", QuotaWindows.Session, 300),
+                ("sd", QuotaWindows.Week, 10080),
+            }
         )
             if (
                 usage.TryGetProperty(key, out var value)
@@ -141,7 +145,7 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsagePr
             )
                 windows.Add(new(label, p, null, minutes));
         return new UsageSnapshot(
-            "claude",
+            WidgetIds.Claude,
             windows.Count > 0 ? ConnectionState.Connected : ConnectionState.Unavailable,
             windows.Count > 0
                 ? "Cuota guardada por Claude Desktop. Las fechas de reinicio no están disponibles en este historial."

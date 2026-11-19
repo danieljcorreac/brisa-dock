@@ -225,7 +225,7 @@ public sealed partial class MainWindow
             Ui.Button("Editar este grupo", "Editar este grupo", () => ShowGroupEditor(id))
         );
         ShowPage(
-            "app-group",
+            PageIds.AppGroup,
             group.Name,
             $"{Ui.Count(members.Length, "acceso", "accesos")} \u00b7 TU COLECCI\u00d3N",
             body
@@ -246,7 +246,7 @@ public sealed partial class MainWindow
         var visibility = new ToggleSwitch
         {
             Header = "Mostrar accesos en el dock",
-            IsOn = settings.Widgets.Contains("apps"),
+            IsOn = settings.Widgets.Contains(WidgetIds.Apps),
         };
         var visibilityStatus = Ui.Text("", 12, Ui.MutedColor);
         void RefreshVisibility()
@@ -265,7 +265,7 @@ public sealed partial class MainWindow
             if (visibility.IsOn)
                 PinnedLayout.EnsureVisible(settings);
             else
-                settings.Widgets.Remove("apps");
+                settings.Widgets.Remove(WidgetIds.Apps);
             Save();
             BuildDock();
             RefreshVisibility();
@@ -412,7 +412,7 @@ public sealed partial class MainWindow
                 Ui.MutedColor
             )
         );
-        ShowPage("apps-manager", "Aplicaciones y carpetas", "MIS ACCESOS · GRUPOS", body);
+        ShowPage(PageIds.AppsManager, "Aplicaciones y carpetas", "MIS ACCESOS · GRUPOS", body);
     }
 
     void ShowGroupEditor(string? id, IEnumerable<string>? initialMembers = null)
@@ -538,7 +538,7 @@ public sealed partial class MainWindow
                 )
             );
         ShowPage(
-            "group-editor",
+            PageIds.GroupEditor,
             group == null ? "Nuevo grupo" : "Editar grupo",
             "NOMBRE \u00b7 COLOR \u00b7 APLICACIONES",
             body

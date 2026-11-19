@@ -45,10 +45,10 @@ public sealed partial class MainWindow
                 if (settings.TimerSound)
                     DesktopUtilities.TimerAlert();
             }
-            if (panel?.PageId == "focus" && panel.AppWindow.IsVisible)
+            if (panel?.PageId == PageIds.Focus && panel.AppWindow.IsVisible)
                 ShowFocus();
         }
-        if (panel?.PageId == "focus" && panel.AppWindow.IsVisible)
+        if (panel?.PageId == PageIds.Focus && panel.AppWindow.IsVisible)
         {
             if (focusCounter != null)
                 focusCounter.Text = FormatFocus();
@@ -244,7 +244,7 @@ public sealed partial class MainWindow
                 Ui.MutedColor
             )
         );
-        ShowPage("focus", "Tiempo para ti", "FOCO \u00b7 DESCANSOS \u00b7 RONDAS", body);
+        ShowPage(PageIds.Focus, "Tiempo para ti", "FOCO \u00b7 DESCANSOS \u00b7 RONDAS", body);
         TickProductivity();
     }
 
@@ -262,7 +262,7 @@ public sealed partial class MainWindow
         caption.HorizontalAlignment = HorizontalAlignment.Center;
         line.Children.Add(value);
         line.Children.Add(caption);
-        updates["notes"] = () =>
+        updates[WidgetIds.Notes] = () =>
         {
             var notes = settings
                 .Notes.Where(n => !n.Archived)
@@ -365,7 +365,7 @@ public sealed partial class MainWindow
                 };
                 settings.Note = NoteText.Normalize(text.Text);
                 Save();
-                if (updates.TryGetValue("notes", out var update))
+                if (updates.TryGetValue(WidgetIds.Notes, out var update))
                     update();
             };
             body.Children.Add(text);
@@ -406,7 +406,7 @@ public sealed partial class MainWindow
                     Ui.MutedColor
                 )
             );
-        ShowPage("notes", "Para despu\u00e9s", "TU COLECCI\u00d3N DE NOTAS", body);
+        ShowPage(PageIds.Notes, "Para despu\u00e9s", "TU COLECCI\u00d3N DE NOTAS", body);
     }
 
     void ShowTasks()
@@ -679,7 +679,7 @@ public sealed partial class MainWindow
                 Ui.MutedColor
             )
         );
-        ShowPage("tasks", "Un poco de foco", "TAREAS \u00b7 RECORDATORIOS LOCALES", body);
+        ShowPage(PageIds.Tasks, "Un poco de foco", "TAREAS \u00b7 RECORDATORIOS LOCALES", body);
     }
 
     string taskSearch = "";
@@ -793,6 +793,6 @@ public sealed partial class MainWindow
             )
         );
         body.Children.Add(Ui.Button("Cancelar", "Volver sin guardar", ShowTasks));
-        ShowPage("task-editor", "Editar tarea", "TEXTO · FECHA · HORA", body);
+        ShowPage(PageIds.TaskEditor, "Editar tarea", "TEXTO · FECHA · HORA", body);
     }
 }

@@ -56,7 +56,7 @@ public sealed partial class MainWindow
             async () =>
             {
                 await CheckReleaseUpdatesAsync(status);
-                if (!closing && panel?.PageId == "installation" && availableRelease != null)
+                if (!closing && panel?.PageId == PageIds.Installation && availableRelease != null)
                     ShowInstallation();
             }
         );
@@ -101,7 +101,7 @@ public sealed partial class MainWindow
                         );
                         preparedUpdateSource = source;
                         preparedUpdateVersion = release.Version;
-                        if (!closing && panel?.PageId == "installation")
+                        if (!closing && panel?.PageId == PageIds.Installation)
                             ShowUpdatePreview(source, package);
                     }
                     catch (OperationCanceledException)

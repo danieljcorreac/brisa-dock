@@ -54,7 +54,7 @@ public sealed partial class MainWindow
         if (lifetime.IsCancellationRequested)
             return;
         Tick();
-        if (panel?.PageId == "weather" && panel.AppWindow.IsVisible)
+        if (panel?.PageId == PageIds.Weather && panel.AppWindow.IsVisible)
             ShowWeather();
     }
 
@@ -211,6 +211,6 @@ public sealed partial class MainWindow
                 Launch("https://open-meteo.com/")
             )
         );
-        ShowPage("weather", "El tiempo", "TU CIUDAD · OPEN-METEO", body);
+        ShowPage(PageIds.Weather, "El tiempo", "TU CIUDAD · OPEN-METEO", body);
     }
 }

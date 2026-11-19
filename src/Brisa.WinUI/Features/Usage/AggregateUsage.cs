@@ -21,14 +21,20 @@ public sealed partial class MainWindow
             grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
         for (int i = 0; i < 3; i++)
         {
-            var label = Ui.Text(new[] { "5 h", "Semana", "Fable" }[i], 9, Ui.MutedColor);
+            var label = Ui.Text(
+                new[] { QuotaWindows.ShortSession, QuotaWindows.Week, QuotaWindows.Fable }[i],
+                9,
+                Ui.MutedColor
+            );
             label.TextAlignment = TextAlignment.Center;
             Grid.SetColumn(label, i + 1);
             grid.Children.Add(label);
         }
         var numbers = new Dictionary<string, TextBlock[]>();
         int row = 1;
-        foreach (var (id, name) in new[] { ("claude", "Claude"), ("chatgpt", "Codex") })
+        foreach (
+            var (id, name) in new[] { (WidgetIds.Claude, "Claude"), (WidgetIds.Chatgpt, "Codex") }
+        )
         {
             var title = Ui.Text(name, 11, Ui.TextColor, true);
             Grid.SetRow(title, row);
@@ -47,7 +53,7 @@ public sealed partial class MainWindow
                 .ToArray();
             row++;
         }
-        updates["ai-limits"] = () =>
+        updates[WidgetIds.AiLimits] = () =>
         {
             foreach (var (id, cells) in numbers)
             {
@@ -55,8 +61,12 @@ public sealed partial class MainWindow
                 var windows = new[]
                 {
                     snapshot.Windows.FirstOrDefault(w => w.DurationMinutes == 300),
-                    snapshot.Windows.FirstOrDefault(w => QuotaShortLabel(w) == "Semana"),
-                    snapshot.Windows.FirstOrDefault(w => w.Label == "Fable"),
+                    snapshot.Windows.FirstOrDefault(w =>
+                        QuotaWindows.DisplayKind(w) == QuotaWindowKind.Week
+                    ),
+                    snapshot.Windows.FirstOrDefault(w =>
+                        QuotaWindows.KindOf(w.Label) == QuotaWindowKind.Fable
+                    ),
                 };
                 for (int i = 0; i < cells.Length; i++)
                 {
@@ -79,7 +89,13 @@ public sealed partial class MainWindow
     void ShowAggregateUsage()
     {
         var body = Ui.Stack(12);
-        foreach (var (id, name) in new[] { ("claude", "Claude"), ("chatgpt", "ChatGPT · Codex") })
+        foreach (
+            var (id, name) in new[]
+            {
+                (WidgetIds.Claude, "Claude"),
+                (WidgetIds.Chatgpt, "ChatGPT · Codex"),
+            }
+        )
         {
             var snapshot = usage[id].WithFreshness(DateTimeOffset.Now);
             var content = Ui.Stack(8);
@@ -133,7 +149,7 @@ public sealed partial class MainWindow
             )
         );
         ShowPage(
-            "ai-limits",
+            PageIds.AiLimits,
             "Tus límites de IA",
             "DOS PROVEEDORES · DATOS Y FUENTES SEPARADOS",
             body

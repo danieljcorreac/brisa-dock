@@ -59,8 +59,8 @@ public sealed partial class MainWindow : Window
         );
         focusSession = new(settings.Focus);
         focusSession.Restore(settings.FocusState);
-        usage["claude"] = UsageSnapshot.Empty("claude", "Conecta tu plan");
-        usage["chatgpt"] = UsageSnapshot.Empty("chatgpt", "Conecta tu plan");
+        usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "Conecta tu plan");
+        usage[WidgetIds.Chatgpt] = UsageSnapshot.Empty(WidgetIds.Chatgpt, "Conecta tu plan");
         SetReviewQuotas();
         row.VerticalAlignment = VerticalAlignment.Center;
         SetupPinnedDrag();
@@ -190,18 +190,22 @@ public sealed partial class MainWindow : Window
                 return;
             Tick();
             PollReleaseUpdates();
-            if (settings.Widgets.Contains("apps") && !editingDock)
-                _ = background.RunAsync("apps", _ => RefreshAppsAsync(), lifetime.Token);
-            if (settings.Widgets.Contains("music"))
+            if (settings.Widgets.Contains(WidgetIds.Apps) && !editingDock)
+                _ = background.RunAsync(WidgetIds.Apps, _ => RefreshAppsAsync(), lifetime.Token);
+            if (settings.Widgets.Contains(WidgetIds.Music))
                 _ = background.RunAsync("media", _ => RefreshMediaAsync(), lifetime.Token);
             if (DateTimeOffset.Now - lastAiPoll > TimeSpan.FromSeconds(5))
                 _ = background.RunAsync("usage", _ => RefreshUsageAsync(), lifetime.Token);
             if (
-                settings.Widgets.Contains("weather")
+                settings.Widgets.Contains(WidgetIds.Weather)
                 && settings.WeatherLocation != null
                 && DateTimeOffset.Now - lastWeatherPoll > TimeSpan.FromMinutes(15)
             )
-                _ = background.RunAsync("weather", _ => RefreshWeatherAsync(), lifetime.Token);
+                _ = background.RunAsync(
+                    WidgetIds.Weather,
+                    _ => RefreshWeatherAsync(),
+                    lifetime.Token
+                );
         };
         timer.Start();
         Tick();
@@ -236,8 +240,8 @@ public sealed partial class MainWindow : Window
     void ApplyPreferences()
     {
         ApplyAccessibilityPreferences();
-        Ui.Light = Ui.HighContrast ? ContrastColors.Light : settings.Theme == "light";
-        Ui.Midnight = settings.Theme == "midnight";
+        Ui.Light = Ui.HighContrast ? ContrastColors.Light : settings.Theme == Theme.Light;
+        Ui.Midnight = settings.Theme == Theme.Midnight;
         Ui.TintStrength = settings.TintStrength;
         Ui.RefreshContrast();
         if (Ui.ReducedMotion)
@@ -333,7 +337,7 @@ public sealed partial class MainWindow : Window
                     new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions
                     {
                         Placement =
-                            settings.Edge == "top"
+                            settings.Edge == Edge.Top
                                 ? Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom
                                 : Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Top,
                     }
@@ -483,7 +487,7 @@ public sealed partial class MainWindow : Window
             {
                 Ui.Animate(transform, "ScaleX", width < 70 ? settings.Magnification : 1.025, 130);
                 Ui.Animate(transform, "ScaleY", width < 70 ? settings.Magnification : 1.025, 130);
-                Ui.Animate(transform, "TranslateY", settings.Edge == "bottom" ? -2 : 2, 130);
+                Ui.Animate(transform, "TranslateY", settings.Edge == Edge.Bottom ? -2 : 2, 130);
             }
         };
         button.PointerExited += (_, _) =>
@@ -497,17 +501,17 @@ public sealed partial class MainWindow : Window
 
     FrameworkElement BuildWidget(WidgetDefinition d)
     {
-        if (d.Id == "apps")
+        if (d.Id == WidgetIds.Apps)
             return BuildApps();
-        if (d.Id == "music")
+        if (d.Id == WidgetIds.Music)
             return MusicTile();
-        if (d.Id == "notes")
+        if (d.Id == WidgetIds.Notes)
             return NotesTile();
-        if (d.Id == "system")
+        if (d.Id == WidgetIds.System)
             return SystemDockTile();
-        if (d.Id is "claude" or "chatgpt")
+        if (d.Id is WidgetIds.Claude or WidgetIds.Chatgpt)
             return UsageTile(d.Id);
-        if (d.Id == "ai-limits")
+        if (d.Id == WidgetIds.AiLimits)
             return AggregateUsageTile();
         var local = BuildLocalWidget(d);
         if (local != null)
@@ -529,7 +533,7 @@ public sealed partial class MainWindow : Window
         caption.HorizontalAlignment = HorizontalAlignment.Center;
         var face = new Grid { Height = 34, HorizontalAlignment = HorizontalAlignment.Stretch };
         FontIcon? weatherIcon = null;
-        if (d.Id == "weather")
+        if (d.Id == WidgetIds.Weather)
         {
             weatherIcon = Ui.Glyph("\uE753", 20, Ui.Light ? "#987122" : "#E8CE8A");
             var weatherFace = Ui.Stack(5, true);
@@ -538,7 +542,7 @@ public sealed partial class MainWindow : Window
             weatherFace.Children.Add(value);
             face.Children.Add(weatherFace);
         }
-        else if (d.Id == "sound")
+        else if (d.Id == WidgetIds.Sound)
         {
             var glyph = Ui.Glyph(d.Glyph, 23);
             glyph.HorizontalAlignment = HorizontalAlignment.Center;
@@ -547,7 +551,7 @@ public sealed partial class MainWindow : Window
         else
             face.Children.Add(value);
         QuotaMeter? taskProgress = null;
-        if (d.Id == "tasks")
+        if (d.Id == WidgetIds.Tasks)
         {
             taskProgress = new QuotaMeter(0, 3, Ui.Light ? "#467C6C" : "#B8E5D4")
             {
@@ -558,7 +562,7 @@ public sealed partial class MainWindow : Window
             face.Children.Add(taskProgress);
         }
         QuotaMeter? batteryProgress = null;
-        if (d.Id == "battery")
+        if (d.Id == WidgetIds.Battery)
         {
             batteryProgress = new QuotaMeter(0, 3, Ui.Accent)
             {
@@ -572,22 +576,22 @@ public sealed partial class MainWindow : Window
         stack.Children.Add(caption);
         Action action = d.Id switch
         {
-            "clock" => ShowCalendar,
-            "tasks" => ShowTasks,
-            "system" => ShowSystem,
-            "battery" => ShowBattery,
-            "sound" => ShowSound,
-            "notes" => ShowNotes,
-            "focus" => ShowFocus,
-            "music" => ShowMusic,
-            "weather" => ShowWeather,
+            WidgetIds.Clock => ShowCalendar,
+            WidgetIds.Tasks => ShowTasks,
+            WidgetIds.System => ShowSystem,
+            WidgetIds.Battery => ShowBattery,
+            WidgetIds.Sound => ShowSound,
+            WidgetIds.Notes => ShowNotes,
+            WidgetIds.Focus => ShowFocus,
+            WidgetIds.Music => ShowMusic,
+            WidgetIds.Weather => ShowWeather,
             _ => ShowGallery,
         };
         updates[d.Id] = () =>
         {
             switch (d.Id)
             {
-                case "clock":
+                case WidgetIds.Clock:
                     value.FontSize = settings.Clock12Hour && settings.ClockSeconds ? 13 : 16;
                     value.Text = DateTime.Now.ToString(
                         settings.Clock12Hour
@@ -598,11 +602,11 @@ public sealed partial class MainWindow : Window
                         .Now.ToString("ddd d MMM", CultureInfo.GetCultureInfo("es-ES"))
                         .ToUpperInvariant();
                     break;
-                case "system":
+                case WidgetIds.System:
                     value.Text = $"{stats.Cpu:0}%   {stats.MemoryPercent:0}%";
                     caption.Text = "CPU         RAM";
                     break;
-                case "battery":
+                case WidgetIds.Battery:
                     value.Text = stats.Battery is byte b ? $"{b}%" : "—";
                     caption.Text =
                         stats.Charging ? "CARGANDO"
@@ -620,7 +624,7 @@ public sealed partial class MainWindow : Window
                             : Ui.Accent
                     );
                     break;
-                case "tasks":
+                case WidgetIds.Tasks:
                     int total = settings.Tasks.Count(t => !t.Archived),
                         done = settings.Tasks.Count(t => !t.Archived && t.Done);
                     value.Text = total == 0 ? "0" : $"{done}/{total}";
@@ -634,15 +638,15 @@ public sealed partial class MainWindow : Window
                             total == 0 ? Visibility.Collapsed : Visibility.Visible;
                     }
                     break;
-                case "focus":
+                case WidgetIds.Focus:
                     value.Text = FormatFocus();
                     caption.Text = focusSession.Phase == FocusPhase.Work ? "FOCO" : "DESCANSO";
                     break;
-                case "music":
+                case WidgetIds.Music:
                     value.Text = "♫";
                     caption.Text = "MULTIMEDIA";
                     break;
-                case "weather":
+                case WidgetIds.Weather:
                     value.Text = weather != null ? $"{weather.Temperature:0}\u00b0" : "";
                     value.Visibility = weather == null ? Visibility.Collapsed : Visibility.Visible;
                     caption.Text =
@@ -696,18 +700,18 @@ public sealed partial class MainWindow : Window
         reservation?.Update(
             DockReservation.Enabled(settings.ReserveSpace, settings.AutoHide),
             DockBounds,
-            settings.Edge == "top",
+            settings.Edge == Edge.Top,
             DockReservation.Thickness(size.Height, gap, DockBounds.Height)
         );
         var a = DockWorkArea;
         var position = new PointInt32(
             a.X + (a.Width - size.Width) / 2,
-            settings.Edge == "top" ? a.Y + gap : a.Y + a.Height - size.Height - gap
+            settings.Edge == Edge.Top ? a.Y + gap : a.Y + a.Height - size.Height - gap
         );
         if (reservation?.Active == true && reservation.Band is { } band)
             position = new PointInt32(
                 band.X + (band.Width - size.Width) / 2,
-                settings.Edge == "top" ? band.Y + gap : band.Y + band.Height - size.Height - gap
+                settings.Edge == Edge.Top ? band.Y + gap : band.Y + band.Height - size.Height - gap
             );
         if (dockBehavior != null)
             dockBehavior.Place(position);
@@ -768,22 +772,22 @@ public sealed partial class MainWindow : Window
             return;
         title = id switch
         {
-            "system" => "Sistema",
-            "tasks" => "Tareas",
-            "calendar" => "Calendario",
-            "timer" => "Temporizador",
-            "stopwatch" => "Cronómetro",
-            "focus" => "Foco",
-            "weather" => "Tiempo",
-            "music" => "Reproducción",
-            "sound" => "Sonido",
-            "notes" => "Notas",
-            "battery" => "Batería",
-            "world-time" => "Hora mundial",
-            "storage" => "Almacenamiento",
-            "network" => "Red",
-            "search" => "Buscar",
-            "recycle-bin" => "Papelera",
+            PageIds.System => "Sistema",
+            PageIds.Tasks => "Tareas",
+            PageIds.Calendar => "Calendario",
+            PageIds.Timer => "Temporizador",
+            PageIds.Stopwatch => "Cronómetro",
+            PageIds.Focus => "Foco",
+            PageIds.Weather => "Tiempo",
+            PageIds.Music => "Reproducción",
+            PageIds.Sound => "Sonido",
+            PageIds.Notes => "Notas",
+            PageIds.Battery => "Batería",
+            PageIds.WorldTime => "Hora mundial",
+            PageIds.Storage => "Almacenamiento",
+            PageIds.Network => "Red",
+            PageIds.Search => "Buscar",
+            PageIds.RecycleBin => "Papelera",
             _ => title,
         };
         livePanelUpdate = null;
@@ -834,9 +838,9 @@ public sealed partial class MainWindow : Window
     void ShowMessage(string title, string message)
     {
         messageReturn = PageAction(panel?.PageId ?? "")
-            ?? PageAction(PanelNavigation.Parent(panel?.PageId ?? "") ?? "settings")
+            ?? PageAction(PanelNavigation.Parent(panel?.PageId ?? "") ?? PageIds.Settings)
             ?? ShowSettings;
-        ShowPage("message", title, "BRISA", Ui.Text(message, 14));
+        ShowPage(PageIds.Message, title, "BRISA", Ui.Text(message, 14));
     }
 
     void Launch(string target)

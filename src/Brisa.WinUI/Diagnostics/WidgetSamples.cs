@@ -16,19 +16,28 @@ public sealed partial class MainWindow
         var content = Ui.Stack(5);
         content.HorizontalAlignment = HorizontalAlignment.Center;
         string id = definition.Id;
-        if (id is "claude" or "chatgpt")
+        if (id is WidgetIds.Claude or WidgetIds.Chatgpt)
         {
             var row = Ui.Stack(9, true);
-            row.Children.Add(UsageLogo(id == "ai-limits" ? "claude" : id));
+            row.Children.Add(UsageLogo(id == WidgetIds.AiLimits ? WidgetIds.Claude : id));
             var text = Ui.Stack(4);
             text.Children.Add(
-                Ui.Text(id == "ai-limits" ? "Claude · Codex" : definition.Name, 11, bold: true)
+                Ui.Text(
+                    id == WidgetIds.AiLimits ? "Claude · Codex" : definition.Name,
+                    11,
+                    bold: true
+                )
             );
             foreach (
                 var item in (
-                    id == "claude"
-                        ? new[] { ("5 h", 32d), ("Semana", 64d), ("Fable", 26d) }
-                        : new[] { ("5 h", 32d), ("Semana", 64d) }
+                    id == WidgetIds.Claude
+                        ? new[]
+                        {
+                            (QuotaWindows.ShortSession, 32d),
+                            (QuotaWindows.Week, 64d),
+                            (QuotaWindows.Fable, 26d),
+                        }
+                        : new[] { (QuotaWindows.ShortSession, 32d), (QuotaWindows.Week, 64d) }
                 )
             )
             {
@@ -43,7 +52,7 @@ public sealed partial class MainWindow
             row.Children.Add(text);
             content.Children.Add(row);
         }
-        else if (id == "ai-limits")
+        else if (id == WidgetIds.AiLimits)
         {
             var table = new Grid { ColumnSpacing = 10, RowSpacing = 5 };
             for (int c = 0; c < 4; c++)
@@ -52,7 +61,7 @@ public sealed partial class MainWindow
                 table.RowDefinitions.Add(new() { Height = GridLength.Auto });
             string[,] values =
             {
-                { "", "5 h", "Semana", "Fable" },
+                { "", QuotaWindows.ShortSession, QuotaWindows.Week, QuotaWindows.Fable },
                 { "Claude", "32%", "64%", "26%" },
                 { "Codex", "24%", "48%", "—" },
             };
@@ -71,7 +80,7 @@ public sealed partial class MainWindow
             }
             content.Children.Add(table);
         }
-        else if (id == "notes")
+        else if (id == WidgetIds.Notes)
         {
             var row = Ui.Stack(9, true);
             row.Children.Add(Ui.Glyph("\uE70B", 22, Ui.Accent));
@@ -81,12 +90,12 @@ public sealed partial class MainWindow
             row.Children.Add(note);
             content.Children.Add(row);
         }
-        else if (id == "tasks")
+        else if (id == WidgetIds.Tasks)
         {
             content.Children.Add(Ui.Text("1/3", 24, bold: true));
             content.Children.Add(new QuotaMeter(100d / 3, 3, Ui.Accent) { Width = 52 });
         }
-        else if (id == "music")
+        else if (id == WidgetIds.Music)
         {
             var music = Ui.Stack(9, true);
             music.Children.Add(
@@ -105,7 +114,7 @@ public sealed partial class MainWindow
             music.Children.Add(labels);
             content.Children.Add(music);
         }
-        else if (id == "apps")
+        else if (id == WidgetIds.Apps)
         {
             var apps = Ui.Stack(8, true);
             foreach (var glyph in new[] { "\uE8B7", "\uE774", "\uE8EF" })
@@ -121,7 +130,7 @@ public sealed partial class MainWindow
                 );
             content.Children.Add(apps);
         }
-        else if (id is "cpu" or "ram")
+        else if (id is WidgetIds.Cpu or WidgetIds.Ram)
         {
             var ring = new Grid { Width = 36, Height = 36 };
             ring.Children.Add(
@@ -132,35 +141,35 @@ public sealed partial class MainWindow
                     Opacity = .75,
                 }
             );
-            var value = Ui.Text(id == "cpu" ? "24%" : "48%", 10, bold: true);
+            var value = Ui.Text(id == WidgetIds.Cpu ? "24%" : "48%", 10, bold: true);
             value.TextAlignment = TextAlignment.Center;
             ring.Children.Add(value);
             content.Children.Add(ring);
         }
         else if (
             id
-            is "system"
-                or "battery"
-                or "day-progress"
-                or "month-progress"
-                or "year-progress"
-                or "storage"
+            is WidgetIds.System
+                or WidgetIds.Battery
+                or WidgetIds.DayProgress
+                or WidgetIds.MonthProgress
+                or WidgetIds.YearProgress
+                or WidgetIds.Storage
         )
         {
             string value = id switch
             {
-                "cpu" => "24%",
-                "ram" => "48%",
-                "system" => "24%  ·  48%",
-                "battery" => "82%",
-                "storage" => "120 GB",
-                "tasks" => "2/4",
+                WidgetIds.Cpu => "24%",
+                WidgetIds.Ram => "48%",
+                WidgetIds.System => "24%  ·  48%",
+                WidgetIds.Battery => "82%",
+                WidgetIds.Storage => "120 GB",
+                WidgetIds.Tasks => "2/4",
                 _ => "42,5%",
             };
             content.Children.Add(Ui.Text(value, 23, bold: true));
             content.Children.Add(
                 new QuotaMeter(
-                    id == "battery" ? 82
+                    id == WidgetIds.Battery ? 82
                         : id.EndsWith("-progress") ? 42.5
                         : 48,
                     4,
@@ -171,7 +180,7 @@ public sealed partial class MainWindow
                 }
             );
         }
-        else if (id == "network")
+        else if (id == WidgetIds.Network)
         {
             content.Children.Add(Ui.Text("↓ 2,4 MB/s", 15, bold: true));
             var graph = new Polyline
@@ -197,28 +206,33 @@ public sealed partial class MainWindow
         {
             string? value = id switch
             {
-                "timer" => "05:00",
-                "stopwatch" => "01:24",
-                "focus" => "25:00",
-                "clock" or "world-time" => "10:24",
-                "date" => "17 nov 2026",
-                "day-number" => "17",
-                "weather" => "18°",
+                WidgetIds.Timer => "05:00",
+                WidgetIds.Stopwatch => "01:24",
+                WidgetIds.Focus => "25:00",
+                WidgetIds.Clock or WidgetIds.WorldTime => "10:24",
+                WidgetIds.Date => "17 nov 2026",
+                WidgetIds.DayNumber => "17",
+                WidgetIds.Weather => "18°",
                 _ => null,
             };
             if (value != null)
-                content.Children.Add(Ui.Text(value, id == "date" ? 16 : 25, bold: true));
+                content.Children.Add(Ui.Text(value, id == WidgetIds.Date ? 16 : 25, bold: true));
             else
                 content.Children.Add(Ui.Glyph(definition.Glyph, 27));
         }
         var caption = Ui.Text(
-            id == "weather" ? "TU CIUDAD" : definition.Name.ToUpperInvariant(),
+            id == WidgetIds.Weather ? "TU CIUDAD" : definition.Name.ToUpperInvariant(),
             9,
             Ui.MutedColor
         );
         caption.TextAlignment = TextAlignment.Center;
         if (
-            id is not "claude" and not "chatgpt" and not "ai-limits" and not "notes" and not "music"
+            id
+            is not WidgetIds.Claude
+                and not WidgetIds.Chatgpt
+                and not WidgetIds.AiLimits
+                and not WidgetIds.Notes
+                and not WidgetIds.Music
         )
             content.Children.Add(caption);
         var tile = new Border
