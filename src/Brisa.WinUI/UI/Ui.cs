@@ -17,8 +17,10 @@ internal static partial class Ui
     public const double DockTileHeight = 64;
     public static bool HighContrast { get; set; }
 
-    public static string MetricAccent => Light ? "#467C6C" : "#B8E5D4";
-    public static string ValidationInk => Light ? "#AE3535" : "#F4ABAB";
+    static Brisa.Core.DockPalette Palette => new(Light, Midnight, Translucent);
+
+    public static string MetricAccent => Palette.MetricAccent;
+    public static string ValidationInk => Palette.ValidationInk;
 
     enum ContrastRole
     {
@@ -77,11 +79,7 @@ internal static partial class Ui
     public static bool Midnight { get; set; }
     public static bool Translucent { get; set; } = true;
     public static double TintStrength { get; set; } = .3;
-    public static string BaseColor =>
-        HighContrast ? ContrastColors.Background
-        : Light ? "#EEF3FA"
-        : Midnight ? "#111722"
-        : "#26364A";
+    public static string BaseColor => HighContrast ? ContrastColors.Background : Palette.Background;
     public static bool ReducedMotion { get; set; }
 
     public static Color Color(string hex)
@@ -104,29 +102,11 @@ internal static partial class Ui
 
     public static SolidColorBrush Brush(string hex) => new(Color(hex));
 
-    public static string TextColor =>
-        HighContrast ? ContrastColors.Foreground
-        : Light ? "#192234"
-        : "#F1F3FA";
-    public static string MutedColor =>
-        HighContrast ? ContrastColors.Foreground
-        : Light ? "#59677D"
-        : Translucent ? "#D0D7E5"
-        : "#A8B2C5";
-    public static string Surface =>
-        HighContrast ? ContrastColors.Background
-        : Light ? "#C8FFFFFF"
-        : Translucent ? "#68202A3A"
-        : Midnight ? "#FF1B2331"
-        : "#FF304155";
-    public static string Accent =>
-        HighContrast ? ContrastColors.Highlight
-        : Light ? "#326E62"
-        : "#B9E9D6";
-    public static string TileSurface =>
-        HighContrast ? ContrastColors.Background
-        : Light ? "#60FFFFFF"
-        : "#13FFFFFF";
+    public static string TextColor => HighContrast ? ContrastColors.Foreground : Palette.Text;
+    public static string MutedColor => HighContrast ? ContrastColors.Foreground : Palette.Muted;
+    public static string Surface => HighContrast ? ContrastColors.Background : Palette.Surface;
+    public static string Accent => HighContrast ? ContrastColors.Highlight : Palette.Accent;
+    public static string TileSurface => HighContrast ? ContrastColors.Background : Palette.Tile;
     public static string PanelBackground => Translucent ? "#70" + BaseColor[1..] : BaseColor;
 
     public static TextBlock Text(
