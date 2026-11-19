@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 $prefix = [IO.Path]::GetFullPath((Join-Path $repo 'artifacts')).TrimEnd('\') + '\'
-if (!$output.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) { throw 'Isolated builds must stay under artifacts.' }
+if (!$output.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'Isolated builds must stay under artifacts.' }
 [IO.Directory]::CreateDirectory($output) | Out-Null
 Push-Location -LiteralPath $repo
 try {

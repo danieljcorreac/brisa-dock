@@ -14,10 +14,15 @@ if ($state.PSObject.Properties['Shortcut'] -and $state.Shortcut -and (Test-Path 
     try { if ($shell.CreateShortcut($state.Shortcut).TargetPath -eq $exe) { Remove-Item -LiteralPath $state.Shortcut } }
     finally { [Runtime.InteropServices.Marshal]::ReleaseComObject($shell) | Out-Null }
 }
-$key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BrisaDock'
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BrisaDock'
 if (Test-Path -LiteralPath $key) { if ((Get-ItemProperty -LiteralPath $key).InstallLocation -eq $target) { Remove-Item -LiteralPath $key } }
-$run='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-if (Test-Path -LiteralPath $run) { $value=(Get-ItemProperty -LiteralPath $run -Name BrisaDock -ErrorAction SilentlyContinue); if ($null -ne $value -and $value.BrisaDock -eq ('"'+$exe+'"')) { Remove-ItemProperty -LiteralPath $run -Name BrisaDock } }
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (Test-Path -LiteralPath $run) {
+ $value = (Get-ItemProperty -LiteralPath $run -Name BrisaDock -ErrorAction SilentlyContinue)
+ if ($null -ne $value -and $value.BrisaDock -eq ('"' + $exe + '"')) { Remove-ItemProperty -LiteralPath $run -Name BrisaDock }
+}
 foreach ($path in $paths) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force } }
-$state.Files=@(); $state.Installed=$false; $state | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $target 'brisa-install.json') -Encoding utf8
+$state.Files = @()
+ $state.Installed = $false
+ $state | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $target 'brisa-install.json') -Encoding utf8
 Write-Output 'Brisa uninstalled. User data and backups remain in the data directory.'

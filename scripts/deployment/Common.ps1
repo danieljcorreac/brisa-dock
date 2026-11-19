@@ -25,9 +25,9 @@ function Assert-BrisaClosed([string]$Root) {
     if (Get-Process BrisaDock -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) { throw 'Close this Brisa instance before updating or uninstalling it.' }
 }
 function Assert-BrisaPayloadName([string]$Relative) {
-    $parts = $Relative.Replace('/','\').Split('\')
-    if ([IO.Path]::IsPathRooted($Relative) -or @($parts | Where-Object { $_ -in @('','.','..') -or $_ -match '[:\x00-\x1f]' }).Count -gt 0 -or $parts[0] -in @('data','recovery')) { throw 'Disallowed package path.' }
-    if ($Relative -like '.brisa*' -or $Relative -match '^(data|recovery|qa[^\\/]*|\.brisa[^\\/]*)[\\/]' -or $Relative -in @('brisa-install.json','brisa-package.json') -or $Relative -match '(^|[\\/])dock-cache\.json$' -or $Relative -match '^brisa-.*\.(json|jsonl|log)(\.previous)?$') { throw 'The package contains a data or diagnostic path.' }
+    $parts = $Relative.Replace('/', '\').Split('\')
+    if ([IO.Path]::IsPathRooted($Relative) -or @($parts | Where-Object { $_ -in @('', '.', '..') -or $_ -match '[:\x00-\x1f]' }).Count -gt 0 -or $parts[0] -in @('data', 'recovery')) { throw 'Disallowed package path.' }
+    if ($Relative -like '.brisa*' -or $Relative -match '^(data|recovery|qa[^\\/]*|\.brisa[^\\/]*)[\\/]' -or $Relative -in @('brisa-install.json', 'brisa-package.json') -or $Relative -match '(^|[\\/])dock-cache\.json$' -or $Relative -match '^brisa-.*\.(json|jsonl|log)(\.previous)?$') { throw 'The package contains a data or diagnostic path.' }
 }
 function Read-BrisaPackage([string]$Root) {
     $manifestPath = Get-BrisaPath $Root 'brisa-package.json'
@@ -40,7 +40,7 @@ function Read-BrisaPackage([string]$Root) {
     foreach ($relative in $manifest.Files) {
         Assert-BrisaPayloadName $relative
         $path = Get-BrisaPath $Root $relative
-        if (!$seen.Add($relative.Replace('/','\')) -or !(Test-Path -LiteralPath $path -PathType Leaf)) { throw 'The package contains duplicate paths or missing files.' }
+        if (!$seen.Add($relative.Replace('/', '\')) -or !(Test-Path -LiteralPath $path -PathType Leaf)) { throw 'The package contains duplicate paths or missing files.' }
         $hash = $manifest.Hashes.PSObject.Properties[$relative]
         if ($null -eq $hash -or $hash.Value -notmatch '^[0-9a-fA-F]{64}$' -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $hash.Value) { throw "File does not match the package: $relative" }
     }
@@ -55,7 +55,13 @@ function Write-BrisaPackage([string]$Root, [string]$Version) {
         $null = Get-BrisaPath $Root $relative
         $hashes[$relative] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
     }
-    $manifest = @{ Product='Brisa Dock'; Format=1; Platform='win-x64'; Version=$Version; Files=@($hashes.Keys | Sort-Object); Hashes=$hashes }
+    $manifest = @{ Product = 'Brisa Dock'
+ Format = 1
+ Platform = 'win-x64'
+ Version = $Version
+ Files = @($hashes.Keys | Sort-Object)
+ Hashes = $hashes
+    }
     $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Get-BrisaPath $Root 'brisa-package.json') -Encoding utf8
     return $manifest
 }
