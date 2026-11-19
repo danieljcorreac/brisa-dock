@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -25,9 +26,6 @@ internal static class WindowSurface
 
     [DllImport("comctl32.dll")]
     static extern nint DefSubclassProc(nint hwnd, uint message, nint wParam, nint lParam);
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
-    static extern nint GetWindowLongPtr(nint hwnd, int index);
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
     static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);

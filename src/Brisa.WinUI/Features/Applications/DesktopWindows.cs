@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using Brisa.Core;
+using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -15,25 +16,13 @@ internal static class DesktopWindows
     static extern bool EnumChildWindows(nint parent, EnumWindow callback, nint state);
 
     [DllImport("user32.dll")]
-    static extern bool IsWindowVisible(nint hwnd);
-
-    [DllImport("user32.dll")]
     static extern bool IsWindow(nint hwnd);
-
-    [DllImport("user32.dll")]
-    static extern nint GetWindow(nint hwnd, uint command);
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
-    static extern nint GetWindowLongPtr(nint hwnd, int index);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetWindowText(nint hwnd, StringBuilder text, int count);
 
     [DllImport("user32.dll")]
     static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
-
-    [DllImport("user32.dll")]
-    static extern nint GetForegroundWindow();
 
     [DllImport("user32.dll")]
     static extern bool SetForegroundWindow(nint hwnd);
@@ -43,9 +32,6 @@ internal static class DesktopWindows
 
     [DllImport("user32.dll")]
     static extern bool ShowWindowAsync(nint hwnd, int command);
-
-    [DllImport("dwmapi.dll")]
-    static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
 
     [DllImport("kernel32.dll")]
     static extern nint OpenProcess(uint access, bool inherit, uint pid);

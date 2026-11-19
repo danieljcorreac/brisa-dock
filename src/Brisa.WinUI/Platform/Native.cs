@@ -2,17 +2,12 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
+using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
 
 internal static class Native
 {
-    [DllImport("user32.dll")]
-    static extern nint GetForegroundWindow();
-
-    [DllImport("user32.dll")]
-    static extern nint GetWindow(nint hwnd, uint command);
-
     public static bool IsForeground(Window window) =>
         GetForegroundWindow() == WinRT.Interop.WindowNative.GetWindowHandle(window);
 
@@ -43,9 +38,6 @@ internal static class Native
         int cy,
         uint flags
     );
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
-    static extern nint GetWindowLongPtr(nint hwnd, int index);
 
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref uint value, int size);

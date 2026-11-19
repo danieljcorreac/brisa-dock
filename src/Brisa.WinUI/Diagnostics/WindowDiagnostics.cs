@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
+using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -15,16 +16,7 @@ internal static class WindowDiagnostics
     }
 
     [DllImport("user32.dll")]
-    static extern bool IsWindowVisible(nint hwnd);
-
-    [DllImport("user32.dll")]
     static extern bool GetWindowRect(nint hwnd, out Rect rect);
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
-    static extern nint GetWindowLongPtr(nint hwnd, int index);
-
-    [DllImport("dwmapi.dll")]
-    static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
 
     static DateTimeOffset last;
 

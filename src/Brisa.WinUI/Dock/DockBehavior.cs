@@ -3,6 +3,7 @@ using System.Text;
 using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
+using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -182,9 +183,6 @@ internal static class DesktopState
 
     [DllImport("user32.dll")]
     static extern bool GetCursorPos(out Point point);
-
-    [DllImport("user32.dll")]
-    static extern nint GetForegroundWindow();
 
     [DllImport("user32.dll")]
     static extern bool GetWindowRect(nint hwnd, out Rect rect);
