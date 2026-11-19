@@ -7,69 +7,27 @@ public sealed partial class MainWindow
 {
     void RegisterWidgets()
     {
-        widgets.Register(WidgetIds.Apps, () =>
-            new TileWidget(WidgetIds.Apps, _ => (BuildApps(), null), ShowAppsManager)
-        );
-        widgets.Register(WidgetIds.Claude, () =>
-            new TileWidget(
-                WidgetIds.Claude,
-                open => usageFeature.BuildUsageTile(WidgetIds.Claude, open),
-                () => usageFeature.ShowUsage(WidgetIds.Claude)
-            )
-        );
-        widgets.Register(WidgetIds.Chatgpt, () =>
-            new TileWidget(
-                WidgetIds.Chatgpt,
-                open => usageFeature.BuildUsageTile(WidgetIds.Chatgpt, open),
-                () => usageFeature.ShowUsage(WidgetIds.Chatgpt)
-            )
-        );
-        widgets.Register(WidgetIds.AiLimits, () =>
-            new TileWidget(
-                WidgetIds.AiLimits,
-                usageFeature.BuildAggregateUsageTile,
-                usageFeature.ShowAggregateUsage
-            )
-        );
+        widgets.Register(WidgetIds.Apps, () => new AppsWidget(this));
+        widgets.Register(WidgetIds.Claude, () => new ClaudeQuotaWidget(usageFeature));
+        widgets.Register(WidgetIds.Chatgpt, () => new CodexQuotaWidget(usageFeature));
+        widgets.Register(WidgetIds.AiLimits, () => new AggregateQuotaWidget(usageFeature));
         widgets.Register(WidgetIds.Weather, () => weatherFeature);
         widgets.Register(WidgetIds.Music, () => mediaFeature);
         widgets.Register(WidgetIds.System, () => new SystemWidget(this, stats, metrics.ShowSystem));
 
-        widgets.Register(WidgetIds.Cpu, () =>
-            new TileWidget(WidgetIds.Cpu, metrics.BuildCpuTile, metrics.ShowSystem)
-        );
-        widgets.Register(WidgetIds.Ram, () =>
-            new TileWidget(WidgetIds.Ram, metrics.BuildRamTile, metrics.ShowSystem)
-        );
-        widgets.Register(WidgetIds.Battery, () =>
-            new TileWidget(WidgetIds.Battery, metrics.BuildBatteryTile, metrics.ShowBattery)
-        );
-        widgets.Register(WidgetIds.Storage, () =>
-            new TileWidget(WidgetIds.Storage, metrics.BuildStorageTile, metrics.ShowStorage)
-        );
-        widgets.Register(WidgetIds.Network, () =>
-            new TileWidget(WidgetIds.Network, metrics.BuildNetworkTile, metrics.ShowNetwork)
-        );
-        widgets.Register(WidgetIds.RecycleBin, () =>
-            new TileWidget(
-                WidgetIds.RecycleBin,
-                metrics.BuildRecycleBinTile,
-                metrics.ShowRecycleBin
-            )
-        );
+        widgets.Register(WidgetIds.Cpu, () => new CpuWidget(metrics));
+        widgets.Register(WidgetIds.Ram, () => new RamWidget(metrics));
+        widgets.Register(WidgetIds.Battery, () => new BatteryWidget(metrics));
+        widgets.Register(WidgetIds.Storage, () => new StorageWidget(metrics));
+        widgets.Register(WidgetIds.Network, () => new NetworkWidget(metrics));
+        widgets.Register(WidgetIds.RecycleBin, () => new RecycleBinWidget(metrics));
         widgets.Register(WidgetIds.Sound, () => soundFeature);
 
         widgets.Register(WidgetIds.Notes, () => notesFeature);
         widgets.Register(WidgetIds.Tasks, () => tasksFeature);
-        widgets.Register(WidgetIds.Focus, () =>
-            new TileWidget(WidgetIds.Focus, sessions.BuildFocusTile, sessions.ShowFocus)
-        );
-        widgets.Register(WidgetIds.Timer, () =>
-            new TileWidget(WidgetIds.Timer, sessions.BuildTimerTile, sessions.ShowTimer)
-        );
-        widgets.Register(WidgetIds.Stopwatch, () =>
-            new TileWidget(WidgetIds.Stopwatch, sessions.BuildStopwatchTile, sessions.ShowStopwatch)
-        );
+        widgets.Register(WidgetIds.Focus, () => new FocusWidget(sessions));
+        widgets.Register(WidgetIds.Timer, () => new TimerWidget(sessions));
+        widgets.Register(WidgetIds.Stopwatch, () => new StopwatchWidget(sessions));
 
         void Register(
             string id,

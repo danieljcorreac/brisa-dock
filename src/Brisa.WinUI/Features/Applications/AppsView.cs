@@ -8,6 +8,19 @@ namespace Brisa.WinUI;
 
 public sealed partial class MainWindow
 {
+    sealed class AppsWidget(MainWindow window) : IDockWidget
+    {
+        public string Id => WidgetIds.Apps;
+
+        public FrameworkElement BuildTile(Action openPanel) => window.BuildApps();
+
+        public void OpenPanel() => window.ShowAppsManager();
+
+        public void Tick(DateTimeOffset now) { }
+
+        public void Dispose() { }
+    }
+
     IReadOnlyList<RunningApp> runningApps = [];
     readonly List<Action<nint>> appIndicators = [];
     bool readingApps,
