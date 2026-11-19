@@ -6,6 +6,9 @@ public sealed partial class MainWindow
 {
     void RegisterWidgets()
     {
+        widgets.Register(WidgetIds.Apps, () =>
+            new TileWidget(WidgetIds.Apps, _ => (BuildApps(), null), ShowAppsManager)
+        );
         widgets.Register(WidgetIds.Claude, () =>
             new TileWidget(
                 WidgetIds.Claude,
