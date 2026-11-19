@@ -286,13 +286,15 @@ internal sealed class SoundFeature(IDockPanels panels, IDockWindow windowService
                         () => windowServices.Launch("ms-settings:sound")
                     )
                 );
-                panels.ShowPage(
-                    PageIds.Sound,
-                    "A tu volumen",
-                    "SALIDAS · MEZCLADOR · EN DIRECTO",
-                    body
+                panels.ShowLivePage(
+                    new(
+                        PageIds.Sound,
+                        "A tu volumen",
+                        "SALIDAS · MEZCLADOR · EN DIRECTO",
+                        body,
+                        Update
+                    )
                 );
-                panels.SetLivePanelUpdate(Update);
                 return;
             }
         }
