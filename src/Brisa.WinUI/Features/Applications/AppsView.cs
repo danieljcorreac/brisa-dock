@@ -14,6 +14,19 @@ public sealed partial class MainWindow
         appCatalogReady;
     DateTimeOffset lastAppPoll;
 
+    void UpdateAppIndicators()
+    {
+        var foreground = DesktopWindows.Foreground;
+        foreach (var update in appIndicators)
+            update(foreground);
+    }
+
+    void PollRunningApps()
+    {
+        if (widgets.IsActive(WidgetIds.Apps) && !editingDock)
+            _ = background.RunAsync(WidgetIds.Apps, _ => RefreshAppsAsync(), lifetime.Token);
+    }
+
     async Task RefreshAppsAsync()
     {
         if (

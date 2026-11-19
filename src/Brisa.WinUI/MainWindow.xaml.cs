@@ -96,6 +96,7 @@ public sealed partial class MainWindow : Window
             ShowAppWindows
         );
         RegisterWidgets();
+        RegisterPeriodicWork();
         ApplyPreferences();
         SetReviewQuotas();
         row.VerticalAlignment = VerticalAlignment.Center;
@@ -225,11 +226,8 @@ public sealed partial class MainWindow : Window
             if (closing)
                 return;
             Tick(immediate: false);
-            PollReleaseUpdates();
-            if (widgets.IsActive(WidgetIds.Apps) && !editingDock)
-                _ = background.RunAsync(WidgetIds.Apps, _ => RefreshAppsAsync(), lifetime.Token);
-            foreach (var featureTick in featureTicks)
-                featureTick();
+            foreach (var work in scheduledTicks)
+                work();
         };
         timer.Start();
         Tick();
@@ -633,17 +631,11 @@ public sealed partial class MainWindow : Window
             CheckMonitorTopology();
             Native.EnsureZOrder(this, settings.AlwaysOnTop);
             WindowDiagnostics.Write(this, shell, panel, background.RunningCount);
-            metrics.Read();
-            var foreground = DesktopWindows.Foreground;
-            foreach (var update in appIndicators)
-                update(foreground);
-            sessions.TickLocalWidgets();
+            foreach (var work in beforeWidgetTicks)
+                work();
             widgets.Tick(DateTimeOffset.Now, immediate);
-            sessions.TickProductivity();
-            tasksFeature.Remind(DateTimeOffset.Now);
-            if (panel?.AppWindow.IsVisible == true)
-                livePanelUpdate?.Invoke();
-            calendarFeature.TickCalendarReminders();
+            foreach (var work in afterWidgetTicks)
+                work();
         }
         finally
         {

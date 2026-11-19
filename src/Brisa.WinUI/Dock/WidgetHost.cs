@@ -6,7 +6,29 @@ namespace Brisa.WinUI;
 
 public sealed partial class MainWindow : IDockHost
 {
-    readonly List<Action> featureTicks = [];
+    readonly List<Action> beforeWidgetTicks = [];
+    readonly List<Action> afterWidgetTicks = [];
+    readonly List<Action> scheduledTicks = [];
+
+    void RegisterPeriodicWork()
+    {
+        beforeWidgetTicks.Add(metrics.Read);
+        beforeWidgetTicks.Add(UpdateAppIndicators);
+        beforeWidgetTicks.Add(sessions.TickLocalWidgets);
+
+        afterWidgetTicks.Add(sessions.TickProductivity);
+        afterWidgetTicks.Add(() => tasksFeature.Remind(DateTimeOffset.Now));
+        afterWidgetTicks.Add(UpdateVisiblePanel);
+        afterWidgetTicks.Add(calendarFeature.TickCalendarReminders);
+
+        scheduledTicks.InsertRange(0, [PollReleaseUpdates, PollRunningApps]);
+    }
+
+    void UpdateVisiblePanel()
+    {
+        if (panel?.AppWindow.IsVisible == true)
+            livePanelUpdate?.Invoke();
+    }
 
     nint IDockHost.WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(this);
 
@@ -29,7 +51,7 @@ public sealed partial class MainWindow : IDockHost
     bool IDockHost.QuietNow => QuietNow;
     bool IDockHost.TrayActive => windowsIntegration?.TrayActive == true;
 
-    void IDockHost.RegisterTick(Action tick) => featureTicks.Add(tick);
+    void IDockHost.RegisterTick(Action tick) => scheduledTicks.Add(tick);
 
     void IDockHost.RunBackground(string key, Func<CancellationToken, Task> work) =>
         _ = background.RunAsync(key, work, lifetime.Token);
