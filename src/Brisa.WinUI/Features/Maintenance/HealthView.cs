@@ -17,8 +17,8 @@ public sealed partial class MainWindow
         lastEnduranceSample = DateTimeOffset.UtcNow;
         try
         {
-            File.AppendAllText(
-                Path.Combine(AppContext.BaseDirectory, "brisa-endurance.jsonl"),
+            DiagnosticFiles.Append(
+                "brisa-endurance.jsonl",
                 JsonSerializer.Serialize(
                     RuntimeHealth.Capture(background.RunningCount, widgets.CaptureTickHealth())
                 ) + Environment.NewLine

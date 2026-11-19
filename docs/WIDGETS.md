@@ -18,7 +18,8 @@ This hypothetical local status tile is not registered. Its data callback reads a
 
 ```csharp
 internal sealed class ExampleWidget(
-    IDockHost host,
+    IDockTiles tiles,
+    IDockPanels panels,
     WidgetDefinition definition,
     Func<string> readCachedStatus
 ) : IDockWidget
@@ -33,7 +34,7 @@ internal sealed class ExampleWidget(
         var text = Ui.Text(readCachedStatus(), 12);
         label = text;
         // Use the registry's guarded action and the existing tile geometry.
-        return host.Tile(text, definition.Name, openPanel, definition.Width);
+        return tiles.Tile(text, definition.Name, openPanel, definition.Width);
     }
 
     public void Tick(DateTimeOffset now)
@@ -46,7 +47,7 @@ internal sealed class ExampleWidget(
     }
 
     public void OpenPanel() =>
-        host.ShowPage(Id, definition.Name, "ESTADO", Ui.Text(readCachedStatus(), 14));
+        panels.ShowPage(Id, definition.Name, "ESTADO", Ui.Text(readCachedStatus(), 14));
 
     public void Deactivate() => label = null;
     public void Dispose() => Deactivate();

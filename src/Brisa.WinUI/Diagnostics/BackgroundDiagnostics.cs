@@ -19,14 +19,8 @@ internal static class BackgroundDiagnostics
             // Exception text can include external data; record only its type.
             try
             {
-                string path = System.IO.Path.Combine(
-                    AppContext.BaseDirectory,
-                    "brisa-background.log"
-                );
-                if (System.IO.File.Exists(path) && new System.IO.FileInfo(path).Length > 262144)
-                    System.IO.File.Move(path, path + ".previous", true);
-                System.IO.File.AppendAllText(
-                    path,
+                DiagnosticFiles.Append(
+                    "brisa-background.log",
                     $"{now:O} {component}: {error.GetType().FullName}{Environment.NewLine}"
                 );
             }

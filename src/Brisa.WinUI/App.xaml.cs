@@ -15,8 +15,8 @@ public partial class App : Application
         {
             try
             {
-                File.AppendAllText(
-                    Path.Combine(AppContext.BaseDirectory, "brisa-error.log"),
+                DiagnosticFiles.Append(
+                    "brisa-error.log",
                     DateTime.Now + " " + e.Exception + Environment.NewLine
                 );
             }

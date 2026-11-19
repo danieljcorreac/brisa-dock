@@ -89,8 +89,8 @@ internal static class WindowDiagnostics
                         m.WorkArea,
                     }),
             };
-            System.IO.File.WriteAllText(
-                System.IO.Path.Combine(AppContext.BaseDirectory, "brisa-window-diagnostics.json"),
+            DiagnosticFiles.WriteSnapshot(
+                "brisa-window-diagnostics.json",
                 System.Text.Json.JsonSerializer.Serialize(
                     state,
                     new System.Text.Json.JsonSerializerOptions { IncludeFields = true }

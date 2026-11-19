@@ -41,6 +41,8 @@ For README screenshots, add `--review-docs --review-app-manager` or `--review-do
 
 Endurance samples and exported health JSON include `WidgetTicks`: each active widget's sample count, mean, maximum and tick suspension status since its tile was built. A smoke launch checks that the isolated process survives and emits diagnostics; it does not check appearance, keyboard interaction or accessibility.
 
+The application writes error, background, window and endurance diagnostics to `data/logs` (or `qa-data/logs` in review mode). Append-only logs rotate at 256 KiB; the window diagnostic is a single replaced snapshot.
+
 Review a normal state, a relevant empty/error state and a second theme/scale for UI changes. An accessibility tree alone does not prove visual quality. Quota bars must not restart animation for identical percentages.
 
 ## Coordinated physical checks
