@@ -29,6 +29,12 @@ internal static class WindowNativeMethods
 
     public static uint RegisterWindowMessage(string name) => PInvoke.RegisterWindowMessage(name);
 
+    public static bool RegisterSessionNotifications(nint hwnd) =>
+        PInvoke.WTSRegisterSessionNotification(new HWND(hwnd), 0);
+
+    public static void UnregisterSessionNotifications(nint hwnd) =>
+        PInvoke.WTSUnRegisterSessionNotification(new HWND(hwnd));
+
     public static nint DefSubclassProc(nint hwnd, uint message, nint wParam, nint lParam) =>
         PInvoke
             .DefSubclassProc(new HWND(hwnd), message, new WPARAM((nuint)wParam), new LPARAM(lParam))

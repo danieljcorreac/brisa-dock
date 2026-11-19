@@ -77,6 +77,14 @@ public sealed partial class MainWindow
                 if (!suspended)
                     QueueVisibleTileRefresh();
             };
+            windowsIntegration.SessionLockChanged += locked =>
+            {
+                if (sessionLocked == locked)
+                    return;
+                sessionLocked = locked;
+                if (!locked)
+                    QueueVisibleTileRefresh();
+            };
             windowsIntegration.QuickMenuRequested += anchor =>
                 DispatcherQueue.TryEnqueue(() =>
                 {

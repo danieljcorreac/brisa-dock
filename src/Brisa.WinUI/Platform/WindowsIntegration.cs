@@ -157,7 +157,9 @@ internal sealed class WindowsIntegration : IDisposable
     public DateTimeOffset? LastNotificationShown { get; private set; }
     public event Action<bool>? TrayStateChanged;
     public event Action<bool>? PowerSuspensionChanged;
+    public event Action<bool>? SessionLockChanged;
     public event Action<PreviewRect>? QuickMenuRequested;
+    readonly bool sessionNotifications;
 
     public WindowsIntegration(
         nint hwnd,
@@ -206,6 +208,7 @@ internal sealed class WindowsIntegration : IDisposable
                 "No se pudo conectar Brisa con los mensajes de Windows."
             );
         }
+        sessionNotifications = RegisterSessionNotifications(hwnd);
         trayRetry.Tick += (_, _) =>
         {
             if (disposed)
@@ -434,6 +437,8 @@ internal sealed class WindowsIntegration : IDisposable
                     PowerSuspensionChanged?.Invoke(false);
                     resume();
                 }
+                if (message == 0x2B1 && wParam.ToInt64() is 7 or 8)
+                    SessionLockChanged?.Invoke(wParam.ToInt64() == 7);
             }
             if (message is 0x1A or 0x15 or 0x31A)
                 accessibility?.Invoke();
@@ -454,6 +459,8 @@ internal sealed class WindowsIntegration : IDisposable
         SendMessage(hwnd, 0x11, 0, 0);
         SendMessage(hwnd, 0x218, 7, 0);
         SendMessage(hwnd, 0x218, 18, 0);
+        SendMessage(hwnd, 0x2B1, 7, 0);
+        SendMessage(hwnd, 0x2B1, 8, 0);
     }
 
     internal void ProbeDisplayChangesForChecks()
@@ -493,6 +500,8 @@ internal sealed class WindowsIntegration : IDisposable
         disposed = true;
         SetHotkeys(false);
         SetTray(false);
+        if (sessionNotifications)
+            UnregisterSessionNotifications(hwnd);
         RemoveWindowSubclass(hwnd, procedure, 0xB51);
         if (ownedIcon)
             DestroyIcon(icon);

@@ -10,3 +10,5 @@ DefSubclassProc
 PostMessage
 RegisterWindowMessage
 SendMessage
+WTSRegisterSessionNotification
+WTSUnRegisterSessionNotification
