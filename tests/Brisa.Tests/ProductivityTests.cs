@@ -1,3 +1,8 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Brisa.Core;
 using Xunit;
 
 namespace Brisa.Tests;
@@ -5,217 +10,530 @@ namespace Brisa.Tests;
 public sealed class ProductivityTests
 {
     [Fact]
-    public Task Closing_the_app_prevents_new_background_work() =>
-        CoreFixture.Verify("Closing the app prevents new background work", 0);
-
-    [Fact]
-    public Task The_drag_midpoint_margin_prevents_oscillation_until_the_pointer_crosses_it() =>
-        CoreFixture.Verify(
-            "The drag midpoint margin prevents oscillation until the pointer crosses it",
-            0
+    public void Preserves_task_editing_and_reminder_rules()
+    {
+        var taskNow = DateTimeOffset.UtcNow;
+        var editableTask = new TodoItem(
+            "edit-fixture",
+            "Original",
+            RemindAt: taskNow.AddHours(-1),
+            ReminderSent: true
         );
-
-    [Fact]
-    public Task Renaming_a_task_keeps_its_identity_and_does_not_resend_an_unchanged_reminder() =>
-        CoreFixture.Verify(
-            "Renaming a task keeps its identity and does not resend an unchanged reminder",
-            0
+        var renamedTask = TaskEditing.Change(
+            editableTask,
+            "  Renamed  ",
+            editableTask.RemindAt,
+            taskNow
         );
-
-    [Fact]
-    public Task Rescheduling_a_task_prepares_a_new_reminder() =>
-        CoreFixture.Verify("Rescheduling a task prepares a new reminder", 0);
-
-    [Fact]
-    public Task Removing_a_task_reminder_preserves_the_task() =>
-        CoreFixture.Verify("Removing a task reminder preserves the task", 0);
-
-    [Fact]
-    public Task Task_edits_reject_a_new_reminder_in_the_past() =>
-        CoreFixture.Verify("Task edits reject a new reminder in the past", 0);
-
-    [Fact]
-    public Task Task_edits_reject_empty_text_without_altering_the_original() =>
-        CoreFixture.Verify("Task edits reject empty text without altering the original", 0);
-
-    [Fact]
-    public Task Archiving_completed_tasks_retains_all_records_and_leaves_pending_tasks_active() =>
-        CoreFixture.Verify(
-            "Archiving completed tasks retains all records and leaves pending tasks active",
-            0
+        Assert.True(
+            renamedTask.Text == "Renamed"
+                && renamedTask.Id == editableTask.Id
+                && renamedTask.ReminderSent,
+            "Renaming a task keeps its identity and does not resend an unchanged reminder"
         );
-
-    [Fact]
-    public Task iCalendar_preserves_UID_escaped_Unicode_text_and_UTC_instants_across_export_import() =>
-        CoreFixture.Verify(
-            "iCalendar preserves UID, escaped Unicode text and UTC instants across export/import",
-            0
+        var rescheduledTask = TaskEditing.Change(
+            editableTask,
+            "Rescheduled",
+            taskNow.AddHours(1),
+            taskNow
         );
-
-    [Fact]
-    public Task iCalendar_folds_physical_lines_to_at_most_75_UTF_8_octets_without_splitting_Unicode() =>
-        CoreFixture.Verify(
-            "iCalendar folds physical lines to at most 75 UTF-8 octets without splitting Unicode",
-            0
+        Assert.True(
+            !rescheduledTask.ReminderSent && rescheduledTask.RemindAt == taskNow.AddHours(1),
+            "Rescheduling a task prepares a new reminder"
         );
-
-    [Fact]
-    public Task All_day_iCalendar_export_preserves_exclusive_local_end_date() =>
-        CoreFixture.Verify("All-day iCalendar export preserves exclusive local end date", 0);
-
-    [Fact]
-    public Task iCalendar_resolves_an_IANA_timezone_using_the_event_date() =>
-        CoreFixture.Verify("iCalendar resolves an IANA timezone using the event date", 0);
-
-    [Fact]
-    public Task Unknown_zones_and_unsupported_sub_day_recurrence_rules_are_omitted_rather_than_shifted_or_flattened() =>
-        CoreFixture.Verify(
-            "Unknown zones and unsupported sub-day recurrence rules are omitted rather than shifted or flattened",
-            0
+        Assert.True(
+            TaskEditing.Change(editableTask, "Without reminder", null, taskNow).RemindAt == null,
+            "Removing a task reminder preserves the task"
         );
-
-    [Fact]
-    public Task Weekly_recurrence_remains_one_stored_series_and_expands_only_the_requested_interval() =>
-        CoreFixture.Verify(
-            "Weekly recurrence remains one stored series and expands only the requested interval",
-            0
+        try
+        {
+            TaskEditing.Change(editableTask, "Invalid reminder", taskNow.AddMinutes(-1), taskNow);
+            Assert.Fail("A newly scheduled reminder must be future");
+        }
+        catch (ArgumentException)
+        {
+            Assert.True(true, "Task edits reject a new reminder in the past");
+        }
+        try
+        {
+            TaskEditing.Change(editableTask, "   ", null, taskNow);
+            Assert.Fail("Task text cannot be empty");
+        }
+        catch (ArgumentException)
+        {
+            Assert.True(true, "Task edits reject empty text without altering the original");
+        }
+        var archivedTasks = TaskEditing.ArchiveCompleted([
+            editableTask,
+            editableTask with
+            {
+                Id = "completed",
+                Done = true,
+            },
+            editableTask with
+            {
+                Id = "archived",
+                Done = true,
+                Archived = true,
+            },
+        ]);
+        Assert.True(
+            !archivedTasks[0].Archived
+                && archivedTasks[1].Archived
+                && archivedTasks[2].Archived
+                && archivedTasks.Count == 3,
+            "Archiving completed tasks retains all records and leaves pending tasks active"
         );
-
-    [Fact]
-    public Task Recurring_imports_honor_excluded_dates() =>
-        CoreFixture.Verify("Recurring imports honor excluded dates", 0);
-
-    [Fact]
-    public Task Recurring_wall_time_survives_the_Madrid_daylight_saving_transition() =>
-        CoreFixture.Verify("Recurring wall time survives the Madrid daylight-saving transition", 0);
-
-    [Fact]
-    public Task Recurring_series_survive_iCalendar_export_and_reimport() =>
-        CoreFixture.Verify("Recurring series survive iCalendar export and reimport", 0);
-
-    [Fact]
-    public Task Calendar_reminder_identity_is_distinct_for_each_occurrence_of_a_series() =>
-        CoreFixture.Verify(
-            "Calendar reminder identity is distinct for each occurrence of a series",
-            0
+        var taskBackup = SettingsBackup.Read(
+            SettingsBackup.Export(new DockSettings { Tasks = archivedTasks })
         );
-
-    [Fact]
-    public Task A_recurrence_override_replaces_its_original_occurrence_without_duplicating_it() =>
-        CoreFixture.Verify(
-            "A recurrence override replaces its original occurrence without duplicating it",
-            0
+        Assert.True(
+            taskBackup.Settings.Tasks.Count(t => t.Archived) == 2
+                && taskBackup.Settings.Tasks.Single(t => t.Id == "completed").Done,
+            "Task archives survive portable backup roundtrip with completion state intact"
         );
-
-    [Fact]
-    public Task Cancelled_recurrence_overrides_do_not_appear_in_the_calendar() =>
-        CoreFixture.Verify("Cancelled recurrence overrides do not appear in the calendar", 0);
-
-    [Fact]
-    public Task All_day_recurring_events_retain_exclusive_local_midnight_boundaries() =>
-        CoreFixture.Verify(
-            "All-day recurring events retain exclusive local midnight boundaries",
-            0
+        Assert.True(
+            JsonSerializer.Deserialize<TodoItem>(
+                "{\"Id\":\"legacy\",\"Text\":\"Keep me\",\"Done\":true}"
+            )
+                is { Archived: false, Done: true },
+            "Existing task data remains active when the archive field is absent"
         );
+    }
 
     [Fact]
-    public Task A_damaged_stored_recurrence_cannot_crash_the_calendar_view() =>
-        CoreFixture.Verify("A damaged stored recurrence cannot crash the calendar view", 0);
-
-    [Fact]
-    public Task Repeated_edits_replace_the_same_original_recurrence_identity_instead_of_adding_duplicates() =>
-        CoreFixture.Verify(
-            "Repeated edits replace the same original recurrence identity instead of adding duplicates",
-            0
+    public void Round_trips_and_edits_recurring_calendars()
+    {
+        var icsEvent = new CalendarEvent(
+            Guid.NewGuid().ToString("N"),
+            "Reunión, equipo; \\ revisión\n" + new string('ñ', 75) + " ☀",
+            DateTimeOffset.Parse("2026-11-16T09:00:00+01:00"),
+            DateTimeOffset.Parse("2026-11-16T10:00:00+01:00")
         );
-
-    [Fact]
-    public Task Individual_appointment_edits_survive_iCalendar_export_and_reimport() =>
-        CoreFixture.Verify("Individual appointment edits survive iCalendar export and reimport", 0);
-
-    [Fact]
-    public Task Truncated_iCalendar_input_is_rejected_before_applying_events() =>
-        CoreFixture.Verify("Truncated iCalendar input is rejected before applying events", 0);
-
-    [Fact]
-    public Task Calendar_capacity_rejection_leaves_existing_events_untouched() =>
-        CoreFixture.Verify("Calendar capacity rejection leaves existing events untouched", 0);
-
-    [Fact]
-    public Task Calendar_events_occur_only_on_overlapping_local_dates() =>
-        CoreFixture.Verify("Calendar events occur only on overlapping local dates", 0);
-
-    [Fact]
-    public Task All_day_event_end_is_exclusive_at_midnight() =>
-        CoreFixture.Verify("All-day event end is exclusive at midnight", 0);
-
-    [Fact]
-    public Task Calendar_reminders_respect_lead_time_sent_state_and_event_expiry() =>
-        CoreFixture.Verify("Calendar reminders respect lead time, sent state and event expiry", 0);
-
-    [Fact]
-    public Task Focus_work_completion_enters_a_paused_short_break() =>
-        CoreFixture.Verify("Focus work completion enters a paused short break", 0);
-
-    [Fact]
-    public Task Focus_long_break_follows_configured_completed_rounds() =>
-        CoreFixture.Verify("Focus long break follows configured completed rounds", 0);
-
-    [Fact]
-    public Task Automatic_focus_transition_starts_next_phase_exactly_once() =>
-        CoreFixture.Verify("Automatic focus transition starts next phase exactly once", 0);
-
-    [Fact]
-    public Task Focus_checkpoint_restores_paused_without_counting_app_closed_time() =>
-        CoreFixture.Verify("Focus checkpoint restores paused without counting app-closed time", 0);
-
-    [Fact]
-    public Task Legacy_note_migrates_once_without_duplication_or_text_loss() =>
-        CoreFixture.Verify("Legacy note migrates once without duplication or text loss", 0);
-
-    [Fact]
-    public Task Notes_preserve_every_line_across_Windows_CR_and_CRLF_representations() =>
-        CoreFixture.Verify(
-            "Notes preserve every line across Windows CR and CRLF representations",
-            0
+        var icsText = ICalendar.Export([icsEvent]);
+        var icsRoundtrip = ICalendar.Parse(icsText);
+        Assert.True(
+            icsRoundtrip.Events.Count == 1
+                && icsRoundtrip.Events[0].Id == icsEvent.Id
+                && icsRoundtrip.Events[0].Title == icsEvent.Title
+                && icsRoundtrip.Events[0].Start == icsEvent.Start,
+            "iCalendar preserves UID, escaped Unicode text and UTC instants across export/import"
         );
-
-    [Fact]
-    public Task Note_titles_use_first_nonempty_line_and_fit_collection_controls() =>
-        CoreFixture.Verify("Note titles use first nonempty line and fit collection controls", 0);
-
-    [Fact]
-    public Task November_2026_starts_in_Sunday_column_of_Monday_first_calendar() =>
-        CoreFixture.Verify("November 2026 starts in Sunday column of Monday-first calendar", 0);
-
-    [Fact]
-    public Task Calendar_grid_includes_every_leap_February_day() =>
-        CoreFixture.Verify("Calendar grid includes every leap-February day", 0);
-
-    [Fact]
-    public Task Timer_pause_freezes_remaining_duration() =>
-        CoreFixture.Verify("Timer pause freezes remaining duration", 0);
-
-    [Fact]
-    public Task Timer_completes_once_after_deadline() =>
-        CoreFixture.Verify("Timer completes once after deadline", 0);
-
-    [Fact]
-    public Task Network_rate_is_byte_deltas_divided_by_elapsed_time() =>
-        CoreFixture.Verify("Network rate is byte deltas divided by elapsed time", 0);
-
-    [Fact]
-    public Task Scrolled_native_preview_cannot_overlap_panel_header() =>
-        CoreFixture.Verify("Scrolled native preview cannot overlap panel header", 0);
-
-    [Fact]
-    public Task Scrolled_native_preview_cannot_overlap_panel_footer() =>
-        CoreFixture.Verify("Scrolled native preview cannot overlap panel footer", 0);
-
-    [Fact]
-    public Task Tray_menu_handles_negative_monitor_origins_top_taskbars_and_mixed_DPI() =>
-        CoreFixture.Verify(
-            "Tray menu handles negative monitor origins, top taskbars and mixed DPI",
-            0
+        Assert.True(
+            icsText.Split("\r\n").All(line => System.Text.Encoding.UTF8.GetByteCount(line) <= 75),
+            "iCalendar folds physical lines to at most 75 UTF-8 octets without splitting Unicode"
         );
+        var calendarDate = new DateTimeOffset(DateTime.Today);
+        var dayExport = ICalendar.Parse(
+            ICalendar.Export([
+                icsEvent with
+                {
+                    Start = calendarDate,
+                    End = new DateTimeOffset(DateTime.Today.AddDays(1)),
+                    AllDay = true,
+                },
+            ])
+        );
+        Assert.True(
+            dayExport.Events.Single().AllDay
+                && dayExport.Events[0].End.LocalDateTime.Date == DateTime.Today.AddDays(1),
+            "All-day iCalendar export preserves exclusive local end date"
+        );
+        var tzIcs =
+            "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:zone-fixture\r\nSUMMARY:Zone\r\nDTSTART;TZID=Europe/Madrid:20261116T090000\r\nDTEND;TZID=Europe/Madrid:20261116T100000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        Assert.True(
+            ICalendar.Parse(tzIcs).Events.Single().Start.Offset == TimeSpan.FromHours(1),
+            "iCalendar resolves an IANA timezone using the event date"
+        );
+        Assert.True(
+            ICalendar.Parse(tzIcs.Replace("Europe/Madrid", "Unknown/Zone")).Omitted == 1
+                && ICalendar
+                    .Parse(tzIcs.Replace("SUMMARY:Zone", "RRULE:FREQ=SECONDLY\r\nSUMMARY:Zone"))
+                    .Events.Count == 0,
+            "Unknown zones and unsupported sub-day recurrence rules are omitted rather than shifted or flattened"
+        );
+        var weeklyImport = ICalendar.Parse(
+            tzIcs.Replace("SUMMARY:Zone", "RRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Zone")
+        );
+        var weeklyOccurrences = CalendarSchedule.Between(
+            weeklyImport.Events,
+            DateTimeOffset.Parse("2026-11-15T00:00:00Z"),
+            DateTimeOffset.Parse("2026-12-10T00:00:00Z")
+        );
+        Assert.True(
+            weeklyImport.Events.Count == 1
+                && weeklyImport.Events[0].RecurrenceIcs != null
+                && weeklyOccurrences.Count == 3
+                && weeklyOccurrences[1].Start == weeklyOccurrences[0].Start.AddDays(7),
+            "Weekly recurrence remains one stored series and expands only the requested interval"
+        );
+        var exceptionIcs = tzIcs.Replace(
+            "SUMMARY:Zone",
+            "RRULE:FREQ=WEEKLY;COUNT=3\r\nEXDATE;TZID=Europe/Madrid:20261123T090000\r\nSUMMARY:Zone"
+        );
+        Assert.True(
+            CalendarSchedule
+                .Between(
+                    ICalendar.Parse(exceptionIcs).Events,
+                    DateTimeOffset.Parse("2026-11-15T00:00:00Z"),
+                    DateTimeOffset.Parse("2026-12-10T00:00:00Z")
+                )
+                .Count == 2,
+            "Recurring imports honor excluded dates"
+        );
+        var dstIcs = tzIcs
+            .Replace("20261116", "20261019")
+            .Replace("SUMMARY:Zone", "RRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Zone");
+        var dstOccurrences = CalendarSchedule.Between(
+            ICalendar.Parse(dstIcs).Events,
+            DateTimeOffset.Parse("2026-10-18T00:00:00Z"),
+            DateTimeOffset.Parse("2026-11-10T00:00:00Z")
+        );
+        Assert.True(
+            dstOccurrences.Count == 3
+                && dstOccurrences[0].Start.UtcDateTime.Hour == 7
+                && dstOccurrences[1].Start.UtcDateTime.Hour == 8,
+            "Recurring wall time survives the Madrid daylight-saving transition"
+        );
+        var monthly = CalendarSchedule.WithRule(
+            icsEvent with
+            {
+                Start = DateTimeOffset.Parse("2026-01-31T09:00:00+01:00"),
+                End = DateTimeOffset.Parse("2026-01-31T10:00:00+01:00"),
+            },
+            "FREQ=MONTHLY;COUNT=3"
+        );
+        var monthlyOccurrences = CalendarSchedule.Between(
+            [monthly],
+            DateTimeOffset.Parse("2026-01-01T00:00:00Z"),
+            DateTimeOffset.Parse("2026-06-01T00:00:00Z")
+        );
+        Assert.True(
+            monthlyOccurrences.Count == 3
+                && monthlyOccurrences[1].Start.Month == 3
+                && monthlyOccurrences[2].Start.Month == 5,
+            "Monthly series omit nonexistent month days without shifting appointments"
+        );
+        Assert.True(
+            CalendarSchedule
+                .Between(
+                    ICalendar.Parse(ICalendar.Export(weeklyImport.Events)).Events,
+                    DateTimeOffset.Parse("2026-11-15T00:00:00Z"),
+                    DateTimeOffset.Parse("2026-12-10T00:00:00Z")
+                )
+                .Count == 3,
+            "Recurring series survive iCalendar export and reimport"
+        );
+        Assert.True(
+            weeklyOccurrences.Select(o => o.Key).Distinct().Count() == 3,
+            "Calendar reminder identity is distinct for each occurrence of a series"
+        );
+        var overrideIcs = tzIcs
+            .Replace("SUMMARY:Zone", "RRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Zone")
+            .Replace(
+                "END:VCALENDAR",
+                "BEGIN:VEVENT\r\nUID:zone-fixture\r\nRECURRENCE-ID;TZID=Europe/Madrid:20261123T090000\r\nSUMMARY:Moved\r\nDTSTART;TZID=Europe/Madrid:20261123T110000\r\nDTEND;TZID=Europe/Madrid:20261123T120000\r\nEND:VEVENT\r\nEND:VCALENDAR"
+            );
+        var overrides = CalendarSchedule.Between(
+            ICalendar.Parse(overrideIcs).Events,
+            DateTimeOffset.Parse("2026-11-15T00:00:00Z"),
+            DateTimeOffset.Parse("2026-12-10T00:00:00Z")
+        );
+        Assert.True(
+            overrides.Count == 3
+                && overrides.Count(o => o.Title == "Moved") == 1
+                && overrides.Single(o => o.Title == "Moved").Start.UtcDateTime.Hour == 10,
+            "A recurrence override replaces its original occurrence without duplicating it"
+        );
+        var cancelIcs = overrideIcs.Replace("SUMMARY:Moved", "STATUS:CANCELLED\r\nSUMMARY:Moved");
+        Assert.True(
+            CalendarSchedule
+                .Between(
+                    ICalendar.Parse(cancelIcs).Events,
+                    DateTimeOffset.Parse("2026-11-15T00:00:00Z"),
+                    DateTimeOffset.Parse("2026-12-10T00:00:00Z")
+                )
+                .Count == 2,
+            "Cancelled recurrence overrides do not appear in the calendar"
+        );
+        var recurringDay = CalendarSchedule.WithRule(
+            icsEvent with
+            {
+                Start = new DateTimeOffset(DateTime.Today),
+                End = new DateTimeOffset(DateTime.Today.AddDays(1)),
+                AllDay = true,
+            },
+            "FREQ=DAILY;COUNT=2"
+        );
+        Assert.True(
+            CalendarSchedule
+                .Between(
+                    [recurringDay],
+                    new DateTimeOffset(DateTime.Today.AddDays(1)),
+                    new DateTimeOffset(DateTime.Today.AddDays(2))
+                )
+                .Count == 1,
+            "All-day recurring events retain exclusive local midnight boundaries"
+        );
+        var invalidSeries = recurringDay with
+        {
+            RecurrenceIcs =
+                "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:bad\r\nDTSTART;TZID=Invalid/Zone:20261117T090000\r\nRRULE:FREQ=DAILY\r\nEND:VEVENT\r\nEND:VCALENDAR",
+        };
+        Assert.True(
+            CalendarSchedule
+                .Between([invalidSeries], DateTimeOffset.Now, DateTimeOffset.Now.AddDays(1))
+                .Count == 0,
+            "A damaged stored recurrence cannot crash the calendar view"
+        );
+        var mergedEvents = new List<CalendarEvent>
+        {
+            icsRoundtrip.Events[0] with
+            {
+                Archived = true,
+                Reminder = true,
+                ReminderSent = true,
+            },
+        };
+        var selectedOccurrence = weeklyOccurrences[1];
+        var singleReplacement = selectedOccurrence.Series with
+        {
+            Title = "Only this appointment",
+            Start = selectedOccurrence.Start.AddDays(2),
+            End = selectedOccurrence.End.AddDays(2),
+        };
+        var editedSeries = CalendarSchedule.ChangeOccurrence(selectedOccurrence, singleReplacement);
+        var editedOccurrences = CalendarSchedule.Between(
+            [editedSeries],
+            weeklyOccurrences[0].Start.AddDays(-1),
+            weeklyOccurrences[^1].End.AddDays(4)
+        );
+        Assert.True(
+            editedOccurrences.Count == 3
+                && editedOccurrences.Count(o => o.Title == singleReplacement.Title) == 1
+                && editedOccurrences.Single(o => o.Title == singleReplacement.Title).Start
+                    == singleReplacement.Start
+                && editedOccurrences.Count(o => o.Title == "Zone") == 2,
+            "Editing one appointment moves only that occurrence and preserves the rest of the series"
+        );
+        var movedOccurrence = editedOccurrences.Single(o => o.Title == singleReplacement.Title);
+        var editedTwice = CalendarSchedule.ChangeOccurrence(
+            movedOccurrence,
+            singleReplacement with
+            {
+                Start = singleReplacement.Start.AddHours(1),
+                End = singleReplacement.End.AddHours(1),
+            }
+        );
+        Assert.True(
+            CalendarSchedule.Exceptions(editedTwice).Count == 1
+                && CalendarSchedule.Exceptions(editedTwice)[0].OriginalStart
+                    == selectedOccurrence.Start,
+            "Repeated edits replace the same original recurrence identity instead of adding duplicates"
+        );
+        var omittedSeries = CalendarSchedule.ChangeOccurrence(movedOccurrence, null);
+        Assert.True(
+            CalendarSchedule
+                .Between(
+                    [omittedSeries],
+                    weeklyOccurrences[0].Start.AddDays(-1),
+                    weeklyOccurrences[^1].End.AddDays(4)
+                )
+                .Count == 2
+                && CalendarSchedule.Exceptions(omittedSeries).Single().Cancelled,
+            "Omitting a moved appointment cancels its original occurrence without altering the series"
+        );
+        var restoredSeries = CalendarSchedule.RestoreOccurrence(
+            omittedSeries,
+            selectedOccurrence.Start
+        );
+        Assert.True(
+            CalendarSchedule.Exceptions(restoredSeries).Count == 0
+                && CalendarSchedule
+                    .Between(
+                        [restoredSeries],
+                        weeklyOccurrences[0].Start.AddDays(-1),
+                        weeklyOccurrences[^1].End.AddDays(4)
+                    )
+                    .Select(o => o.Start)
+                    .SequenceEqual(weeklyOccurrences.Select(o => o.Start)),
+            "Restoring an omitted appointment recovers its original date and removes the exception"
+        );
+        var editedRoundtrip = ICalendar.Parse(ICalendar.Export([editedTwice]));
+        Assert.True(
+            CalendarSchedule.Exceptions(editedRoundtrip.Events.Single()).Count == 1
+                && CalendarSchedule
+                    .Between(
+                        editedRoundtrip.Events,
+                        weeklyOccurrences[0].Start.AddDays(-1),
+                        weeklyOccurrences[^1].End.AddDays(4)
+                    )
+                    .Count == 3,
+            "Individual appointment edits survive iCalendar export and reimport"
+        );
+        var otherOccurrence = editedOccurrences.First(o => o.Title == "Zone") with
+        {
+            Series = editedSeries,
+        };
+        var twoExceptions = CalendarSchedule.ChangeOccurrence(otherOccurrence, null);
+        var oneExceptionRestored = CalendarSchedule.RestoreOccurrence(
+            twoExceptions,
+            selectedOccurrence.Start
+        );
+        Assert.True(
+            CalendarSchedule.Exceptions(oneExceptionRestored).Count == 1
+                && CalendarSchedule.Exceptions(oneExceptionRestored).Single().Cancelled
+                && CalendarSchedule
+                    .Between(
+                        [oneExceptionRestored],
+                        weeklyOccurrences[0].Start.AddDays(-1),
+                        weeklyOccurrences[^1].End.AddDays(4)
+                    )
+                    .Count == 2,
+            "Restoring one exception preserves the master rule and all other exceptions"
+        );
+        var dayOccurrence = CalendarSchedule
+            .Between([recurringDay], calendarDate.AddDays(-1), calendarDate.AddDays(3))
+            .First();
+        var omittedDay = CalendarSchedule.ChangeOccurrence(dayOccurrence, null);
+        Assert.True(
+            CalendarSchedule
+                .Between([omittedDay], calendarDate.AddDays(-1), calendarDate.AddDays(3))
+                .Count == 1
+                && CalendarSchedule.Exceptions(omittedDay).Single().OriginalStart
+                    == dayOccurrence.Start,
+            "All-day appointment omission uses the original date rather than a UTC-shifted day"
+        );
+        var merged = ICalendar.Merge(mergedEvents, icsRoundtrip.Events);
+        Assert.True(
+            merged.Added == 0
+                && merged.Updated == 1
+                && mergedEvents.Count == 1
+                && mergedEvents[0].Archived
+                && mergedEvents[0].Reminder
+                && mergedEvents[0].ReminderSent,
+            "Repeated calendar imports update by UID while preserving archive and reminder preferences"
+        );
+        try
+        {
+            ICalendar.Parse("BEGIN:VCALENDAR\r\nBEGIN:VEVENT");
+            Assert.Fail("Truncated calendar must fail");
+        }
+        catch (InvalidDataException)
+        {
+            Assert.True(true, "Truncated iCalendar input is rejected before applying events");
+        }
+        var fullCalendar = Enumerable
+            .Range(0, 1000)
+            .Select(i => icsEvent with { Id = "existing-" + i })
+            .ToList();
+        try
+        {
+            ICalendar.Merge(fullCalendar, [icsEvent]);
+            Assert.Fail("Full calendar must reject additions");
+        }
+        catch (InvalidDataException)
+        {
+            Assert.True(
+                fullCalendar.Count == 1000,
+                "Calendar capacity rejection leaves existing events untouched"
+            );
+        }
+    }
+
+    [Fact]
+    public void Restores_focus_and_normalizes_notes()
+    {
+        var focusTest = new FocusSession(new(1, 1, 2, 2));
+        var focusTime = DateTimeOffset.FromUnixTimeSeconds(2000);
+        focusTest.Toggle(focusTime);
+        Assert.True(
+            focusTest.Tick(focusTime.AddSeconds(60))
+                && focusTest.Phase == FocusPhase.ShortBreak
+                && focusTest.Completed == 1
+                && !focusTest.Running,
+            "Focus work completion enters a paused short break"
+        );
+        focusTest.Toggle(focusTime.AddSeconds(60));
+        focusTest.Tick(focusTime.AddSeconds(120));
+        focusTest.Toggle(focusTime.AddSeconds(120));
+        focusTest.Tick(focusTime.AddSeconds(180));
+        Assert.True(
+            focusTest.Phase == FocusPhase.LongBreak
+                && focusTest.Completed == 2
+                && focusTest.Remaining(focusTime.AddSeconds(180)).TotalMinutes == 2,
+            "Focus long break follows configured completed rounds"
+        );
+        var automaticFocus = new FocusSession(new(1, 1, 2, 2, true));
+        automaticFocus.Toggle(focusTime);
+        automaticFocus.Tick(focusTime.AddSeconds(60));
+        Assert.True(
+            automaticFocus.Running && !automaticFocus.Tick(focusTime.AddSeconds(60)),
+            "Automatic focus transition starts next phase exactly once"
+        );
+        var resumedFocus = new FocusSession(automaticFocus.Options);
+        resumedFocus.Restore(automaticFocus.Snapshot(focusTime.AddSeconds(70)));
+        Assert.True(
+            !resumedFocus.Running
+                && resumedFocus.Phase == FocusPhase.ShortBreak
+                && resumedFocus.Remaining(focusTime.AddHours(3)).TotalSeconds == 50,
+            "Focus checkpoint restores paused without counting app-closed time"
+        );
+        Assert.True(
+            AlertPolicy.IsQuiet(new(2026, 11, 15, 23, 0, 0), true, 22, 8)
+                && AlertPolicy.IsQuiet(new(2026, 11, 15, 7, 59, 0), true, 22, 8)
+                && !AlertPolicy.IsQuiet(new(2026, 11, 15, 8, 0, 0), true, 22, 8)
+                && !AlertPolicy.IsQuiet(DateTime.Now, false, 22, 8),
+            "Quiet hours handle overnight boundaries and disabled state"
+        );
+        var migratedNotes = new DockSettings { Note = "My existing note" };
+        migratedNotes.Normalize();
+        migratedNotes.Normalize();
+        Assert.True(
+            migratedNotes.Notes.Count == 1 && migratedNotes.Notes[0].Text == "My existing note",
+            "Legacy note migrates once without duplication or text loss"
+        );
+        var archivedNotes = new DockSettings
+        {
+            Notes = [new("one", "Keep me", focusTime, true)],
+            Note = "old",
+        };
+        archivedNotes.Normalize();
+        Assert.True(
+            archivedNotes.Notes.Count == 1
+                && archivedNotes.Notes[0].Archived
+                && archivedNotes.Notes[0].Text == "Keep me",
+            "Archived notes retain content and do not recreate legacy copies"
+        );
+        Assert.True(
+            NoteText.Normalize("First\rSecond\r\nThird\nFourth") == "First\nSecond\nThird\nFourth",
+            "Notes preserve every line across Windows CR and CRLF representations"
+        );
+        Assert.True(
+            NoteText.Title("\r\nFirst line\rSecond line") == "First line"
+                && NoteText.Title(new string('a', 100)).Length == 60,
+            "Note titles use first nonempty line and fit collection controls"
+        );
+    }
+
+    [Fact]
+    public void Runs_countdown_checkpoints()
+    {
+        var countdown = new Countdown();
+        var start = DateTimeOffset.FromUnixTimeSeconds(1000);
+        countdown.Set(TimeSpan.FromSeconds(10));
+        countdown.Start(start);
+        countdown.Pause(start.AddSeconds(3));
+        Assert.True(
+            countdown.Remaining(start.AddHours(1)).TotalSeconds == 7 && !countdown.Running,
+            "Timer pause freezes remaining duration"
+        );
+        countdown.Start(start.AddHours(1));
+        Assert.True(
+            countdown.CompleteIfDue(start.AddHours(1).AddSeconds(8))
+                && countdown.Remaining(start.AddHours(2)) == TimeSpan.Zero
+                && !countdown.CompleteIfDue(start.AddHours(3)),
+            "Timer completes once after deadline"
+        );
+    }
 }

@@ -1,3 +1,8 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Brisa.Core;
 using Xunit;
 
 namespace Brisa.Tests;
@@ -5,396 +10,575 @@ namespace Brisa.Tests;
 public sealed class ConfigurationTests
 {
     [Fact]
-    public Task Queued_burst_does_not_write_synchronously() =>
-        CoreFixture.Verify("Queued burst does not write synchronously", 0);
-
-    [Fact]
-    public Task Queued_output_is_byte_identical_to_immediate_serialization() =>
-        CoreFixture.Verify("Queued output is byte-identical to immediate serialization", 0);
-
-    [Fact]
-    public Task Failed_background_write_preserves_the_last_good_settings() =>
-        CoreFixture.Verify("Failed background write preserves the last good settings", 0);
-
-    [Fact]
-    public Task Flush_retries_the_retained_snapshot_after_a_failed_write() =>
-        CoreFixture.Verify("Flush retries the retained snapshot after a failed write", 0);
-
-    [Fact]
-    public Task Persisted_Theme_token_glass_survives_JSON_round_trip_byte_for_byte() =>
-        CoreFixture.Verify("Persisted Theme token glass survives JSON round trip byte for byte", 0);
-
-    [Fact]
-    public Task Persisted_Theme_token_midnight_survives_JSON_round_trip_byte_for_byte() =>
-        CoreFixture.Verify(
-            "Persisted Theme token midnight survives JSON round trip byte for byte",
-            0
+    public async Task Coalesces_settings_writes_and_retains_failed_snapshots()
+    {
+        using var temp = new TemporaryDirectory();
+        var saveFixture = temp.Path;
+        var queuedStore = new SettingsStore(Path.Combine(saveFixture, "queued"));
+        var immediateStore = new SettingsStore(Path.Combine(saveFixture, "immediate"));
+        var queuedPath = Path.Combine(queuedStore.DirectoryPath, "dock.json");
+        var queuedSettings = new DockSettings { Note = "baseline" };
+        queuedStore.Save(queuedSettings);
+        var saveFailure = new TaskCompletionSource<Exception>(
+            TaskCreationOptions.RunContinuationsAsynchronously
         );
+        using (
+            var saves = new SettingsSaveQueue(queuedStore, error => saveFailure.TrySetResult(error))
+        )
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                queuedSettings.Note = $"change {i}";
+                saves.Queue(queuedSettings);
+            }
+            Assert.True(
+                File.ReadAllText(queuedPath).Contains("baseline"),
+                "Queued burst does not write synchronously"
+            );
+            saves.Flush();
+            Assert.True(
+                File.ReadAllText(queuedPath + ".previous").Contains("baseline")
+                    && File.ReadAllText(queuedPath).Contains("change 9"),
+                "Flush coalesces a burst into one atomic write"
+            );
+            immediateStore.Save(queuedSettings);
+            Assert.True(
+                File.ReadAllBytes(queuedPath)
+                    .SequenceEqual(
+                        File.ReadAllBytes(Path.Combine(immediateStore.DirectoryPath, "dock.json"))
+                    ),
+                "Queued output is byte-identical to immediate serialization"
+            );
+            Directory.CreateDirectory(queuedPath + ".tmp");
+            queuedSettings.Note = "retry";
+            saves.Queue(queuedSettings);
+            await saveFailure.Task.WaitAsync(
+                TimeSpan.FromSeconds(10),
+                TestContext.Current.CancellationToken
+            );
+            Assert.True(
+                File.ReadAllText(queuedPath).Contains("change 9"),
+                "Failed background write preserves the last good settings"
+            );
+            Directory.Delete(queuedPath + ".tmp");
+            saves.Flush();
+            Assert.True(
+                File.ReadAllText(queuedPath).Contains("retry"),
+                "Flush retries the retained snapshot after a failed write"
+            );
+        }
+    }
 
     [Fact]
-    public Task Persisted_Theme_token_light_survives_JSON_round_trip_byte_for_byte() =>
-        CoreFixture.Verify("Persisted Theme token light survives JSON round trip byte for byte", 0);
-
-    [Fact]
-    public Task Persisted_Material_token_auto_survives_JSON_round_trip_byte_for_byte() =>
-        CoreFixture.Verify(
-            "Persisted Material token auto survives JSON round trip byte for byte",
-            0
+    public void Preserves_legacy_setting_tokens_and_alert_keys()
+    {
+        foreach (
+            var (property, values) in new (string, string[])[]
+            {
+                ("Edge", ["bottom", "top"]),
+                ("Theme", ["glass", "midnight", "light"]),
+                ("Material", ["auto", "solid", "translucent"]),
+                ("ClaudeSource", ["code", "desktop", "off"]),
+            }
+        )
+        {
+            foreach (var literal in values)
+            {
+                var fixture = $"{{\"{property}\":\"{literal}\"}}";
+                var roundTrip = JsonSerializer.SerializeToUtf8Bytes(
+                    JsonSerializer.Deserialize<DockSettings>(fixture)
+                );
+                Assert.True(
+                    roundTrip.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(fixture[1..^1]))
+                        >= 0,
+                    $"Persisted {property} token {literal} survives JSON round trip byte for byte"
+                );
+            }
+        }
+        foreach (
+            var token in new[]
+            {
+                "\"unknown\"",
+                "null",
+                "\"Top\"",
+                "\"MIDNIGHT\"",
+                "\"SOLID\"",
+                "\"Desktop\"",
+            }
+        )
+        {
+            var fixture = JsonSerializer.Deserialize<DockSettings>(
+                $$"""{"Edge":{{token}},"Theme":{{token}},"Material":{{token}},"ClaudeSource":{{token}},"Note":"keep"}"""
+            )!;
+            fixture.Normalize();
+            Assert.True(
+                fixture.Edge == Edge.Bottom
+                    && fixture.Theme == Theme.Glass
+                    && fixture.Material == Material.Translucent
+                    && fixture.ClaudeSource == ClaudeSource.Code
+                    && fixture.Note == "keep",
+                $"Unknown, null and noncanonical preference token {token} preserves other settings"
+            );
+        }
+        var resetFixture = DateTimeOffset.FromUnixTimeSeconds(1800000000);
+        foreach (
+            var (label, kind) in new[]
+            {
+                ("Sesión", QuotaWindowKind.Session),
+                ("Semana", QuotaWindowKind.Week),
+                ("Fable", QuotaWindowKind.Fable),
+            }
+        )
+        {
+            Assert.True(
+                QuotaWindows.KindOf(label) == kind
+                    && UsageHistory.AlertKey("claude", new(label, 90, resetFixture))
+                        == $"claude:{label}:1800000000",
+                $"Typing the quota window {label} keeps its legacy alert key"
+            );
+        }
+        var oldMidnightMaterial = JsonSerializer.Deserialize<DockSettings>(
+            "{\"Theme\":\"midnight\"}"
+        )!;
+        oldMidnightMaterial.Normalize();
+        var oldGlassMaterial = JsonSerializer.Deserialize<DockSettings>("{\"Theme\":\"glass\"}")!;
+        oldGlassMaterial.Normalize();
+        Assert.True(
+            oldMidnightMaterial.Material == Material.Solid
+                && oldGlassMaterial.Material == Material.Translucent,
+            "Legacy themes preserve their material when the separate appearance preference is absent"
         );
-
-    [Fact]
-    public Task Persisted_Material_token_solid_survives_JSON_round_trip_byte_for_byte() =>
-        CoreFixture.Verify(
-            "Persisted Material token solid survives JSON round trip byte for byte",
-            0
+        var independentAppearance = new DockSettings
+        {
+            Theme = Theme.Midnight,
+            Material = Material.Translucent,
+            TintStrength = .45,
+        };
+        independentAppearance.Normalize();
+        Assert.True(
+            independentAppearance.Material == Material.Translucent
+                && independentAppearance.Theme == Theme.Midnight,
+            "Translucency can be selected independently of the midnight color"
         );
-
-    [Fact]
-    public Task Persisted_Material_token_translucent_survives_JSON_round_trip_byte_for_byte() =>
-        CoreFixture.Verify(
-            "Persisted Material token translucent survives JSON round trip byte for byte",
-            0
+        var materialBackup = SettingsBackup
+            .Read(SettingsBackup.Export(independentAppearance))
+            .Settings;
+        Assert.True(
+            materialBackup.Material == Material.Translucent && materialBackup.TintStrength == .45,
+            "Portable copies preserve material and tint strength"
         );
-
-    [Fact]
-    public Task Unknown_null_and_noncanonical_preference_token_unknown_preserves_other_settings() =>
-        CoreFixture.Verify(
-            "Unknown, null and noncanonical preference token \"unknown\" preserves other settings",
-            0
+        var invalidAppearance = new DockSettings
+        {
+            Theme = Theme.Light,
+            Material = JsonSerializer
+                .Deserialize<DockSettings>("{\"Material\":\"unknown\"}")!
+                .Material,
+            TintStrength = double.NaN,
+        };
+        invalidAppearance.Normalize();
+        Assert.True(
+            invalidAppearance.Material == Material.Translucent
+                && invalidAppearance.TintStrength == .3,
+            "Invalid appearance data falls back to safe values"
         );
-
-    [Fact]
-    public Task Unknown_null_and_noncanonical_preference_token_null_preserves_other_settings() =>
-        CoreFixture.Verify(
-            "Unknown, null and noncanonical preference token null preserves other settings",
-            0
+        independentAppearance.TintStrength = 5;
+        independentAppearance.Normalize();
+        Assert.True(
+            independentAppearance.TintStrength == .8,
+            "Tint strength remains within the readable customization range"
         );
+    }
 
     [Fact]
-    public Task Unknown_null_and_noncanonical_preference_token_Top_preserves_other_settings() =>
-        CoreFixture.Verify(
-            "Unknown, null and noncanonical preference token \"Top\" preserves other settings",
-            0
+    public void Applies_portable_backups_without_importing_connections()
+    {
+        var icsEvent = new CalendarEvent(
+            Guid.NewGuid().ToString("N"),
+            "Reunión, equipo; \\ revisión\n" + new string('ñ', 75) + " ☀",
+            DateTimeOffset.Parse("2026-11-16T09:00:00+01:00"),
+            DateTimeOffset.Parse("2026-11-16T10:00:00+01:00")
         );
-
-    [Fact]
-    public Task Unknown_null_and_noncanonical_preference_token_MIDNIGHT_preserves_other_settings() =>
-        CoreFixture.Verify(
-            "Unknown, null and noncanonical preference token \"MIDNIGHT\" preserves other settings",
-            0
+        var backupCurrent = new DockSettings
+        {
+            CodexEnabled = false,
+            CodexExecutable = "trusted.exe",
+        };
+        var backupIncoming = new DockSettings
+        {
+            Widgets = ["notes", "unknown", "notes"],
+            CodexEnabled = true,
+            CodexExecutable = "other.exe",
+            Notes = [new("backup-note", "Preserve text", DateTimeOffset.UtcNow)],
+            Events = [icsEvent],
+        };
+        var backupParsed = SettingsBackup.Read(SettingsBackup.Export(backupIncoming));
+        Assert.True(
+            backupParsed.Settings.Widgets.SequenceEqual(new[] { "notes" })
+                && backupParsed.Settings.Notes.Single().Text == "Preserve text"
+                && backupParsed.Settings.Events.Count == 1,
+            "Backup validates and normalizes widgets while preserving notes and calendar data"
         );
-
-    [Fact]
-    public Task Unknown_null_and_noncanonical_preference_token_SOLID_preserves_other_settings() =>
-        CoreFixture.Verify(
-            "Unknown, null and noncanonical preference token \"SOLID\" preserves other settings",
-            0
+        SettingsBackup.Apply(backupCurrent, backupParsed.Settings);
+        backupParsed.Settings.Notes.Clear();
+        Assert.True(
+            !backupCurrent.CodexEnabled
+                && backupCurrent.CodexExecutable == "trusted.exe"
+                && backupCurrent.Notes.Count == 1,
+            "Backup restore preserves local connector settings and clones mutable collections"
         );
+        try
+        {
+            SettingsBackup.Read("{\"Format\":\"Other\",\"Version\":1,\"Settings\":{}}");
+            Assert.Fail("Foreign backup must fail");
+        }
+        catch (InvalidDataException)
+        {
+            Assert.True(true, "Unrecognized backup format is rejected");
+        }
+        try
+        {
+            SettingsBackup.Read(new string(' ', SettingsBackup.MaxBytes + 1));
+            Assert.Fail("Oversize backup must fail");
+        }
+        catch (InvalidDataException)
+        {
+            Assert.True(true, "Oversize backup is rejected before parsing");
+        }
+    }
 
     [Fact]
-    public Task Unknown_null_and_noncanonical_preference_token_Desktop_preserves_other_settings() =>
-        CoreFixture.Verify(
-            "Unknown, null and noncanonical preference token \"Desktop\" preserves other settings",
-            0
+    public void Round_trips_weather_cache()
+    {
+        var cachePlace = new WeatherLocation("Fixture", "Test", 1, 2);
+        var cachedSettings = new DockSettings
+        {
+            WeatherLocation = cachePlace,
+            WeatherCache = new(cachePlace, new(12, 8, 15, 0, true, DateTimeOffset.UnixEpoch)),
+        };
+        var cachedRestored = JsonSerializer.Deserialize<DockSettings>(
+            JsonSerializer.Serialize(cachedSettings)
+        )!;
+        cachedRestored.Normalize();
+        Assert.True(
+            cachedRestored.WeatherCache?.Reading.Temperature == 12,
+            "Last weather reading survives restart with its original timestamp"
         );
-
-    [Fact]
-    public Task Legacy_themes_preserve_their_material_when_the_separate_appearance_preference_is_absent() =>
-        CoreFixture.Verify(
-            "Legacy themes preserve their material when the separate appearance preference is absent",
-            0
+        cachedRestored.WeatherLocation = cachePlace with { Latitude = 3 };
+        cachedRestored.Normalize();
+        Assert.True(
+            cachedRestored.WeatherCache == null,
+            "Weather cache from a different city is discarded"
         );
+    }
 
     [Fact]
-    public Task Portable_copies_preserve_material_and_tint_strength() =>
-        CoreFixture.Verify("Portable copies preserve material and tint strength", 0);
-
-    [Fact]
-    public Task Invalid_appearance_data_falls_back_to_safe_values() =>
-        CoreFixture.Verify("Invalid appearance data falls back to safe values", 0);
-
-    [Fact]
-    public Task Portable_backup_restoration_cannot_silently_grant_Desktop_session_access() =>
-        CoreFixture.Verify(
-            "Portable backup restoration cannot silently grant Desktop session access",
-            0
+    public void Normalizes_legacy_preferences()
+    {
+        var oldPreferences = JsonSerializer.Deserialize<DockSettings>(
+            """{"Version":2,"Widgets":["clock"],"Note":"existing"}"""
+        )!;
+        oldPreferences.Normalize();
+        Assert.True(
+            oldPreferences.Note == "existing"
+                && !oldPreferences.AutoHide
+                && oldPreferences.HideInFullscreen
+                && oldPreferences.TimerSeconds == 300,
+            "Older settings retain content and receive safe defaults"
         );
-
-    [Fact]
-    public Task Backup_validates_and_normalizes_widgets_while_preserving_notes_and_calendar_data() =>
-        CoreFixture.Verify(
-            "Backup validates and normalizes widgets while preserving notes and calendar data",
-            0
+        var invalidPreferences = new DockSettings
+        {
+            WidgetSpacing = double.NaN,
+            WidthPercent = 42,
+            EdgeDistance = -500,
+            Magnification = double.PositiveInfinity,
+            WorldTimeZone = "not-a-zone",
+            TimerPresets = [0, 300, 300, 400000],
+        };
+        invalidPreferences.Normalize();
+        Assert.True(
+            invalidPreferences.WidgetSpacing == 4
+                && invalidPreferences.WidthPercent == 0
+                && invalidPreferences.EdgeDistance == 0
+                && invalidPreferences.Magnification == 1.18
+                && invalidPreferences.WorldTimeZone == "UTC"
+                && invalidPreferences.TimerPresets.SequenceEqual(new[] { 300 }),
+            "Normalize malformed layout, timezone and timer preferences"
         );
+    }
 
     [Fact]
-    public Task Backup_restore_preserves_local_connector_settings_and_clones_mutable_collections() =>
-        CoreFixture.Verify(
-            "Backup restore preserves local connector settings and clones mutable collections",
-            0
+    public async Task Persists_settings_and_recovers_transactionally()
+    {
+        var settings = new DockSettings
+        {
+            Widgets = ["claude", "claude", "future-widget", "notes"],
+            Theme = JsonSerializer.Deserialize<DockSettings>("{\"Theme\":\"invalid\"}")!.Theme,
+            Scale = 99,
+            Tasks = [new("one", "Tarea ñ")],
+            Note = "Nota €",
+        };
+        settings.Normalize();
+        Assert.True(
+            settings.Widgets.SequenceEqual(new[] { "claude", "notes" })
+                && settings.Theme == Theme.Glass
+                && settings.Scale == 1.25,
+            "Normalize unknown widgets, duplicates and preferences"
         );
-
-    [Fact]
-    public Task Unrecognized_backup_format_is_rejected() =>
-        CoreFixture.Verify("Unrecognized backup format is rejected", 0);
-
-    [Fact]
-    public Task Oversize_backup_is_rejected_before_parsing() =>
-        CoreFixture.Verify("Oversize backup is rejected before parsing", 0);
-
-    [Fact]
-    public Task Monitor_preference_survives_settings_roundtrip_and_normalization() =>
-        CoreFixture.Verify("Monitor preference survives settings roundtrip and normalization", 0);
-
-    [Fact]
-    public Task Group_names_order_and_members_survive_settings_roundtrip() =>
-        CoreFixture.Verify("Group names, order and members survive settings roundtrip", 0);
-
-    [Fact]
-    public Task Older_settings_retain_content_and_receive_safe_defaults() =>
-        CoreFixture.Verify("Older settings retain content and receive safe defaults", 0);
-
-    [Fact]
-    public Task Normalize_malformed_layout_timezone_and_timer_preferences() =>
-        CoreFixture.Verify("Normalize malformed layout, timezone and timer preferences", 0);
-
-    [Fact]
-    public Task Normalize_unknown_widgets_duplicates_and_preferences() =>
-        CoreFixture.Verify("Normalize unknown widgets, duplicates and preferences", 0);
-
-    [Fact]
-    public Task Settings_roundtrip_retains_content_and_widget_order() =>
-        CoreFixture.Verify("Settings roundtrip retains content and widget order", 0);
-
-    [Fact]
-    public Task Portable_backup_retains_the_folder_shortcut_type() =>
-        CoreFixture.Verify("Portable backup retains the folder shortcut type", 0);
-
-    [Fact]
-    public Task Corrupt_primary_settings_recover_the_previous_valid_data_and_monitor_preference() =>
-        CoreFixture.Verify(
-            "Corrupt primary settings recover the previous valid data and monitor preference",
-            0
+        using var temp = new TemporaryDirectory();
+        var directory = temp.Path;
+        var store = new SettingsStore(directory);
+        store.Save(settings);
+        var restored = store.Load();
+        Assert.True(
+            restored.Note == "Nota €"
+                && restored.Tasks[0].Text == "Tarea ñ"
+                && restored.Widgets.SequenceEqual(settings.Widgets),
+            "Settings roundtrip retains content and widget order"
         );
-
-    [Fact]
-    public Task Recovery_preserves_the_damaged_original_and_writes_valid_settings_atomically() =>
-        CoreFixture.Verify(
-            "Recovery preserves the damaged original and writes valid settings atomically",
-            0
+        var folderFixture = Path.Combine(directory, "folder-preview");
+        Directory.CreateDirectory(Path.Combine(folderFixture, "Z Carpeta"));
+        File.WriteAllText(Path.Combine(folderFixture, "A archivo.txt"), "fixture");
+        File.WriteAllText(Path.Combine(folderFixture, "B archivo.txt"), "fixture");
+        var folderListing = FolderBrowser.Read(folderFixture);
+        Assert.True(
+            folderListing.Entries.Count == 3
+                && folderListing.Entries[0].Directory
+                && folderListing.Entries[1].Name == "A archivo.txt",
+            "Folder preview keeps directories first and sorts file names without changing files"
         );
-
-    [Fact]
-    public Task Corrupt_settings_handled_explicitly() =>
-        CoreFixture.Verify("Corrupt settings handled explicitly", 0);
-
-    [Fact]
-    public Task Corrupt_settings_preserved_before_replacement() =>
-        CoreFixture.Verify("Corrupt settings preserved before replacement", 0);
-
-    [Fact]
-    public Task A_failed_backup_commit_cannot_replace_the_live_task_and_note_collections() =>
-        CoreFixture.Verify(
-            "A failed backup commit cannot replace the live task and note collections",
-            0
+        Assert.True(
+            FolderBrowser.Read(folderFixture, 1) is { Truncated: true, Entries.Count: 1 },
+            "Folder preview bounds large listings and reports a partial view"
         );
-
-    [Fact]
-    public Task A_failed_backup_commit_leaves_the_previous_settings_file_intact() =>
-        CoreFixture.Verify("A failed backup commit leaves the previous settings file intact", 0);
-
-    [Fact]
-    public Task Backup_commit_updates_disk_and_live_data_together_while_preserving_local_account_connections() =>
-        CoreFixture.Verify(
-            "Backup commit updates disk and live data together while preserving local account connections",
-            0
+        Assert.True(
+            FolderBrowser.Read(Path.Combine(folderFixture, "Z Carpeta")).Entries.Count == 0,
+            "An empty folder has an explicit empty listing"
         );
-
-    [Fact]
-    public Task Restore_creates_a_readable_recovery_copy_before_replacing_the_settings_file() =>
-        CoreFixture.Verify(
-            "Restore creates a readable recovery copy before replacing the settings file",
-            0
+        var folderSettings = new DockSettings
+        {
+            Apps = [new("folder", "Mi carpeta", folderFixture, Folder: true)],
+        };
+        Assert.True(
+            SettingsBackup
+                .Read(SettingsBackup.Export(folderSettings))
+                .Settings.Apps.Single()
+                .Folder,
+            "Portable backup retains the folder shortcut type"
         );
-
-    [Fact]
-    public Task Windows_disabled_animations_apply_without_changing_the_user_preference() =>
-        CoreFixture.Verify(
-            "Windows disabled animations apply without changing the user preference",
-            0
+        Assert.True(
+            JsonSerializer.Deserialize<AppShortcut>(
+                "{\"Id\":\"old\",\"Name\":\"Anterior\",\"Target\":\"test.exe\"}"
+            )
+                is { Folder: false },
+            "Existing application shortcuts remain applications when the folder field is absent"
         );
-
-    [Fact]
-    public Task Ending_Windows_contrast_returns_the_requested_material() =>
-        CoreFixture.Verify("Ending Windows contrast returns the requested material", 0);
-
-    [Fact]
-    public Task Windows_preferences_preserve_opt_in_space_and_system_accessibility_defaults() =>
-        CoreFixture.Verify(
-            "Windows preferences preserve opt-in space and system accessibility defaults",
-            0
+        var recoveryDirectory = Path.Combine(directory, "recovery");
+        var recoveryStore = new SettingsStore(recoveryDirectory);
+        recoveryStore.Save(new DockSettings { Note = "Keep this", MonitorId = "preferred-screen" });
+        recoveryStore.Save(new DockSettings { Note = "Second version" });
+        File.WriteAllText(Path.Combine(recoveryDirectory, "dock.json"), "damaged");
+        var recovered = recoveryStore.Load();
+        Assert.True(
+            recovered.Note == "Keep this"
+                && recovered.MonitorId == "preferred-screen"
+                && recoveryStore.Warning != null,
+            "Corrupt primary settings recover the previous valid data and monitor preference"
         );
-
-    [Fact]
-    public Task Cancelled_or_unchanged_drag_does_not_write_the_settings() =>
-        CoreFixture.Verify("Cancelled or unchanged drag does not write the settings", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_appearance() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: appearance", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_layout_preferences() =>
-        CoreFixture.Verify(
-            "Options have a cycle-free return to preferences: layout-preferences",
-            0
+        recoveryStore.Save(recovered);
+        Assert.True(
+            File.ReadAllText(Directory.GetFiles(recoveryDirectory, "*.backup-*").Single())
+                == "damaged"
+                && recoveryStore.Load().Note == "Keep this",
+            "Recovery preserves the damaged original and writes valid settings atomically"
         );
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_widget_preferences() =>
-        CoreFixture.Verify(
-            "Options have a cycle-free return to preferences: widget-preferences",
-            0
+        File.WriteAllText(Path.Combine(directory, "dock.json"), "broken-json");
+        restored = store.Load();
+        Assert.True(
+            store.Warning != null && restored.Version == 2,
+            "Corrupt settings handled explicitly"
         );
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_apps_manager() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: apps-manager", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_windows_settings() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: windows-settings", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_installation() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: installation", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_backups() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: backups", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_accessibility() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: accessibility", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_dock_settings() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: dock-settings", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_installed_apps() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: installed-apps", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_shortcut_editor() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: shortcut-editor", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_group_editor() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: group-editor", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_app_group() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: app-group", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_app_windows() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: app-windows", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_recent_documents() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: recent-documents", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_folder_stack_12() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: folder-stack-12", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_health() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: health", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_update_preview() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: update-preview", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_restore_version() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: restore-version", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_backup_preview() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: backup-preview", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_backup_recovery() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: backup-recovery", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_gallery() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: gallery", 0);
-
-    [Fact]
-    public Task Options_have_a_cycle_free_return_to_preferences_order() =>
-        CoreFixture.Verify("Options have a cycle-free return to preferences: order", 0);
-
-    [Fact]
-    public Task Repeated_backup_fields_are_rejected_before_preview_or_restoration() =>
-        CoreFixture.Verify("Repeated backup fields are rejected before preview or restoration", 0);
-
-    [Fact]
-    public Task Repeated_backup_fields_are_rejected_before_preview_or_restoration_2() =>
-        CoreFixture.Verify("Repeated backup fields are rejected before preview or restoration", 1);
-
-    [Fact]
-    public Task Damaged_empty_and_future_backups_fail_without_altering_live_settings() =>
-        CoreFixture.Verify(
-            "Damaged, empty and future backups fail without altering live settings",
-            0
+        store.Save(restored);
+        Assert.True(
+            Directory.GetFiles(directory, "*.backup-*").Length == 1,
+            "Corrupt settings preserved before replacement"
         );
-
-    [Fact]
-    public Task Damaged_empty_and_future_backups_fail_without_altering_live_settings_2() =>
-        CoreFixture.Verify(
-            "Damaged, empty and future backups fail without altering live settings",
-            1
+        var empty = await new ClaudeFileProvider(directory).RefreshAsync(
+            TestContext.Current.CancellationToken
         );
-
-    [Fact]
-    public Task Damaged_empty_and_future_backups_fail_without_altering_live_settings_3() =>
-        CoreFixture.Verify(
-            "Damaged, empty and future backups fail without altering live settings",
-            2
+        var transactionalStore = new SettingsStore(Path.Combine(directory, "restore-transaction"));
+        var transactionalCurrent = new DockSettings
+        {
+            Note = "Original state",
+            ClaudeSource = ClaudeSource.Desktop,
+            ClaudeDesktopDirect = true,
+            CodexEnabled = true,
+            MonitorId = "saved-screen",
+            Tasks = [new("keep", "Original task")],
+        };
+        transactionalCurrent.Normalize();
+        transactionalStore.Save(transactionalCurrent);
+        var transactionalIncoming = new DockSettings
+        {
+            Note = "Incoming state",
+            ClaudeSource = ClaudeSource.Off,
+            ClaudeDesktopDirect = false,
+            CodexEnabled = false,
+            Tasks = [new("restored", "Restored task")],
+        };
+        transactionalIncoming.Normalize();
+        if (OperatingSystem.IsWindows())
+        {
+            using (
+                var heldConfig = new FileStream(
+                    Path.Combine(transactionalStore.DirectoryPath, "dock.json"),
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read
+                )
+            )
+            {
+                try
+                {
+                    SettingsBackup.RestoreToStore(
+                        transactionalStore,
+                        transactionalCurrent,
+                        transactionalIncoming
+                    );
+                    Assert.Fail("Locked restore commit should fail");
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    Assert.True(
+                        transactionalCurrent.Note == "Original state"
+                            && transactionalCurrent.Tasks.Single().Id == "keep",
+                        "A failed backup commit cannot replace the live task and note collections"
+                    );
+                }
+            }
+            Assert.True(
+                transactionalStore.Load().Note == "Original state",
+                "A failed backup commit leaves the previous settings file intact"
+            );
+        }
+        string recoveryCopy = SettingsBackup.RestoreToStore(
+            transactionalStore,
+            transactionalCurrent,
+            transactionalIncoming
         );
-
-    [Fact]
-    public Task Damaged_empty_and_future_backups_fail_without_altering_live_settings_4() =>
-        CoreFixture.Verify(
-            "Damaged, empty and future backups fail without altering live settings",
-            3
+        Assert.True(
+            transactionalCurrent.Note == "Incoming state"
+                && transactionalStore.Load().Tasks.Single().Id == "restored"
+                && transactionalCurrent.ClaudeDesktopDirect
+                && transactionalCurrent.CodexEnabled,
+            "Backup commit updates disk and live data together while preserving local account connections"
         );
-
-    [Fact]
-    public Task Damaged_empty_and_future_backups_fail_without_altering_live_settings_5() =>
-        CoreFixture.Verify(
-            "Damaged, empty and future backups fail without altering live settings",
-            4
+        var beforeRestore = SettingsBackup.Read(File.ReadAllText(recoveryCopy));
+        Assert.True(
+            beforeRestore.Settings.Note == "Original state"
+                && beforeRestore.Settings.Tasks.Single().Id == "keep",
+            "Restore creates a readable recovery copy before replacing the settings file"
         );
-
-    [Fact]
-    public Task An_unchanged_save_does_not_rewrite_settings_or_rotate_the_recovery_file() =>
-        CoreFixture.Verify(
-            "An unchanged save does not rewrite settings or rotate the recovery file",
-            0
+        SettingsBackup.RestoreToStore(
+            transactionalStore,
+            transactionalCurrent,
+            beforeRestore.Settings
         );
-
-    [Fact]
-    public Task A_real_change_is_committed_and_preserves_the_prior_settings_after_save_deduplication() =>
-        CoreFixture.Verify(
-            "A real change is committed and preserves the prior settings after save deduplication",
-            0
+        Assert.True(
+            transactionalStore.Load().Note == "Original state"
+                && transactionalCurrent.Tasks.Single().Id == "keep",
+            "The automatically saved pre-restore copy can undo a restoration"
         );
+        Assert.True(
+            empty.State == ConnectionState.Disconnected,
+            "Missing Claude bridge file stays disconnected"
+        );
+        var desktopNow = DateTimeOffset.FromUnixTimeMilliseconds(1794823200000);
+        string DesktopFixture(object[] samples, object? version = null) =>
+            JsonSerializer.Serialize(new { version = version ?? (object)2, samples });
+        var desktopSample = new
+        {
+            t = desktopNow.AddMinutes(-2).ToUnixTimeMilliseconds(),
+            org = "fixture-org",
+            u = new { fh = 0, sd = 60 },
+        };
+        var desktopPath = Path.Combine(directory, "plan-usage-history.json");
+        Assert.True(
+            (
+                await new ClaudeDesktopProvider(desktopPath).RefreshAsync(
+                    TestContext.Current.CancellationToken
+                )
+            )
+                .Windows
+                .Count == 0,
+            "Missing Desktop history is handled without reading any other session files"
+        );
+        await File.WriteAllTextAsync(desktopPath, "{broken", TestContext.Current.CancellationToken);
+        Assert.True(
+            (
+                await new ClaudeDesktopProvider(desktopPath).RefreshAsync(
+                    TestContext.Current.CancellationToken
+                )
+            ).State == ConnectionState.Error,
+            "A partial Desktop history write returns a recoverable read error"
+        );
+        await File.WriteAllTextAsync(
+            desktopPath,
+            DesktopFixture([desktopSample]),
+            TestContext.Current.CancellationToken
+        );
+        Assert.True(
+            (
+                await new ClaudeDesktopProvider(desktopPath).RefreshAsync(
+                    TestContext.Current.CancellationToken
+                )
+            )
+                .Windows
+                .Count == 2,
+            "Desktop reader recovers after a partial history write is completed"
+        );
+        await File.WriteAllTextAsync(
+            desktopPath,
+            new string(' ', ClaudeDesktopProvider.MaxBytes + 1),
+            TestContext.Current.CancellationToken
+        );
+        Assert.True(
+            (
+                await new ClaudeDesktopProvider(desktopPath).RefreshAsync(
+                    TestContext.Current.CancellationToken
+                )
+            )
+                .Windows
+                .Count == 0,
+            "Desktop reader bounds file size before parsing"
+        );
+    }
 
     [Fact]
-    public Task Backup_size_limit_counts_UTF8_bytes_rather_than_characters() =>
-        CoreFixture.Verify("Backup size limit counts UTF8 bytes rather than characters", 0);
+    public void Does_not_rewrite_identical_settings()
+    {
+        using var temp = new TemporaryDirectory();
+        var directory = temp.Path;
+        var dedupStore = new SettingsStore(Path.Combine(directory, "dedup-store"));
+        var dedupSettings = new DockSettings { Note = "Keep this value" };
+        dedupStore.Save(dedupSettings);
+        string dedupPath = Path.Combine(dedupStore.DirectoryPath, "dock.json");
+        var fixedWriteTime = DateTime.UtcNow.AddDays(-1);
+        File.SetLastWriteTimeUtc(dedupPath, fixedWriteTime);
+        var observedWriteTime = File.GetLastWriteTimeUtc(dedupPath);
+        dedupStore.Save(dedupSettings);
+        Assert.True(
+            File.GetLastWriteTimeUtc(dedupPath) == observedWriteTime
+                && !File.Exists(dedupPath + ".previous"),
+            "An unchanged save does not rewrite settings or rotate the recovery file"
+        );
+        dedupSettings.Note = "Changed value";
+        dedupStore.Save(dedupSettings);
+        Assert.True(
+            dedupStore.Load().Note == "Changed value"
+                && JsonSerializer
+                    .Deserialize<DockSettings>(File.ReadAllText(dedupPath + ".previous"))!
+                    .Note == "Keep this value",
+            "A real change is committed and preserves the prior settings after save deduplication"
+        );
+    }
 }
