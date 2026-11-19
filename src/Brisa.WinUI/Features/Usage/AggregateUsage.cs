@@ -6,7 +6,7 @@ namespace Brisa.WinUI;
 
 public sealed partial class MainWindow
 {
-    FrameworkElement AggregateUsageTile()
+    (FrameworkElement, Action?) BuildAggregateUsageTile(Action open)
     {
         var grid = new Grid
         {
@@ -53,7 +53,7 @@ public sealed partial class MainWindow
                 .ToArray();
             row++;
         }
-        updates[WidgetIds.AiLimits] = () =>
+        void Update()
         {
             foreach (var (id, cells) in numbers)
             {
@@ -82,8 +82,8 @@ public sealed partial class MainWindow
                     );
                 }
             }
-        };
-        return Tile(grid, "Límites de Claude y Codex", ShowAggregateUsage, 276);
+        }
+        return (Tile(grid, "Límites de Claude y Codex", open, 276), Update);
     }
 
     void ShowAggregateUsage()

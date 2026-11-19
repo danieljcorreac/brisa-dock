@@ -83,7 +83,7 @@ public sealed partial class MainWindow
         };
     }
 
-    FrameworkElement UsageTile(string id)
+    (FrameworkElement, Action?) BuildUsageTile(string id, Action open)
     {
         string accent = id == WidgetIds.Claude ? "#EAB494" : "#A8DECE";
         var layout = Ui.Stack(9, true);
@@ -105,7 +105,7 @@ public sealed partial class MainWindow
         ConnectionState? displayedState = null;
         QuotaWindow[] displayedWindows = [];
         IReadOnlyList<QuotaWindow>? lastWindowsReference = null;
-        updates[id] = () =>
+        void Update()
         {
             var snapshot = usage[id].WithFreshness(DateTimeOffset.Now);
             if (
@@ -170,15 +170,15 @@ public sealed partial class MainWindow
                 bars.Children.Add(barRow);
                 meters.Add((label, progress, number));
             }
-        };
+        }
         var tile = Tile(
             layout,
             id == WidgetIds.Claude ? "Claude · uso del plan" : "ChatGPT · límites de Codex",
-            () => ShowUsage(id),
+            open,
             226
         );
         tile.Padding = new Thickness(6, 2, 6, 2);
-        return tile;
+        return (tile, Update);
     }
 
     void ShowUsage(string id)

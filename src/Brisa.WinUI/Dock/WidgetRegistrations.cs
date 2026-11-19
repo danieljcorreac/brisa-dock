@@ -6,6 +6,23 @@ public sealed partial class MainWindow
 {
     void RegisterWidgets()
     {
+        widgets.Register(WidgetIds.Claude, () =>
+            new TileWidget(
+                WidgetIds.Claude,
+                open => BuildUsageTile(WidgetIds.Claude, open),
+                () => ShowUsage(WidgetIds.Claude)
+            )
+        );
+        widgets.Register(WidgetIds.Chatgpt, () =>
+            new TileWidget(
+                WidgetIds.Chatgpt,
+                open => BuildUsageTile(WidgetIds.Chatgpt, open),
+                () => ShowUsage(WidgetIds.Chatgpt)
+            )
+        );
+        widgets.Register(WidgetIds.AiLimits, () =>
+            new TileWidget(WidgetIds.AiLimits, BuildAggregateUsageTile, ShowAggregateUsage)
+        );
         widgets.Register(WidgetIds.Weather, () =>
             new TileWidget(WidgetIds.Weather, BuildWeatherTile, ShowWeather)
         );

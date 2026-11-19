@@ -508,10 +508,6 @@ public sealed partial class MainWindow : Window
     {
         if (d.Id == WidgetIds.Apps)
             return BuildApps();
-        if (d.Id is WidgetIds.Claude or WidgetIds.Chatgpt)
-            return UsageTile(d.Id);
-        if (d.Id == WidgetIds.AiLimits)
-            return AggregateUsageTile();
         throw new InvalidOperationException($"No tile registered for {d.Id}.");
     }
 
