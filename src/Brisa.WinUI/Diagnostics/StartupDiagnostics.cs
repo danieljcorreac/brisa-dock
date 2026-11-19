@@ -245,6 +245,8 @@ internal sealed partial class StartupDiagnostics(Action exit)
                 () => checkpoints++,
                 () => accessibility++
             );
+            var powerStates = new List<bool>();
+            integration.PowerSuspensionChanged += powerStates.Add;
             integration.QuickMenuRequested += _ => menus++;
             integration.ProbeLifecycleForChecks();
             bool trayRestored = integration.ProbeTrayRecoveryForChecks();
@@ -263,6 +265,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
                         Menus = menus,
                         Layouts = layouts,
                         AccessibilityRefreshes = accessibility,
+                        PowerStates = powerStates,
                         Passed = checkpoints == 2
                             && resumes == 2
                             && trayRestored
@@ -270,6 +273,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
                             && reveals == 1
                             && menus == 1
                             && layouts == 2
+                            && powerStates.SequenceEqual([true, false, false])
                             && accessibility == 1,
                         IsolatedWindow = true,
                     }

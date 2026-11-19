@@ -69,6 +69,14 @@ public sealed partial class MainWindow
                 RefreshSystemAccessibility
             );
             windowsIntegration.TrayStateChanged += SyncTaskbarVisibility;
+            windowsIntegration.PowerSuspensionChanged += suspended =>
+            {
+                if (powerSuspended == suspended)
+                    return;
+                powerSuspended = suspended;
+                if (!suspended)
+                    QueueVisibleTileRefresh();
+            };
             windowsIntegration.QuickMenuRequested += anchor =>
                 DispatcherQueue.TryEnqueue(() =>
                 {

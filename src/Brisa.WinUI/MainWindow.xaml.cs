@@ -641,13 +641,13 @@ public sealed partial class MainWindow : Window
             CheckMonitorTopology();
             WindowDiagnostics.Write(this, shell, panel, background.RunningCount);
             periodic.Run(DockTickSlot.Metrics, DockTickSlot.Metrics);
-            if (dockBehavior?.TilesVisible != false)
+            if (!powerSuspended && dockBehavior?.TilesVisible != false)
                 periodic.Run(
                     DockTickSlot.ApplicationIndicators,
                     DockTickSlot.ApplicationIndicators
                 );
             periodic.Run(DockTickSlot.LocalWidgets, DockTickSlot.LocalWidgets);
-            if (immediate || dockBehavior?.TilesVisible != false)
+            if (!powerSuspended && (immediate || dockBehavior?.TilesVisible != false))
                 widgets.Tick(DateTimeOffset.Now, immediate);
             periodic.Run(DockTickSlot.Productivity, DockTickSlot.CalendarReminders);
         }
@@ -659,6 +659,7 @@ public sealed partial class MainWindow : Window
     }
 
     bool revealRefreshQueued;
+    bool powerSuspended;
 
     void QueueVisibleTileRefresh()
     {
@@ -667,7 +668,7 @@ public sealed partial class MainWindow : Window
         revealRefreshQueued = DispatcherQueue.TryEnqueue(() =>
         {
             revealRefreshQueued = false;
-            if (!closing && dockBehavior?.TilesVisible == true)
+            if (!closing && !powerSuspended && dockBehavior?.TilesVisible == true)
                 Tick();
         });
     }

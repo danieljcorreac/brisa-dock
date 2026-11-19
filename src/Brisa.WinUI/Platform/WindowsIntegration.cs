@@ -156,6 +156,7 @@ internal sealed class WindowsIntegration : IDisposable
     public DateTimeOffset? LastNotificationAccepted { get; private set; }
     public DateTimeOffset? LastNotificationShown { get; private set; }
     public event Action<bool>? TrayStateChanged;
+    public event Action<bool>? PowerSuspensionChanged;
     public event Action<PreviewRect>? QuickMenuRequested;
 
     public WindowsIntegration(
@@ -424,8 +425,16 @@ internal sealed class WindowsIntegration : IDisposable
                 checkpoint?.Invoke();
             if (message is 0x7E or 0x2E0 || (message == 0x1A && wParam.ToInt64() == 0x2F))
                 layout();
-            if (message == 0x218 && wParam.ToInt64() is 7 or 18)
-                resume();
+            if (message == 0x218)
+            {
+                if (wParam.ToInt64() == 4)
+                    PowerSuspensionChanged?.Invoke(true);
+                else if (wParam.ToInt64() is 7 or 18)
+                {
+                    PowerSuspensionChanged?.Invoke(false);
+                    resume();
+                }
+            }
             if (message is 0x1A or 0x15 or 0x31A)
                 accessibility?.Invoke();
         }
