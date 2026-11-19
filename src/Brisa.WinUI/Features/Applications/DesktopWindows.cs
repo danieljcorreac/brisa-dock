@@ -22,12 +22,6 @@ internal static class DesktopWindows
     static extern int GetWindowText(nint hwnd, StringBuilder text, int count);
 
     [DllImport("user32.dll")]
-    static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
-
-    [DllImport("user32.dll")]
-    static extern bool SetForegroundWindow(nint hwnd);
-
-    [DllImport("user32.dll")]
     static extern bool IsIconic(nint hwnd);
 
     [DllImport("user32.dll")]

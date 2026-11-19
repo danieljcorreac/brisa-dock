@@ -4,3 +4,5 @@ GetWindow
 GetWindowLongPtr
 IsWindowVisible
 DwmGetWindowAttribute
+GetWindowThreadProcessId
+SetForegroundWindow

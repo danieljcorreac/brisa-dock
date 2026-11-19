@@ -16,6 +16,17 @@ internal static class WindowNativeMethods
 
     public static bool IsWindowVisible(nint hwnd) => PInvoke.IsWindowVisible(new HWND(hwnd));
 
+    public static bool SetForegroundWindow(nint hwnd) =>
+        PInvoke.SetForegroundWindow(new HWND(hwnd));
+
+    public static unsafe uint GetWindowThreadProcessId(nint hwnd, out uint pid)
+    {
+        uint id = 0;
+        uint thread = PInvoke.GetWindowThreadProcessId(new HWND(hwnd), &id);
+        pid = id;
+        return thread;
+    }
+
     public static unsafe int DwmGetWindowAttribute(
         nint hwnd,
         int attribute,

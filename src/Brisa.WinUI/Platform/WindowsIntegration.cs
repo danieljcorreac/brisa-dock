@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Brisa.Core;
+using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -137,9 +138,6 @@ internal sealed class WindowsIntegration : IDisposable
 
     [DllImport("user32.dll")]
     static extern bool DestroyMenu(nint menu);
-
-    [DllImport("user32.dll")]
-    static extern bool SetForegroundWindow(nint hwnd);
 
     readonly nint hwnd,
         icon;

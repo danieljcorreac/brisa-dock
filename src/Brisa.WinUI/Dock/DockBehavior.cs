@@ -198,9 +198,6 @@ internal static class DesktopState
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetClassName(nint hwnd, StringBuilder name, int max);
 
-    [DllImport("user32.dll")]
-    static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
-
     public static bool PointerIn(PointInt32 p, SizeInt32 size) =>
         GetCursorPos(out var c)
         && c.X >= p.X
