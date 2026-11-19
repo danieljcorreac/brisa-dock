@@ -117,6 +117,7 @@ internal sealed class TasksFeature(
         };
         var error = Ui.Status(12, Ui.ValidationInk);
         createForm.Children.Add(error);
+        Action? resetForm = null;
         void Add()
         {
             if (string.IsNullOrWhiteSpace(input.Text))
@@ -152,7 +153,7 @@ internal sealed class TasksFeature(
             taskSearch = "";
             preferences.Save();
             work.Refresh();
-            ShowTasks();
+            resetForm?.Invoke();
         }
         input.KeyDown += (_, e) =>
         {
@@ -163,16 +164,15 @@ internal sealed class TasksFeature(
             }
         };
         createForm.Children.Add(Ui.Button("+ A\u00f1adir tarea", "A\u00f1adir tarea", Add, true));
-        body.Children.Add(
-            new Expander
-            {
-                Header = "+ Nueva tarea",
-                Content = createForm,
-                IsExpanded = total == 0,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            }
-        );
+        var creation = new Expander
+        {
+            Header = "+ Nueva tarea",
+            Content = createForm,
+            IsExpanded = total == 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        };
+        body.Children.Add(creation);
         var search = new TextBox
         {
             PlaceholderText = "Buscar en mis tareas",
@@ -191,9 +191,22 @@ internal sealed class TasksFeature(
         body.Children.Add(filter);
         var list = Ui.Stack(8);
         body.Children.Add(list);
+        TodoItem[] displayed = [];
+        int displayedFilter = -1;
+        resetForm = () =>
+        {
+            input.Text = "";
+            remind.IsChecked = false;
+            var next = DateTimeOffset.Now.AddMinutes(15);
+            date.Date = next;
+            time.Time = next.TimeOfDay;
+            error.Text = "";
+            creation.IsExpanded = false;
+            search.Text = "";
+            filter.SelectedIndex = 0;
+        };
         void RenderTasks()
         {
-            list.Children.Clear();
             taskSearch = search.Text;
             taskFilter = filter.SelectedIndex;
             var visible = settings
@@ -206,6 +219,11 @@ internal sealed class TasksFeature(
                 .OrderBy(t => t.Done)
                 .ThenBy(t => t.RemindAt ?? DateTimeOffset.MaxValue)
                 .ToArray();
+            if (displayedFilter == taskFilter && visible.SequenceEqual(displayed))
+                return;
+            displayed = visible;
+            displayedFilter = taskFilter;
+            list.Children.Clear();
             if (visible.Length == 0)
                 list.Children.Add(
                     Ui.Text(
@@ -246,19 +264,8 @@ internal sealed class TasksFeature(
                         {
                             Done = check.IsChecked == true,
                         };
-                    int done = settings.Tasks.Count(t => !t.Archived && t.Done);
-                    int active = settings.Tasks.Count(t => !t.Archived);
-                    summary.Text = $"{done} de {active} completadas";
-                    taskProgress.Set(
-                        active == 0 ? 0 : 100d * done / active,
-                        Ui.Light ? "#467C6C" : "#B9E9D6"
-                    );
-                    label.Foreground = Ui.Brush(
-                        check.IsChecked == true ? Ui.MutedColor : Ui.TextColor
-                    );
                     preferences.Save();
                     work.Refresh();
-                    RenderTasks();
                 }
                 check.Checked += (_, _) => Update();
                 check.Unchecked += (_, _) => Update();
@@ -276,7 +283,7 @@ internal sealed class TasksFeature(
                                 ReminderSent = false,
                             };
                         preferences.Save();
-                        ShowTasks();
+                        work.Refresh();
                     };
                     menu.Items.Add(entry);
                 }
@@ -294,7 +301,6 @@ internal sealed class TasksFeature(
                                 settings.Tasks[i] = settings.Tasks[i] with { Archived = false };
                             preferences.Save();
                             work.Refresh();
-                            ShowTasks();
                         }));
                 else
                     card.Children.Add(
@@ -308,20 +314,17 @@ internal sealed class TasksFeature(
         search.TextChanged += (_, _) => RenderTasks();
         filter.SelectionChanged += (_, _) => RenderTasks();
         RenderTasks();
-        if (settings.Tasks.Any(t => t.Done && !t.Archived))
-            body.Children.Add(
-                Ui.Button(
-                    "Archivar las completadas",
-                    "Archivar tareas completadas conservando la posibilidad de restaurarlas",
-                    () =>
-                    {
-                        settings.Tasks = TaskEditing.ArchiveCompleted(settings.Tasks);
-                        preferences.Save();
-                        work.Refresh();
-                        ShowTasks();
-                    }
-                )
-            );
+        var archive = Ui.Button(
+            "Archivar las completadas",
+            "Archivar tareas completadas conservando la posibilidad de restaurarlas",
+            () =>
+            {
+                settings.Tasks = TaskEditing.ArchiveCompleted(settings.Tasks);
+                preferences.Save();
+                work.Refresh();
+            }
+        );
+        body.Children.Add(archive);
         body.Children.Add(
             Ui.Text(
                 "Los avisos requieren Brisa abierta y el icono de bandeja activo. Windows puede silenciarlos. Las horas silenciosas aplazan los avisos.",
@@ -329,12 +332,30 @@ internal sealed class TasksFeature(
                 Ui.MutedColor
             )
         );
-        panels.ShowPage(
-            PageIds.Tasks,
-            "Un poco de foco",
-            "TAREAS \u00b7 RECORDATORIOS LOCALES",
-            body
+        panels.ShowLivePage(
+            new(
+                PageIds.Tasks,
+                "Un poco de foco",
+                "TAREAS \u00b7 RECORDATORIOS LOCALES",
+                body,
+                UpdatePage
+            )
         );
+
+        void UpdatePage()
+        {
+            int done = settings.Tasks.Count(t => !t.Archived && t.Done);
+            int active = settings.Tasks.Count(t => !t.Archived);
+            string text = active == 0 ? "Una cosa cada vez." : $"{done} de {active} completadas";
+            if (summary.Text != text)
+                summary.Text = text;
+            taskProgress.Set(
+                active == 0 ? 0 : 100d * done / active,
+                Ui.Light ? "#467C6C" : "#B9E9D6"
+            );
+            archive.Visibility = done > 0 ? Visibility.Visible : Visibility.Collapsed;
+            RenderTasks();
+        }
     }
 
     string taskSearch = "";
