@@ -97,6 +97,10 @@ internal static class WindowDiagnostics
                 )
             );
         }
-        catch { }
+        catch (Exception error)
+            when (error is IOException or UnauthorizedAccessException or COMException)
+        {
+            BackgroundDiagnostics.Record("window-diagnostics", error);
+        }
     }
 }

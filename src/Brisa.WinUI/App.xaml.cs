@@ -20,7 +20,11 @@ public partial class App : Application
                     DateTime.Now + " " + e.Exception + Environment.NewLine
                 );
             }
-            catch { }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // A failed log write must not mask the original unhandled exception.
+                System.Diagnostics.Debug.WriteLine(error.GetType().FullName);
+            }
         };
     }
 
