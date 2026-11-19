@@ -91,4 +91,27 @@ public static class UsageHistory
 
     public static string AlertKey(string provider, QuotaWindow window) =>
         provider + ":" + window.Label + ":" + window.ResetsAt?.ToUnixTimeSeconds();
+
+    public static IEnumerable<(QuotaWindow Window, string Key)> PendingAlerts(
+        UsageSnapshot snapshot,
+        DateTimeOffset now,
+        int threshold,
+        IReadOnlyCollection<string> delivered
+    )
+    {
+        if (snapshot.WithFreshness(now).State != ConnectionState.Connected)
+            yield break;
+        foreach (var window in snapshot.Windows)
+        {
+            if (
+                !window.ResetsAt.HasValue
+                || window.Expired(now)
+                || !(window.UsedPercent >= threshold)
+            )
+                continue;
+            string key = AlertKey(snapshot.ProviderId, window);
+            if (!delivered.Contains(key))
+                yield return (window, key);
+        }
+    }
 }

@@ -191,24 +191,17 @@ internal sealed class UsageData
         foreach (var snapshot in usage.Values)
         {
             changed |= UsageHistory.Append(settings.QuotaHistory, snapshot, now);
-            if (
-                !settings.QuotaAlerts
-                || notifications.QuietNow
-                || !notifications.TrayActive
-                || snapshot.WithFreshness(now).State != ConnectionState.Connected
-            )
+            if (!settings.QuotaAlerts || notifications.QuietNow || !notifications.TrayActive)
                 continue;
             foreach (
-                var window in snapshot.Windows.Where(w =>
-                    w.ResetsAt.HasValue
-                    && !w.Expired(now)
-                    && w.UsedPercent >= settings.QuotaAlertPercent
+                var (window, key) in UsageHistory.PendingAlerts(
+                    snapshot,
+                    now,
+                    settings.QuotaAlertPercent,
+                    settings.QuotaAlerted
                 )
             )
             {
-                string key = UsageHistory.AlertKey(snapshot.ProviderId, window);
-                if (settings.QuotaAlerted.Contains(key))
-                    continue;
                 if (
                     !notifications.Notify(
                         "Cuota de "
