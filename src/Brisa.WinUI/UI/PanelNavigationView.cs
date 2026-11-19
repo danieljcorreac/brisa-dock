@@ -16,8 +16,8 @@ public sealed partial class MainWindow
             PageIds.Backups => ShowBackupSettings,
             PageIds.Tasks => tasksFeature.ShowTasks,
             PageIds.Calendar => calendarFeature.ShowCalendar,
-            PageIds.Claude => () => ShowUsage(PageIds.Claude),
-            PageIds.Chatgpt => () => ShowUsage(PageIds.Chatgpt),
+            PageIds.Claude => () => usageFeature.ShowUsage(PageIds.Claude),
+            PageIds.Chatgpt => () => usageFeature.ShowUsage(PageIds.Chatgpt),
             _ => null,
         };
 
@@ -44,7 +44,7 @@ public sealed partial class MainWindow
     {
         string? parent = PanelNavigation.Parent(id);
         if (id == "quota-history")
-            parent = quotaHistoryProvider;
+            parent = usageFeature.QuotaHistoryProvider;
         panel?.SetBackNavigation(
             id == PageIds.Message ? messageReturn
                 : parent == null ? null

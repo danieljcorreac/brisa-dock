@@ -7,12 +7,12 @@ using Windows.ApplicationModel.DataTransfer;
 
 namespace Brisa.WinUI;
 
-public sealed partial class MainWindow
+internal sealed partial class UsageService
 {
     readonly ClaudeDesktopDirectProvider claudeDirect = new();
     readonly UsagePollSchedule usageSchedule = new();
 
-    static string UsageInk(string id, double percent) =>
+    internal static string UsageInk(string id, double percent) =>
         Ui.HighContrast ? Ui.Accent
         : percent >= 85
             ? Ui.Light ? "#966019"
@@ -28,7 +28,7 @@ public sealed partial class MainWindow
         : QuotaWindows.DisplayKind(window) == QuotaWindowKind.Week ? QuotaWindows.Week
         : window.Label;
 
-    static Border UsageLogo(string id)
+    internal static Border UsageLogo(string id)
     {
         var art = new Canvas
         {
@@ -83,7 +83,7 @@ public sealed partial class MainWindow
         };
     }
 
-    (FrameworkElement, Action?) BuildUsageTile(string id, Action open)
+    public (FrameworkElement, Action?) BuildUsageTile(string id, Action open)
     {
         string accent = id == WidgetIds.Claude ? "#EAB494" : "#A8DECE";
         var layout = Ui.Stack(9, true);
@@ -171,7 +171,7 @@ public sealed partial class MainWindow
                 meters.Add((label, progress, number));
             }
         }
-        var tile = Tile(
+        var tile = host.Tile(
             layout,
             id == WidgetIds.Claude ? "Claude · uso del plan" : "ChatGPT · límites de Codex",
             open,
@@ -181,7 +181,7 @@ public sealed partial class MainWindow
         return (tile, Update);
     }
 
-    void ShowUsage(string id)
+    public void ShowUsage(string id)
     {
         var snapshot = usage[id].WithFreshness(DateTimeOffset.Now);
         var body = Ui.Stack(12);
@@ -279,7 +279,7 @@ public sealed partial class MainWindow
                         () =>
                         {
                             settings.CodexEnabled = true;
-                            Save();
+                            host.Save();
                             _ = RefreshUsageAsync(true, WidgetIds.Chatgpt);
                         },
                         true
@@ -300,8 +300,8 @@ public sealed partial class MainWindow
                     {
                         settings.CodexEnabled = false;
                         usage[id] = UsageSnapshot.Empty(id, "Conecta tu plan");
-                        Save();
-                        Tick();
+                        host.Save();
+                        host.Refresh();
                         ShowUsage(id);
                     })
                 );
@@ -318,7 +318,7 @@ public sealed partial class MainWindow
             );
             options.Children.Add(
                 Ui.Button("Abrir panel oficial", "Abrir uso de Codex", () =>
-                    Launch("https://chatgpt.com/codex/settings/usage")
+                    host.Launch("https://chatgpt.com/codex/settings/usage")
                 )
             );
         }
@@ -335,8 +335,8 @@ public sealed partial class MainWindow
                         : "Comprobando la fuente elegida…"
                 );
                 lastAiPoll = DateTimeOffset.MinValue;
-                Save();
-                Tick();
+                host.Save();
+                host.Refresh();
                 ShowUsage(id);
                 _ = RefreshUsageAsync(true, WidgetIds.Claude);
             }
@@ -444,7 +444,7 @@ public sealed partial class MainWindow
                 );
             options.Children.Add(
                 Ui.Button("Abrir uso de Claude", "Abrir uso oficial de Claude", () =>
-                    Launch("https://claude.ai/settings/usage")
+                    host.Launch("https://claude.ai/settings/usage")
                 )
             );
         }
@@ -482,7 +482,7 @@ public sealed partial class MainWindow
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
             }
         );
-        ShowPage(
+        host.ShowPage(
             id,
             id == WidgetIds.Claude ? "Tu plan de Claude" : "Tu plan de ChatGPT",
             id == WidgetIds.Claude ? "CLAUDE · LÍMITES DEL PLAN" : "CHATGPT · CODEX",
@@ -492,12 +492,12 @@ public sealed partial class MainWindow
 
     async Task RefreshUsageAsync(bool force = false, string? provider = null)
     {
-        if (ReviewFixtures)
+        if (LaunchOptions.Current.ReviewFixtures)
         {
             lastAiPoll = DateTimeOffset.Now;
             return;
         }
-        if (closing || !await usageGate.WaitAsync(0))
+        if (host.Closing || !await usageGate.WaitAsync(0))
             return;
         try
         {
@@ -506,8 +506,8 @@ public sealed partial class MainWindow
             if (
                 (provider == null || provider == WidgetIds.Claude)
                 && (
-                    widgets.IsActive(WidgetIds.Claude)
-                    || widgets.IsActive(WidgetIds.AiLimits)
+                    host.IsWidgetActive(WidgetIds.Claude)
+                    || host.IsWidgetActive(WidgetIds.AiLimits)
                     || force
                 )
             )
@@ -540,13 +540,13 @@ public sealed partial class MainWindow
                         var claude = source switch
                         {
                             ClaudeSource.Desktop when direct => await claudeDirect.RefreshAsync(
-                                lifetime.Token
+                                host.Lifetime
                             ),
                             ClaudeSource.Desktop => await new ClaudeDesktopProvider().RefreshAsync(
-                                lifetime.Token
+                                host.Lifetime
                             ),
-                            _ => await new ClaudeFileProvider(store.DirectoryPath).RefreshAsync(
-                                lifetime.Token
+                            _ => await new ClaudeFileProvider(directoryPath).RefreshAsync(
+                                host.Lifetime
                             ),
                         };
                         if (source == ClaudeSource.Desktop && direct)
@@ -573,8 +573,8 @@ public sealed partial class MainWindow
                 (provider == null || provider == WidgetIds.Chatgpt)
                 && settings.CodexEnabled
                 && (
-                    widgets.IsActive(WidgetIds.Chatgpt)
-                    || widgets.IsActive(WidgetIds.AiLimits)
+                    host.IsWidgetActive(WidgetIds.Chatgpt)
+                    || host.IsWidgetActive(WidgetIds.AiLimits)
                     || force
                 )
                 && usageSchedule.TryStart(
@@ -593,11 +593,11 @@ public sealed partial class MainWindow
                         State = ConnectionState.Loading,
                         Message = "Consultando mediante Codex CLI…",
                     };
-                    Tick();
-                    if (panel?.PageId == PageIds.Chatgpt && panel.AppWindow.IsVisible)
+                    host.Refresh();
+                    if (host.IsPageVisible(PageIds.Chatgpt))
                         ShowUsage(WidgetIds.Chatgpt);
                     var result = await new CodexUsageProvider(executable).RefreshAsync(
-                        lifetime.Token
+                        host.Lifetime
                     );
                     if (settings.CodexEnabled && settings.CodexExecutable == executable)
                     {
@@ -610,17 +610,16 @@ public sealed partial class MainWindow
                     usageSchedule.Complete(codexKey);
                 }
             }
-            if (closing || !changed)
+            if (host.Closing || !changed)
                 return;
             RecordUsage();
-            Tick();
-            if (panel?.AppWindow.IsVisible == true)
-            {
-                if (panel.PageId is WidgetIds.Claude or WidgetIds.Chatgpt)
-                    ShowUsage(panel.PageId);
-                else if (panel.PageId == PageIds.AiLimits)
-                    ShowAggregateUsage();
-            }
+            host.Refresh();
+            if (host.IsPageVisible(PageIds.Claude))
+                ShowUsage(WidgetIds.Claude);
+            else if (host.IsPageVisible(PageIds.Chatgpt))
+                ShowUsage(WidgetIds.Chatgpt);
+            else if (host.IsPageVisible(PageIds.AiLimits))
+                ShowAggregateUsage();
         }
         catch (OperationCanceledException) { }
         finally
@@ -629,7 +628,7 @@ public sealed partial class MainWindow
         }
     }
 
-    void ShowClaudeDirectConsent()
+    public void ShowClaudeDirectConsent()
     {
         var body = Ui.Stack(12);
         body.Children.Add(
@@ -664,7 +663,7 @@ public sealed partial class MainWindow
                         WidgetIds.Claude,
                         "Consultando cuotas…"
                     );
-                    Save();
+                    host.Save();
                     lastAiPoll = DateTimeOffset.MinValue;
                     _ = RefreshUsageAsync(true, WidgetIds.Claude);
                     ShowUsage(WidgetIds.Claude);
@@ -677,7 +676,7 @@ public sealed partial class MainWindow
                 ShowUsage(WidgetIds.Claude)
             )
         );
-        ShowPage(
+        host.ShowPage(
             PageIds.ClaudeDirectConsent,
             "Consulta directa de Claude",
             "SESIÓN LOCAL · SÓLO CUOTAS",
@@ -691,33 +690,36 @@ public sealed partial class MainWindow
         picker.FileTypeFilter.Add(".exe");
         try
         {
-            var file = await PickForPanel(picker, () => picker.PickSingleFileAsync());
+            var file = await host.PickForPanel(picker, () => picker.PickSingleFileAsync());
             if (file == null)
                 return;
             if (!file.Name.Equals("codex.exe", StringComparison.OrdinalIgnoreCase))
             {
-                ShowMessage(
+                host.ShowMessage(
                     "Selecciona Codex",
                     "Elige el archivo codex.exe de tu instalación de Codex CLI."
                 );
                 return;
             }
             settings.CodexExecutable = file.Path;
-            Save();
+            host.Save();
             ShowUsage(WidgetIds.Chatgpt);
         }
         catch
         {
-            ShowMessage("No se pudo seleccionar", "Inténtalo de nuevo desde el widget de ChatGPT.");
+            host.ShowMessage(
+                "No se pudo seleccionar",
+                "Inténtalo de nuevo desde el widget de ChatGPT."
+            );
         }
     }
 
-    void ShowClaudeSetup()
+    public void ShowClaudeSetup()
     {
         string bridge = System
             .IO.Path.Combine(AppContext.BaseDirectory, "bridge", "BrisaBridge.exe")
             .Replace('\\', '/');
-        string directory = store.DirectoryPath.Replace('\\', '/');
+        string directory = directoryPath.Replace('\\', '/');
         string command = $"\"{bridge}\" --data-dir \"{directory}\"";
         string snippet = JsonSerializer.Serialize(
             new { statusLine = new { type = "command", command } },
@@ -769,7 +771,7 @@ public sealed partial class MainWindow
         );
         body.Children.Add(
             Ui.Button("Abrir documentación de Claude", "Abrir documentación de statusLine", () =>
-                Launch("https://code.claude.com/docs/en/statusline")
+                host.Launch("https://code.claude.com/docs/en/statusline")
             )
         );
         body.Children.Add(
@@ -779,7 +781,7 @@ public sealed partial class MainWindow
                 Ui.MutedColor
             )
         );
-        ShowPage(
+        host.ShowPage(
             PageIds.ClaudeSetup,
             "Conectar Claude",
             "PUENTE LOCAL · CONFIGURACIÓN VOLUNTARIA",

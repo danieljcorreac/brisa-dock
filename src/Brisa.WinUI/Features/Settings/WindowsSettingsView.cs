@@ -92,7 +92,7 @@ public sealed partial class MainWindow
         if (closing || DateTimeOffset.Now - lastWindowsRecovery < TimeSpan.FromSeconds(1))
             return;
         lastWindowsRecovery = DateTimeOffset.Now;
-        lastAiPoll = DateTimeOffset.MinValue;
+        usageFeature.ResetPoll();
         weatherFeature.ResetPoll();
         mediaFeature.ResetPoll();
         windowsIntegration?.SetTray(settings.TrayIcon);

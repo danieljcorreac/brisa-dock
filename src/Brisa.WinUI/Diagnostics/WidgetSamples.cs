@@ -19,7 +19,9 @@ public sealed partial class MainWindow
         if (id is WidgetIds.Claude or WidgetIds.Chatgpt)
         {
             var row = Ui.Stack(9, true);
-            row.Children.Add(UsageLogo(id == WidgetIds.AiLimits ? WidgetIds.Claude : id));
+            row.Children.Add(
+                UsageService.UsageLogo(id == WidgetIds.AiLimits ? WidgetIds.Claude : id)
+            );
             var text = Ui.Stack(4);
             text.Children.Add(
                 Ui.Text(
@@ -44,7 +46,10 @@ public sealed partial class MainWindow
                 var line = Ui.Stack(5, true);
                 line.Children.Add(Ui.Text(item.Item1, 9, Ui.MutedColor));
                 line.Children.Add(
-                    new QuotaMeter(item.Item2, 3, UsageInk(id, item.Item2)) { Width = 45 }
+                    new QuotaMeter(item.Item2, 3, UsageService.UsageInk(id, item.Item2))
+                    {
+                        Width = 45,
+                    }
                 );
                 line.Children.Add(Ui.Text($"{item.Item2:0}%", 9));
                 text.Children.Add(line);

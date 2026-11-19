@@ -32,6 +32,7 @@ public sealed partial class MainWindow : Window
     readonly NotesFeature notesFeature;
     readonly SessionFeature sessions;
     readonly CalendarFeature calendarFeature;
+    readonly UsageService usageFeature;
     bool QuietNow =>
         AlertPolicy.IsQuiet(
             DateTime.Now,
@@ -42,7 +43,6 @@ public sealed partial class MainWindow : Window
 
     readonly StackPanel row = Ui.Stack(4, true);
     readonly WidgetRegistry widgets;
-    readonly Dictionary<string, UsageSnapshot> usage = [];
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly CancellationTokenSource lifetime = new();
     readonly Border shell;
@@ -51,12 +51,10 @@ public sealed partial class MainWindow : Window
     readonly Grid dockViewport;
     DockBehavior? dockBehavior;
     DesktopReservation? reservation;
-    readonly SemaphoreSlim usageGate = new(1, 1);
     PanelWindow? panel;
     FrameworkElement? activeAnchor;
     bool openingPanelFromDock;
     Action? livePanelUpdate;
-    DateTimeOffset lastAiPoll = DateTimeOffset.MinValue;
     bool building,
         closing,
         dockActive;
@@ -84,10 +82,9 @@ public sealed partial class MainWindow : Window
         sessions = new(this, PersistSessionCheckpoint);
         sessions.Restore();
         calendarFeature = new(this);
+        usageFeature = new(this, store.DirectoryPath);
         RegisterWidgets();
         ApplyPreferences();
-        usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "Conecta tu plan");
-        usage[WidgetIds.Chatgpt] = UsageSnapshot.Empty(WidgetIds.Chatgpt, "Conecta tu plan");
         SetReviewQuotas();
         row.VerticalAlignment = VerticalAlignment.Center;
         SetupPinnedDrag();
@@ -219,8 +216,6 @@ public sealed partial class MainWindow : Window
             PollReleaseUpdates();
             if (widgets.IsActive(WidgetIds.Apps) && !editingDock)
                 _ = background.RunAsync(WidgetIds.Apps, _ => RefreshAppsAsync(), lifetime.Token);
-            if (DateTimeOffset.Now - lastAiPoll > TimeSpan.FromSeconds(5))
-                _ = background.RunAsync("usage", _ => RefreshUsageAsync(), lifetime.Token);
             foreach (var featureTick in featureTicks)
                 featureTick();
         };

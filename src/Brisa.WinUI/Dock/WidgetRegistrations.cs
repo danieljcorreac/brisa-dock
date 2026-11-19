@@ -13,19 +13,23 @@ public sealed partial class MainWindow
         widgets.Register(WidgetIds.Claude, () =>
             new TileWidget(
                 WidgetIds.Claude,
-                open => BuildUsageTile(WidgetIds.Claude, open),
-                () => ShowUsage(WidgetIds.Claude)
+                open => usageFeature.BuildUsageTile(WidgetIds.Claude, open),
+                () => usageFeature.ShowUsage(WidgetIds.Claude)
             )
         );
         widgets.Register(WidgetIds.Chatgpt, () =>
             new TileWidget(
                 WidgetIds.Chatgpt,
-                open => BuildUsageTile(WidgetIds.Chatgpt, open),
-                () => ShowUsage(WidgetIds.Chatgpt)
+                open => usageFeature.BuildUsageTile(WidgetIds.Chatgpt, open),
+                () => usageFeature.ShowUsage(WidgetIds.Chatgpt)
             )
         );
         widgets.Register(WidgetIds.AiLimits, () =>
-            new TileWidget(WidgetIds.AiLimits, BuildAggregateUsageTile, ShowAggregateUsage)
+            new TileWidget(
+                WidgetIds.AiLimits,
+                usageFeature.BuildAggregateUsageTile,
+                usageFeature.ShowAggregateUsage
+            )
         );
         widgets.Register(WidgetIds.Weather, () => weatherFeature);
         widgets.Register(WidgetIds.Music, () => mediaFeature);

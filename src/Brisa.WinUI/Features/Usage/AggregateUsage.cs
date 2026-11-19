@@ -4,9 +4,9 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Brisa.WinUI;
 
-public sealed partial class MainWindow
+internal sealed partial class UsageService
 {
-    (FrameworkElement, Action?) BuildAggregateUsageTile(Action open)
+    public (FrameworkElement, Action?) BuildAggregateUsageTile(Action open)
     {
         var grid = new Grid
         {
@@ -83,10 +83,10 @@ public sealed partial class MainWindow
                 }
             }
         }
-        return (Tile(grid, "Límites de Claude y Codex", open, 276), Update);
+        return (host.Tile(grid, "Límites de Claude y Codex", open, 276), Update);
     }
 
-    void ShowAggregateUsage()
+    public void ShowAggregateUsage()
     {
         var body = Ui.Stack(12);
         foreach (
@@ -148,7 +148,7 @@ public sealed partial class MainWindow
                 true
             )
         );
-        ShowPage(
+        host.ShowPage(
             PageIds.AiLimits,
             "Tus límites de IA",
             "DOS PROVEEDORES · DATOS Y FUENTES SEPARADOS",

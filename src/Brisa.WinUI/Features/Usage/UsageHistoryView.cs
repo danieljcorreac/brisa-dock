@@ -7,9 +7,10 @@ using Windows.Foundation;
 
 namespace Brisa.WinUI;
 
-public sealed partial class MainWindow
+internal sealed partial class UsageService
 {
     string quotaHistoryProvider = WidgetIds.Claude;
+    public string QuotaHistoryProvider => quotaHistoryProvider;
 
     void RecordUsage()
     {
@@ -20,8 +21,8 @@ public sealed partial class MainWindow
             changed |= UsageHistory.Append(settings.QuotaHistory, snapshot, now);
             if (
                 !settings.QuotaAlerts
-                || QuietNow
-                || windowsIntegration?.TrayActive != true
+                || host.QuietNow
+                || !host.TrayActive
                 || snapshot.WithFreshness(now).State != ConnectionState.Connected
             )
                 continue;
@@ -37,7 +38,7 @@ public sealed partial class MainWindow
                 if (settings.QuotaAlerted.Contains(key))
                     continue;
                 if (
-                    !windowsIntegration.Notify(
+                    !host.Notify(
                         "Cuota de "
                             + (snapshot.ProviderId == WidgetIds.Claude ? "Claude" : "Codex"),
                         $"{window.Label}: {window.UsedPercent:0}% utilizado."
@@ -51,10 +52,10 @@ public sealed partial class MainWindow
         if (settings.QuotaAlerted.Count > 100)
             settings.QuotaAlerted.RemoveRange(0, settings.QuotaAlerted.Count - 100);
         if (changed)
-            Save();
+            host.Save();
     }
 
-    void ShowUsageHistory(string provider)
+    public void ShowUsageHistory(string provider)
     {
         quotaHistoryProvider = provider;
         var body = Ui.Stack(12);
@@ -69,7 +70,7 @@ public sealed partial class MainWindow
         alerts.Toggled += (_, _) =>
         {
             settings.QuotaAlerts = alerts.IsOn;
-            Save();
+            host.Save();
         };
         body.Children.Add(alerts);
         var threshold = new NumberBox
@@ -85,7 +86,7 @@ public sealed partial class MainWindow
             if (double.IsFinite(threshold.Value))
             {
                 settings.QuotaAlertPercent = (int)threshold.Value;
-                Save();
+                host.Save();
             }
         };
         body.Children.Add(threshold);
@@ -208,7 +209,7 @@ public sealed partial class MainWindow
         body.Children.Add(
             Ui.Button("Volver a la conexión", "Volver al proveedor", () => ShowUsage(provider))
         );
-        ShowPage(
+        host.ShowPage(
             "quota-history",
             "Historial y avisos",
             provider == WidgetIds.Claude ? "CLAUDE" : "CHATGPT · CODEX",

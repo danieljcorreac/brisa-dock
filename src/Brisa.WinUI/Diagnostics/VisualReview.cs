@@ -12,7 +12,7 @@ public sealed partial class MainWindow
             return;
         Action? page =
             options.Has("--review-appearance") ? ShowAppearance
-            : options.Has("--review-claude") ? () => ShowUsage(WidgetIds.Claude)
+            : options.Has("--review-claude") ? () => usageFeature.ShowUsage(WidgetIds.Claude)
             : options.Has("--review-backups") ? ShowBackupSettings
             : options.Has("--review-app-manager") ? ShowAppsManager
             : options.Has("--review-apps") ? ShowInstalledApps
@@ -51,7 +51,7 @@ public sealed partial class MainWindow
         if (!ReviewFixtures)
             return;
         var now = DateTimeOffset.Now;
-        usage[WidgetIds.Claude] = new(
+        usageFeature[WidgetIds.Claude] = new(
             WidgetIds.Claude,
             ConnectionState.Connected,
             "Datos de ejemplo",
@@ -63,7 +63,7 @@ public sealed partial class MainWindow
                 new(QuotaWindows.Fable, 26, now.AddDays(3), 10080),
             ]
         );
-        usage[WidgetIds.Chatgpt] = new(
+        usageFeature[WidgetIds.Chatgpt] = new(
             WidgetIds.Chatgpt,
             ConnectionState.Connected,
             "Datos de ejemplo",
@@ -115,19 +115,19 @@ public sealed partial class MainWindow
             ApplyPreferences();
         }
         if (options.Has("--review-usage-error"))
-            usage[WidgetIds.Claude] = usage[WidgetIds.Claude] with
+            usageFeature[WidgetIds.Claude] = usageFeature[WidgetIds.Claude] with
             {
                 State = ConnectionState.Error,
                 Message =
                     "Fallo de conexión simulado. Se conserva la última lectura, sin actualizar.",
             };
         if (options.Has("--review-usage-expired"))
-            usage[WidgetIds.Claude] = usage[WidgetIds.Claude] with
+            usageFeature[WidgetIds.Claude] = usageFeature[WidgetIds.Claude] with
             {
                 UpdatedAt = now.AddMinutes(-20),
             };
         if (options.Has("--review-usage-empty"))
-            usage[WidgetIds.Claude] = new(
+            usageFeature[WidgetIds.Claude] = new(
                 WidgetIds.Claude,
                 ConnectionState.Unavailable,
                 "Claude no ha facilitado porcentajes de cuota. Datos de ejemplo.",
@@ -158,8 +158,8 @@ public sealed partial class MainWindow
         reviewPages ??=
         [
             ShowAppsManager,
-            () => ShowUsage(WidgetIds.Claude),
-            () => ShowUsage(WidgetIds.Chatgpt),
+            () => usageFeature.ShowUsage(WidgetIds.Claude),
+            () => usageFeature.ShowUsage(WidgetIds.Chatgpt),
             metrics.ShowSystem,
             metrics.ShowBattery,
             soundFeature.OpenPanel,
@@ -169,7 +169,7 @@ public sealed partial class MainWindow
             sessions.ShowFocus,
             mediaFeature.OpenPanel,
             weatherFeature.OpenPanel,
-            ShowAggregateUsage,
+            usageFeature.ShowAggregateUsage,
             sessions.ShowTimer,
             sessions.ShowStopwatch,
             () => ShowProgress(WidgetIds.DayProgress),
@@ -205,10 +205,10 @@ public sealed partial class MainWindow
             calendarFeature.ShowCalendarSeries,
             calendarFeature.ShowArchivedEvents,
             () => ShowGroupEditor(null),
-            ShowClaudeDirectConsent,
-            ShowClaudeSetup,
-            () => ShowUsageHistory(WidgetIds.Claude),
-            () => ShowUsageHistory(WidgetIds.Chatgpt),
+            usageFeature.ShowClaudeDirectConsent,
+            usageFeature.ShowClaudeSetup,
+            () => usageFeature.ShowUsageHistory(WidgetIds.Claude),
+            () => usageFeature.ShowUsageHistory(WidgetIds.Chatgpt),
             () => ShowFolderStack(store.DirectoryPath),
             () => ShowRecentDocuments("Archivos de ejemplo", null, null),
             () =>
