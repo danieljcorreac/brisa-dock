@@ -133,58 +133,38 @@ internal sealed class WeatherFeature : IDockWidget
         if (work.Lifetime.IsCancellationRequested)
             return;
         work.Refresh();
-        if (panels.IsPageVisible(PageIds.Weather))
-            OpenPanel();
+        panels.RefreshLivePage(PageIds.Weather);
     }
 
     public void OpenPanel()
     {
         var body = Ui.Stack(12);
-        if (weather != null && settings.WeatherLocation != null)
+        var summary = Ui.Stack(6);
+        var temperature = Ui.Text("", 54, bold: true);
+        var description = Ui.Text("", 18);
+        var range = Ui.Text("", 13, Ui.MutedColor);
+        var reading = Ui.Text("", 11, Ui.MutedColor);
+        foreach (var item in new[] { temperature, description, range, reading })
         {
-            var summary = Ui.Stack(6);
-            summary.Children.Add(Ui.Text($"{weather.Temperature:0}°", 54, bold: true));
-            summary.Children.Add(Ui.Text(weather.Description, 18));
-            if (weather.Low.HasValue && weather.High.HasValue)
-                summary.Children.Add(
-                    Ui.Text($"Máx. {weather.High:0}° · Mín. {weather.Low:0}°", 13, Ui.MutedColor)
-                );
-            summary.Children.Add(
-                Ui.Text(
-                    $"{settings.WeatherLocation.Name}\nLectura: {weather.UpdatedAt.LocalDateTime:dd/MM HH:mm}"
-                        + (
-                            DateTimeOffset.Now - weather.UpdatedAt > TimeSpan.FromMinutes(30)
-                                ? " · Datos anteriores"
-                                : ""
-                        ),
-                    11,
-                    Ui.MutedColor
-                )
-            );
-            foreach (var item in summary.Children.OfType<TextBlock>())
-                item.TextAlignment = Microsoft.UI.Xaml.TextAlignment.Center;
-            body.Children.Add(Ui.Card(summary));
+            item.TextAlignment = TextAlignment.Center;
+            summary.Children.Add(item);
         }
-        else
-            body.Children.Add(
-                Ui.Text(
-                    settings.WeatherLocation == null
-                        ? "Elige la ciudad cuyo tiempo quieres ver."
-                        : "Consulta el tiempo de " + settings.WeatherLocation.Name + ".",
-                    14
-                )
-            );
-        if (weatherError != null)
-            body.Children.Add(Ui.Text(weatherError, 12, Ui.MutedColor));
+        var summaryCard = Ui.Card(summary);
+        var empty = Ui.Text("", 14);
+        var error = Ui.Text("", 12, Ui.MutedColor);
+        body.Children.Add(summaryCard);
+        body.Children.Add(empty);
+        body.Children.Add(error);
+        Button? refresh = null;
         if (settings.WeatherLocation != null)
         {
-            var refresh = Ui.Button(
+            refresh = Ui.Button(
                 weatherBusy ? "Consultando…" : "Actualizar tiempo",
                 "Actualizar tiempo",
                 () =>
                 {
                     _ = RefreshWeatherAsync();
-                    OpenPanel();
+                    Update();
                 }
             );
             refresh.IsEnabled = !weatherBusy;
@@ -290,6 +270,55 @@ internal sealed class WeatherFeature : IDockWidget
                 windowServices.Launch("https://open-meteo.com/")
             )
         );
-        panels.ShowPage(PageIds.Weather, "El tiempo", "TU CIUDAD · OPEN-METEO", body);
+        panels.ShowLivePage(
+            new(PageIds.Weather, "El tiempo", "TU CIUDAD · OPEN-METEO", body, Update)
+        );
+
+        void Update()
+        {
+            var place = settings.WeatherLocation;
+            var snapshot = weather;
+            bool hasReading = snapshot != null && place != null;
+            summaryCard.Visibility = hasReading ? Visibility.Visible : Visibility.Collapsed;
+            empty.Visibility = hasReading ? Visibility.Collapsed : Visibility.Visible;
+            if (snapshot != null && place != null)
+            {
+                SetText(temperature, $"{snapshot.Temperature:0}°");
+                SetText(description, snapshot.Description);
+                bool hasRange = snapshot.Low.HasValue && snapshot.High.HasValue;
+                range.Visibility = hasRange ? Visibility.Visible : Visibility.Collapsed;
+                if (hasRange)
+                    SetText(range, $"Máx. {snapshot.High:0}° · Mín. {snapshot.Low:0}°");
+                SetText(
+                    reading,
+                    $"{place.Name}\nLectura: {snapshot.UpdatedAt.LocalDateTime:dd/MM HH:mm}"
+                        + (
+                            DateTimeOffset.Now - snapshot.UpdatedAt > TimeSpan.FromMinutes(30)
+                                ? " · Datos anteriores"
+                                : ""
+                        )
+                );
+            }
+            else
+                SetText(
+                    empty,
+                    place == null
+                        ? "Elige la ciudad cuyo tiempo quieres ver."
+                        : "Consulta el tiempo de " + place.Name + "."
+                );
+            error.Visibility = weatherError == null ? Visibility.Collapsed : Visibility.Visible;
+            SetText(error, weatherError ?? "");
+            if (refresh is { Content: TextBlock label })
+            {
+                SetText(label, weatherBusy ? "Consultando…" : "Actualizar tiempo");
+                refresh.IsEnabled = !weatherBusy;
+            }
+        }
+    }
+
+    static void SetText(TextBlock label, string value)
+    {
+        if (label.Text != value)
+            label.Text = value;
     }
 }

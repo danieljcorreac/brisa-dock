@@ -51,6 +51,12 @@ public sealed partial class MainWindow
 
     void IDockPanels.ShowLivePage(LiveDockPage page) => ShowLivePage(page);
 
+    void IDockPanels.RefreshLivePage(string id)
+    {
+        if (panel?.PageId == id)
+            UpdateVisiblePanel();
+    }
+
     void ShowLivePage(LiveDockPage page)
     {
         if (closing)

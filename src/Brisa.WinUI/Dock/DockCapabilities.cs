@@ -14,6 +14,7 @@ internal interface IDockPanels
 {
     void ShowPage(string id, string title, string description, UIElement body, bool wide = false);
     void ShowLivePage(LiveDockPage page);
+    void RefreshLivePage(string id);
     bool IsPageVisible(string id);
     void ShowMessage(string title, string message);
     void SetLivePanelUpdate(Action? update);
