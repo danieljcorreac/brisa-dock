@@ -10,7 +10,7 @@ Widget additions need a scoped product decision. Until one is approved, use fixt
 
 Scheduled ticks respect `TickInterval`; explicit refresh can run immediately. Do not query services from a rendering tick, write settings when nothing changed, or write new control values if the visible value is unchanged. Register widget-only background work once and gate it by actual widget demand. A tile construction failure produces a neutral placeholder; three consecutive tick failures suspend that widget's ticks until a rebuild.
 
-Use the shared `Ui`, `QuotaMeter` and panel navigation helpers. Write user-facing text in Spanish and keep diagnostics in English. Provide accessible names, support keyboard invocation, and preserve reduced motion and high contrast. Prefer pure state helpers and fake clocks in Core tests. Do not move an existing widget's fields into `WidgetOptions`; for future options, use the typed accessors and queue a save through the host after a real change.
+Use the shared `Ui`, `QuotaMeter` and panel navigation helpers. Write user-facing text in Spanish and keep diagnostics in English. Provide accessible names, support keyboard invocation, and preserve reduced motion and high contrast. Prefer pure state helpers and fake clocks in Core tests. Do not move an existing widget's fields into `WidgetOptions`; for future options, use the typed accessors and call `IDockSettings.Save` after a real change. The dock sends this and session checkpoints through the same save queue.
 
 ## Example (documentation only)
 

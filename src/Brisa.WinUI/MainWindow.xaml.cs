@@ -299,14 +299,16 @@ public sealed partial class MainWindow : Window
     void Save()
     {
         settings.PinnedOrder = PinnedLayout.Normalize(settings);
-        saves.Queue(settings);
+        QueueSettingsChange();
     }
+
+    void QueueSettingsChange() => saves.Queue(settings);
 
     void PersistSessionCheckpoint(bool flush, bool propagateFailure)
     {
         try
         {
-            saves.Queue(settings);
+            QueueSettingsChange();
             if (flush || closing)
                 saves.Flush();
         }

@@ -234,7 +234,7 @@ public sealed partial class MainWindow
                 settings.GlobalShortcuts = false;
             editingDock = false;
             settings.PinnedOrder = PinnedLayout.Normalize(settings);
-            saves.Queue(settings);
+            QueueSettingsChange();
             saves.Flush();
             BuildDock();
             ShowMessage(
