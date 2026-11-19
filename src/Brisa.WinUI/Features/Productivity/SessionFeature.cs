@@ -29,8 +29,6 @@ internal sealed class SessionFeature(
     }
 
     FocusSession focusSession = new(new());
-    TextBlock? focusCounter;
-    ProgressRing? focusRing;
     DateTimeOffset lastSessionCheckpoint;
     string FocusLabel =>
         focusSession.Phase switch
@@ -63,22 +61,6 @@ internal sealed class SessionFeature(
                 if (settings.TimerSound)
                     DesktopUtilities.TimerAlert();
             }
-            if (panels.IsPageVisible(PageIds.Focus))
-                ShowFocus();
-        }
-        if (panels.IsPageVisible(PageIds.Focus))
-        {
-            if (focusCounter != null)
-                focusCounter.Text = FormatFocus();
-            if (focusRing != null)
-                focusRing.Value = Math.Clamp(
-                    100
-                        - focusSession.Remaining(now).TotalSeconds
-                            / focusSession.Duration.TotalSeconds
-                            * 100,
-                    0,
-                    100
-                );
         }
         if (
             (focusSession.Running || countdown.Running)
@@ -121,7 +103,7 @@ internal sealed class SessionFeature(
                 Opacity = .16,
             }
         );
-        focusRing = new ProgressRing
+        var focusRing = new ProgressRing
         {
             Width = 186,
             Height = 186,
@@ -133,37 +115,32 @@ internal sealed class SessionFeature(
         var inside = Ui.Stack(3);
         inside.HorizontalAlignment = HorizontalAlignment.Center;
         inside.VerticalAlignment = VerticalAlignment.Center;
-        focusCounter = Ui.Text(FormatFocus(), 38, bold: true);
+        var focusCounter = Ui.Text(FormatFocus(), 38, bold: true);
         focusCounter.HorizontalAlignment = HorizontalAlignment.Center;
         inside.Children.Add(focusCounter);
-        inside.Children.Add(Ui.Text(FocusLabel, 11, Ui.MutedColor));
+        var phase = Ui.Text(FocusLabel, 11, Ui.MutedColor);
+        inside.Children.Add(phase);
         face.Children.Add(inside);
         body.Children.Add(face);
-        body.Children.Add(
-            Ui.Text(
-                $"{focusSession.Completed} sesiones completadas \u00b7 descanso largo cada {focusSession.Options.Rounds}",
-                12,
-                Ui.MutedColor
-            )
+        var summary = Ui.Text("", 12, Ui.MutedColor);
+        body.Children.Add(summary);
+        var toggle = Ui.Button(
+            focusSession.Running ? "Pausar" : "Empezar",
+            "Iniciar o pausar foco",
+            () =>
+            {
+                focusSession.Toggle(DateTimeOffset.Now);
+                SaveSessionState();
+            },
+            true
         );
-        body.Children.Add(
-            Ui.Button(
-                focusSession.Running ? "Pausar" : "Empezar",
-                "Iniciar o pausar foco",
-                () =>
-                {
-                    focusSession.Toggle(DateTimeOffset.Now);
-                    SaveSessionState();
-                    ShowFocus();
-                },
-                true
-            )
-        );
+        body.Children.Add(toggle);
+        toggle.Click += (_, _) => Update();
         body.Children.Add(Ui.Button("Reiniciar ciclo", "Reiniciar ciclo de foco", () =>
             {
                 focusSession.Reset();
                 SaveSessionState();
-                ShowFocus();
+                Update();
             }));
         var work = new NumberBox
         {
@@ -222,7 +199,11 @@ internal sealed class SessionFeature(
                 ).Normalize();
                 focusSession.Configure(settings.Focus);
                 SaveSessionState();
-                ShowFocus();
+                work.Value = settings.Focus.WorkMinutes;
+                shortBreak.Value = settings.Focus.ShortBreakMinutes;
+                longBreak.Value = settings.Focus.LongBreakMinutes;
+                rounds.Value = settings.Focus.Rounds;
+                Update();
             })
         );
         body.Children.Add(
@@ -240,13 +221,43 @@ internal sealed class SessionFeature(
                 Ui.MutedColor
             )
         );
-        panels.ShowPage(
-            PageIds.Focus,
-            "Tiempo para ti",
-            "FOCO \u00b7 DESCANSOS \u00b7 RONDAS",
-            body
+        panels.ShowLivePage(
+            new(
+                PageIds.Focus,
+                "Tiempo para ti",
+                "FOCO \u00b7 DESCANSOS \u00b7 RONDAS",
+                body,
+                Update
+            )
         );
         TickProductivity();
+        Update();
+
+        void Update()
+        {
+            string value = FormatFocus();
+            if (focusCounter.Text != value)
+                focusCounter.Text = value;
+            double progress = Math.Clamp(
+                100
+                    - focusSession.Remaining(DateTimeOffset.Now).TotalSeconds
+                        / focusSession.Duration.TotalSeconds
+                        * 100,
+                0,
+                100
+            );
+            if (focusRing.Value != progress)
+                focusRing.Value = progress;
+            if (phase.Text != FocusLabel)
+                phase.Text = FocusLabel;
+            string status =
+                $"{focusSession.Completed} sesiones completadas \u00b7 descanso largo cada {focusSession.Options.Rounds}";
+            if (summary.Text != status)
+                summary.Text = status;
+            string action = focusSession.Running ? "Pausar" : "Empezar";
+            if (toggle.Content is TextBlock label && label.Text != action)
+                label.Text = action;
+        }
     }
 
     readonly Countdown countdown = new();

@@ -676,10 +676,15 @@ public sealed partial class MainWindow : Window
             panel = new PanelWindow(ConfigureKeyboard);
             panel.Dismissed += restoreFocus =>
             {
+                livePanelUpdate = null;
                 if (restoreFocus)
                     RestoreDockFocus();
             };
-            panel.Closed += (_, _) => panel = null;
+            panel.Closed += (_, _) =>
+            {
+                livePanelUpdate = null;
+                panel = null;
+            };
         }
         dockBehavior?.Reveal();
         double? anchorX = null;

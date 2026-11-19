@@ -49,6 +49,17 @@ public sealed partial class MainWindow
 
     void IDockPanels.SetLivePanelUpdate(Action? update) => livePanelUpdate = update;
 
+    void IDockPanels.ShowLivePage(LiveDockPage page) => ShowLivePage(page);
+
+    void ShowLivePage(LiveDockPage page)
+    {
+        if (closing)
+            return;
+        ShowPage(page.Id, page.Title, page.Description, page.Body, page.Wide);
+        livePanelUpdate = page.Refresh;
+        page.Refresh();
+    }
+
     bool IDockWork.IsWidgetActive(string id) => widgets.IsActive(id);
 
     bool IDockNotifications.QuietNow => QuietNow;
