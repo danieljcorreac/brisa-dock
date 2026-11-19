@@ -527,26 +527,20 @@ internal sealed partial class CalendarFeature
     {
         if (host.QuietNow || !host.TrayActive)
             return;
-        if (DateTimeOffset.Now - lastCalendarReminderCheck < TimeSpan.FromSeconds(15))
+        var now = time.GetLocalNow();
+        if (now - lastCalendarReminderCheck < TimeSpan.FromSeconds(15))
             return;
-        lastCalendarReminderCheck = DateTimeOffset.Now;
+        lastCalendarReminderCheck = now;
         bool changed = false;
-        var now = DateTimeOffset.Now;
         foreach (
-            var occurrence in CalendarSchedule.Between(
-                settings.Events.Where(e => e.Reminder),
-                now,
-                now.AddMinutes(15).AddSeconds(1)
+            var occurrence in ReminderRules.DueCalendarOccurrences(
+                settings.Events,
+                settings.CalendarReminderKeys,
+                now
             )
         )
         {
             var item = occurrence.Series;
-            if (
-                occurrence.Start.AddMinutes(-15) > now
-                || (item.RecurrenceIcs == null && item.ReminderSent)
-                || settings.CalendarReminderKeys.Contains(occurrence.Key)
-            )
-                continue;
             if (!host.Notify("Evento próximo", occurrence.Title))
                 continue;
             settings.CalendarReminderKeys.Add(occurrence.Key);

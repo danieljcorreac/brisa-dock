@@ -7,7 +7,7 @@ using Windows.Media.Control;
 
 namespace Brisa.WinUI;
 
-internal sealed partial class CalendarFeature(IDockHost host)
+internal sealed partial class CalendarFeature(IDockHost host, TimeProvider time)
 {
     DockSettings settings => host.Settings;
     DateTime calendarMonth = new(DateTime.Now.Year, DateTime.Now.Month, 1);

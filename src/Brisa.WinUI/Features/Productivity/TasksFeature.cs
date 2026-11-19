@@ -7,7 +7,7 @@ namespace Brisa.WinUI;
 
 using static Brisa.WinUI.MetricTiles;
 
-internal sealed class TasksFeature(IDockHost host) : IDockWidget
+internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWidget
 {
     DockSettings settings => host.Settings;
     Action? tileUpdate;
@@ -28,21 +28,16 @@ internal sealed class TasksFeature(IDockHost host) : IDockWidget
         return result.Item1;
     }
 
-    public void Remind(DateTimeOffset now)
+    public void Remind()
     {
         if (host.QuietNow || !host.TrayActive)
             return;
+        var now = time.GetLocalNow();
         bool changed = false;
         for (int i = 0; i < settings.Tasks.Count; i++)
         {
             var task = settings.Tasks[i];
-            if (
-                task.Archived
-                || task.Done
-                || task.ReminderSent
-                || task.RemindAt == null
-                || task.RemindAt > now
-            )
+            if (!ReminderRules.IsDue(task, now))
                 continue;
             if (host.Notify("Tarea pendiente", task.Text))
             {

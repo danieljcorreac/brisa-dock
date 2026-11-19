@@ -17,7 +17,7 @@ public sealed partial class MainWindow : IDockHost
         beforeWidgetTicks.Add(sessions.TickLocalWidgets);
 
         afterWidgetTicks.Add(sessions.TickProductivity);
-        afterWidgetTicks.Add(() => tasksFeature.Remind(DateTimeOffset.Now));
+        afterWidgetTicks.Add(tasksFeature.Remind);
         afterWidgetTicks.Add(UpdateVisiblePanel);
         afterWidgetTicks.Add(calendarFeature.TickCalendarReminders);
 

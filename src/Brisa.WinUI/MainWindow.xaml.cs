@@ -79,11 +79,11 @@ public sealed partial class MainWindow : Window
         weatherFeature = new(this);
         mediaFeature = new(this);
         soundFeature = new(this);
-        tasksFeature = new(this);
+        tasksFeature = new(this, TimeProvider.System);
         notesFeature = new(this);
         sessions = new(this, PersistSessionCheckpoint);
         sessions.Restore();
-        calendarFeature = new(this);
+        calendarFeature = new(this, TimeProvider.System);
         usageFeature = new(this, store.DirectoryPath);
         localUtilities = new(this);
         appLibrary = new(
