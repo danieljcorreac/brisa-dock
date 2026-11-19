@@ -11,4 +11,6 @@ For visual changes, inspect a normal state, an empty/error state and a relevant 
 
 For installation changes, test an isolated destination, interrupted copying, altered packages, previous-version recovery and data preservation. Do not alter a real installation to inject failure.
 
+A smoke launch proves only process startup and diagnostics. For tick regressions, inspect the per-widget timings in the isolated endurance samples.
+
 Save local evidence only under ignored qa/artifacts directories. Report test counts, timing and limitations accurately. Coordinate global display/audio changes, suspension, Explorer restart or audible screen-reader checks with the user.

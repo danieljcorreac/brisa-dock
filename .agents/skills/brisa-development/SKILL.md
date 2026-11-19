@@ -9,6 +9,8 @@ Use `scripts/Build-Brisa.ps1` for an isolated build. Do not publish over a runni
 
 Put pure state and geometry in Brisa.Core when that makes behavior independently verifiable. Reuse Ui, QuotaMeter and PanelAnchor for presentation. Keep panel position through internal navigation, keep identical quota values still, and respect the current accessibility policy.
 
+Read `docs/WIDGETS.md` for the registry's widget lifecycle and guarded panel callback.
+
 Local settings and account access are user state. Preserve source selection, consent, widget order and monitor preference. A new widget, provider or permission needs its own scoped product decision; do not add one as part of unrelated polish.
 
 Read `docs/TESTING.md` before choosing verification. Describe the resulting behavior and actual evidence, not just that a build succeeded.

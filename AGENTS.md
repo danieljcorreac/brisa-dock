@@ -26,6 +26,8 @@ Package a clean build, never a personal installation. Exclude accounts, private 
 
 Keep file names, identifiers, comments, developer diagnostics and documentation in English. User-facing Spanish UI text and localized sample data are intentional; do not translate the product UI as an unrelated refactor. Feature directories organize the WinUI partial class without changing the app's persisted identifiers or assembly identity.
 
+Read [the widget guide](docs/WIDGETS.md) before changing tile construction, lifecycle or cadence.
+
 Keep the repository root for solution/build configuration and community documents. Use `scripts/` for tooling, `scripts/deployment/` for distributable maintenance sources, and feature folders under `src`. Do not restore legacy output directories or unused template pages.
 
 ## Git and publication

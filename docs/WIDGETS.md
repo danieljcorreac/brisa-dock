@@ -1,0 +1,54 @@
+# Dock widgets
+
+Widget additions need a scoped product decision. Until one is approved, use fixture-only examples to experiment. Keep persisted IDs stable.
+
+## Composition
+
+`WidgetCatalog` holds the Core descriptors consumed by settings validation. `WidgetRegistrations` binds those IDs to explicit WinUI factories. The widget implementation belongs with its feature. Check both the catalog and the factory when changing registration; there is no reflection discovery.
+
+`IDockWidget.BuildTile` receives a guarded panel callback. Pass it to the shared tile button instead of calling `OpenPanel` from the button directly. The registry calls activation after the first successful build and deactivation when a rebuild removes the widget. Rebuilds can replace the tile without deactivating a widget that remains registered and displayed. Drop references to the old controls and release widget-only subscriptions on deactivation. Keep work that must outlive the tile, such as reminders, in its owning feature.
+
+Scheduled ticks respect `TickInterval`; explicit refresh can run immediately. Do not query services from a rendering tick, write settings when nothing changed, or write new control values if the visible value is unchanged. Register widget-only background work once and gate it by actual widget demand. A tile construction failure produces a neutral placeholder; three consecutive tick failures suspend that widget's ticks until a rebuild.
+
+Use the shared `Ui`, `QuotaMeter` and panel navigation helpers. Write user-facing text in Spanish and keep diagnostics in English. Provide accessible names, support keyboard invocation, and preserve reduced motion and high contrast. Prefer pure state helpers and fake clocks in Core tests. Do not move an existing widget's fields into `WidgetOptions`; for future options, use the typed accessors and queue a save through the host after a real change.
+
+## Example (documentation only)
+
+This hypothetical local status tile is not registered. Its data callback reads a cached value, not a network or native API.
+
+```csharp
+internal sealed class ExampleWidget(
+    IDockHost host,
+    WidgetDefinition definition,
+    Func<string> readCachedStatus
+) : IDockWidget
+{
+    TextBlock? label;
+
+    public string Id => definition.Id;
+    public TimeSpan TickInterval => TimeSpan.FromSeconds(5);
+
+    public FrameworkElement BuildTile(Action openPanel)
+    {
+        var text = Ui.Text(readCachedStatus(), 12);
+        label = text;
+        // Use the registry's guarded action and the existing tile geometry.
+        return host.Tile(text, definition.Name, openPanel, definition.Width);
+    }
+
+    public void Tick(DateTimeOffset now)
+    {
+        if (label is not { } text)
+            return;
+        var next = readCachedStatus();
+        if (text.Text != next)
+            text.Text = next;
+    }
+
+    public void OpenPanel() =>
+        host.ShowPage(Id, definition.Name, "ESTADO", Ui.Text(readCachedStatus(), 14));
+
+    public void Deactivate() => label = null;
+    public void Dispose() => Deactivate();
+}
+```

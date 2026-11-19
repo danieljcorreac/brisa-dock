@@ -33,7 +33,7 @@ Describe the problem, resulting behavior and actual verification. Attach sample-
 
 ## Organization and scope
 
-Follow [the layout guide](docs/LAYOUT.md). Keep developer-facing material in English; preserve existing localized UI text. Reuse shared presentation and navigation controls. Do not rebuild quota bars or make network calls on every visual tick.
+Follow [the layout guide](docs/LAYOUT.md) and [the widget guide](docs/WIDGETS.md). Keep developer-facing material in English; preserve existing localized UI text. Reuse shared presentation and navigation controls. Do not rebuild quota bars or make network calls on every visual tick.
 
 New widgets, providers, permissions and synchronization require a separate scoped proposal. Never trigger real account failures or disconnect user hardware to test recovery.
 
