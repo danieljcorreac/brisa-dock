@@ -24,9 +24,6 @@ internal static class WindowSurface
     [DllImport("comctl32.dll")]
     static extern bool RemoveWindowSubclass(nint hwnd, SubclassProc callback, nuint id);
 
-    [DllImport("comctl32.dll")]
-    static extern nint DefSubclassProc(nint hwnd, uint message, nint wParam, nint lParam);
-
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
     static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);
 

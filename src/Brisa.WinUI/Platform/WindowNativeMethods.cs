@@ -19,6 +19,21 @@ internal static class WindowNativeMethods
     public static bool SetForegroundWindow(nint hwnd) =>
         PInvoke.SetForegroundWindow(new HWND(hwnd));
 
+    public static bool PostMessage(nint hwnd, uint message, nint wParam, nint lParam) =>
+        PInvoke.PostMessage(new HWND(hwnd), message, new WPARAM((nuint)wParam), new LPARAM(lParam));
+
+    public static nint SendMessage(nint hwnd, uint message, nint wParam, nint lParam) =>
+        PInvoke
+            .SendMessage(new HWND(hwnd), message, new WPARAM((nuint)wParam), new LPARAM(lParam))
+            .Value;
+
+    public static uint RegisterWindowMessage(string name) => PInvoke.RegisterWindowMessage(name);
+
+    public static nint DefSubclassProc(nint hwnd, uint message, nint wParam, nint lParam) =>
+        PInvoke
+            .DefSubclassProc(new HWND(hwnd), message, new WPARAM((nuint)wParam), new LPARAM(lParam))
+            .Value;
+
     public static unsafe uint GetWindowThreadProcessId(nint hwnd, out uint pid)
     {
         uint id = 0;

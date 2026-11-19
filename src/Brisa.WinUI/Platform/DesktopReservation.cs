@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Brisa.Core;
 using Windows.Graphics;
+using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -39,12 +40,6 @@ internal sealed class DesktopReservation : IDisposable
 
     [DllImport("comctl32.dll")]
     static extern bool RemoveWindowSubclass(nint window, Procedure callback, nuint id);
-
-    [DllImport("comctl32.dll")]
-    static extern nint DefSubclassProc(nint window, uint message, nint w, nint l);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern uint RegisterWindowMessage(string name);
 
     readonly nint window;
     readonly Procedure callback;
@@ -142,9 +137,6 @@ internal sealed class DesktopReservation : IDisposable
         );
         return new(result.X, result.Y, result.Width, result.Height);
     }
-
-    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
-    static extern nint SendMessage(nint window, uint message, nint w, nint l);
 
     internal void ProbeShellRestartForChecks()
     {

@@ -6,3 +6,7 @@ IsWindowVisible
 DwmGetWindowAttribute
 GetWindowThreadProcessId
 SetForegroundWindow
+DefSubclassProc
+PostMessage
+RegisterWindowMessage
+SendMessage

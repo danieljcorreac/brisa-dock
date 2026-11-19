@@ -252,9 +252,6 @@ internal static class DesktopWindows
         return RunningApps.Group(windows);
     }
 
-    [DllImport("user32.dll")]
-    static extern bool PostMessage(nint hwnd, uint message, nint wParam, nint lParam);
-
     public static bool MatchesWindow(AppWindowInfo window)
     {
         nint hwnd = (nint)window.Handle;

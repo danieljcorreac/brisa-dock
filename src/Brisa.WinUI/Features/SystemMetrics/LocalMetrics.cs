@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using Brisa.Core;
+using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -89,9 +90,6 @@ internal static class DesktopUtilities
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern nint FindWindow(string name, string? caption);
-
-    [DllImport("user32.dll")]
-    static extern bool PostMessage(nint hwnd, uint message, nint wparam, nint lparam);
 
     [DllImport("user32.dll")]
     static extern bool MessageBeep(uint type);

@@ -79,20 +79,8 @@ internal sealed class WindowsIntegration : IDisposable
     [DllImport("comctl32.dll")]
     static extern bool RemoveWindowSubclass(nint hwnd, SubclassProc callback, nuint id);
 
-    [DllImport("comctl32.dll")]
-    static extern nint DefSubclassProc(nint hwnd, uint message, nint wParam, nint lParam);
-
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     static extern bool Shell_NotifyIcon(uint message, ref NotifyData data);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern uint RegisterWindowMessage(string name);
-
-    [DllImport("user32.dll")]
-    static extern bool PostMessage(nint hwnd, uint message, nint wParam, nint lParam);
-
-    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
-    static extern nint SendMessage(nint hwnd, uint message, nint wParam, nint lParam);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern nint LoadImage(
