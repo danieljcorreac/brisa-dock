@@ -25,6 +25,8 @@ internal sealed class DockBehavior : IDisposable
     bool revealed = true;
     bool fullscreenSuppressed;
     public bool Revealed => revealed;
+    public bool TilesVisible => revealed && !fullscreenSuppressed;
+    public event Action? TilesRevealed;
 
     public DockBehavior(
         Window window,
@@ -54,6 +56,7 @@ internal sealed class DockBehavior : IDisposable
 
     public void Reveal()
     {
+        bool wasSuppressed = fullscreenSuppressed;
         explicitRevealUntil = DateTimeOffset.Now.AddSeconds(8);
         holdUntil = DateTimeOffset.Now.AddSeconds(2);
         if (fullscreenSuppressed)
@@ -62,6 +65,8 @@ internal sealed class DockBehavior : IDisposable
             window.AppWindow.Show(false);
         }
         Transition(true);
+        if (wasSuppressed)
+            TilesRevealed?.Invoke();
     }
 
     PointInt32 Hidden()
@@ -99,6 +104,7 @@ internal sealed class DockBehavior : IDisposable
             window.AppWindow.Move(visible);
             window.AppWindow.Show(false);
             holdUntil = DateTimeOffset.Now.AddSeconds(1);
+            TilesRevealed?.Invoke();
         }
         bool over = DesktopState.PointerIn(window.AppWindow.Position, window.AppWindow.Size);
         bool edge = DesktopState.PointerAtEdge(
@@ -128,6 +134,8 @@ internal sealed class DockBehavior : IDisposable
         if (revealed == show)
             return;
         revealed = show;
+        if (show)
+            TilesRevealed?.Invoke();
         origin = window.AppWindow.Position;
         destination = show ? visible : Hidden();
         if (Ui.ReducedMotion)

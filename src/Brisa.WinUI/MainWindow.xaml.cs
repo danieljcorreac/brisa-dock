@@ -192,6 +192,7 @@ public sealed partial class MainWindow : Window
                 || DockHasKeyboardFocus(),
             () => panel?.AppWindow.Hide()
         );
+        dockBehavior.TilesRevealed += QueueVisibleTileRefresh;
         SetupWindowsIntegration();
         try
         {
@@ -638,8 +639,15 @@ public sealed partial class MainWindow : Window
             CheckMonitorTopology();
             Native.EnsureZOrder(this, settings.AlwaysOnTop);
             WindowDiagnostics.Write(this, shell, panel, background.RunningCount);
-            periodic.Run(DockTickSlot.Metrics, DockTickSlot.LocalWidgets);
-            widgets.Tick(DateTimeOffset.Now, immediate);
+            periodic.Run(DockTickSlot.Metrics, DockTickSlot.Metrics);
+            if (dockBehavior?.TilesVisible != false)
+                periodic.Run(
+                    DockTickSlot.ApplicationIndicators,
+                    DockTickSlot.ApplicationIndicators
+                );
+            periodic.Run(DockTickSlot.LocalWidgets, DockTickSlot.LocalWidgets);
+            if (immediate || dockBehavior?.TilesVisible != false)
+                widgets.Tick(DateTimeOffset.Now, immediate);
             periodic.Run(DockTickSlot.Productivity, DockTickSlot.CalendarReminders);
         }
         finally
@@ -647,6 +655,20 @@ public sealed partial class MainWindow : Window
             RuntimeHealth.Tick(Stopwatch.GetElapsedTime(tickStarted).TotalMilliseconds);
         }
         SampleEndurance();
+    }
+
+    bool revealRefreshQueued;
+
+    void QueueVisibleTileRefresh()
+    {
+        if (closing || revealRefreshQueued)
+            return;
+        revealRefreshQueued = DispatcherQueue.TryEnqueue(() =>
+        {
+            revealRefreshQueued = false;
+            if (!closing && dockBehavior?.TilesVisible == true)
+                Tick();
+        });
     }
 
     void ShiftWidget(string id, int delta)
