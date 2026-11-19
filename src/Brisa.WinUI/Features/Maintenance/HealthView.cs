@@ -110,8 +110,6 @@ public sealed partial class MainWindow
                 }
             )
         );
-        ShowPage(PageIds.Health, "Estado de Brisa", "CONSUMO · ESTABILIDAD", body);
-        Update();
-        livePanelUpdate = Update;
+        ShowLivePage(new(PageIds.Health, "Estado de Brisa", "CONSUMO · ESTABILIDAD", body, Update));
     }
 }
