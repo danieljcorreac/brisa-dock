@@ -30,6 +30,22 @@ public sealed partial class MainWindow
             new TileWidget(WidgetIds.Sound, BuildSoundTile, ShowSound)
         );
 
+        widgets.Register(WidgetIds.Notes, () =>
+            new TileWidget(WidgetIds.Notes, BuildNotesTile, ShowNotes)
+        );
+        widgets.Register(WidgetIds.Tasks, () =>
+            new TileWidget(WidgetIds.Tasks, BuildTasksTile, ShowTasks)
+        );
+        widgets.Register(WidgetIds.Focus, () =>
+            new TileWidget(WidgetIds.Focus, BuildFocusTile, ShowFocus)
+        );
+        widgets.Register(WidgetIds.Timer, () =>
+            new TileWidget(WidgetIds.Timer, BuildTimerTile, ShowTimer)
+        );
+        widgets.Register(WidgetIds.Stopwatch, () =>
+            new TileWidget(WidgetIds.Stopwatch, BuildStopwatchTile, ShowStopwatch)
+        );
+
         void Register(
             string id,
             Action open,

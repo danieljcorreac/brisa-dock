@@ -26,6 +26,8 @@ public sealed partial class MainWindow
     enum MetricShape
     {
         Plain,
+        CaptionSpacing,
+        Tasks,
         Ring,
         Battery,
         Storage,
@@ -92,11 +94,11 @@ public sealed partial class MainWindow
         else
             face.Children.Add(value);
         stack.Children.Add(caption);
-        if (shape == MetricShape.Storage)
+        if (shape is MetricShape.Storage or MetricShape.Tasks)
         {
             progress = new QuotaMeter(0, 3, Ui.Light ? "#467C6C" : "#B8E5D4")
             {
-                Width = d.Width - 24,
+                Width = d.Width - (shape == MetricShape.Tasks ? 28 : 24),
                 VerticalAlignment = VerticalAlignment.Bottom,
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
@@ -127,7 +129,7 @@ public sealed partial class MainWindow
             face.Children.Add(progress);
         }
         var bin = shape == MetricShape.RecycleBin ? DesktopUtilities.RecycleBin()?.Items : null;
-        if (shape == MetricShape.Sound)
+        if (shape is MetricShape.Sound or MetricShape.Tasks or MetricShape.CaptionSpacing)
             caption.CharacterSpacing = 100;
         var tile = Tile(stack, d.Name, action, d.Width);
         if (shape == MetricShape.Ring)

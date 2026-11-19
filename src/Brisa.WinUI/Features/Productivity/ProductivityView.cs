@@ -248,7 +248,7 @@ public sealed partial class MainWindow
         TickProductivity();
     }
 
-    FrameworkElement NotesTile()
+    (FrameworkElement, Action?) BuildNotesTile(Action open)
     {
         var line = Ui.Stack(3);
         var value = Ui.Text("Notas", 12, bold: true);
@@ -262,7 +262,7 @@ public sealed partial class MainWindow
         caption.HorizontalAlignment = HorizontalAlignment.Center;
         line.Children.Add(value);
         line.Children.Add(caption);
-        updates[WidgetIds.Notes] = () =>
+        void UpdateNotes()
         {
             var notes = settings
                 .Notes.Where(n => !n.Archived)
@@ -272,11 +272,11 @@ public sealed partial class MainWindow
                 ? NoteText.Title(latest.Text)
                 : "Nueva nota";
             caption.Text = notes.Length == 1 ? "1 NOTA" : $"{notes.Length} NOTAS";
-        };
+        }
         var content = Ui.Stack(9, true);
         content.Children.Add(Ui.Glyph("\uE70B", 22, Ui.Accent));
         content.Children.Add(line);
-        return Tile(content, "Mis notas", ShowNotes, 158);
+        return (Tile(content, "Mis notas", open, 158), UpdateNotes);
     }
 
     void ShowNotes()
@@ -365,8 +365,7 @@ public sealed partial class MainWindow
                 };
                 settings.Note = NoteText.Normalize(text.Text);
                 Save();
-                if (updates.TryGetValue(WidgetIds.Notes, out var update))
-                    update();
+                widgets.Refresh(WidgetIds.Notes);
             };
             body.Children.Add(text);
             body.Children.Add(

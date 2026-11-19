@@ -47,36 +47,6 @@ public sealed partial class MainWindow
             ? $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}"
             : $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
 
-    FrameworkElement? BuildLocalWidget(WidgetDefinition d)
-    {
-        Action? action = d.Id switch
-        {
-            WidgetIds.Timer => ShowTimer,
-            WidgetIds.Stopwatch => ShowStopwatch,
-            _ => null,
-        };
-        if (action == null)
-            return null;
-        var result = BuildMetricTile(d, action, MetricShape.Plain, (value, caption, _, _, _, _) =>
-        {
-            switch (d.Id)
-            {
-                case WidgetIds.Timer:
-                    value.Text = timerFinished
-                        ? "Listo ✓"
-                        : DurationText(countdown.Remaining(DateTimeOffset.Now));
-                    caption.Text = countdown.Running ? "EN MARCHA" : "TEMPORIZADOR";
-                    break;
-                case WidgetIds.Stopwatch:
-                    value.Text = DurationText(chronometer.Elapsed);
-                    caption.Text = chronometer.IsRunning ? "CRONOMETRANDO" : "CRONÓMETRO";
-                    break;
-            }
-        });
-        updates[d.Id] = result.Update!;
-        return result.Tile;
-    }
-
     void TickLocalWidgets()
     {
         if (

@@ -510,15 +510,10 @@ public sealed partial class MainWindow : Window
             return BuildApps();
         if (d.Id == WidgetIds.Music)
             return MusicTile();
-        if (d.Id == WidgetIds.Notes)
-            return NotesTile();
         if (d.Id is WidgetIds.Claude or WidgetIds.Chatgpt)
             return UsageTile(d.Id);
         if (d.Id == WidgetIds.AiLimits)
             return AggregateUsageTile();
-        var local = BuildLocalWidget(d);
-        if (local != null)
-            return local;
         var stack = Ui.Stack(2);
         stack.Width = d.Width - 12;
         stack.HorizontalAlignment = HorizontalAlignment.Center;
@@ -547,24 +542,10 @@ public sealed partial class MainWindow : Window
         }
         else
             face.Children.Add(value);
-        QuotaMeter? taskProgress = null;
-        if (d.Id == WidgetIds.Tasks)
-        {
-            taskProgress = new QuotaMeter(0, 3, Ui.Light ? "#467C6C" : "#B8E5D4")
-            {
-                Width = d.Width - 28,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            face.Children.Add(taskProgress);
-        }
         stack.Children.Add(face);
         stack.Children.Add(caption);
         Action action = d.Id switch
         {
-            WidgetIds.Tasks => ShowTasks,
-            WidgetIds.Notes => ShowNotes,
-            WidgetIds.Focus => ShowFocus,
             WidgetIds.Music => ShowMusic,
             WidgetIds.Weather => ShowWeather,
             _ => ShowGallery,
@@ -573,24 +554,6 @@ public sealed partial class MainWindow : Window
         {
             switch (d.Id)
             {
-                case WidgetIds.Tasks:
-                    int total = settings.Tasks.Count(t => !t.Archived),
-                        done = settings.Tasks.Count(t => !t.Archived && t.Done);
-                    value.Text = total == 0 ? "0" : $"{done}/{total}";
-                    if (taskProgress != null)
-                    {
-                        taskProgress.Set(
-                            total == 0 ? 0 : done * 100d / total,
-                            Ui.Light ? "#467C6C" : "#B8E5D4"
-                        );
-                        taskProgress.Visibility =
-                            total == 0 ? Visibility.Collapsed : Visibility.Visible;
-                    }
-                    break;
-                case WidgetIds.Focus:
-                    value.Text = FormatFocus();
-                    caption.Text = focusSession.Phase == FocusPhase.Work ? "FOCO" : "DESCANSO";
-                    break;
                 case WidgetIds.Music:
                     value.Text = "♫";
                     caption.Text = "MULTIMEDIA";
