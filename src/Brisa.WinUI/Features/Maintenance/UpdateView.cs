@@ -286,6 +286,7 @@ public sealed partial class MainWindow
         string ready = Path.ChangeExtension(request, "ready");
         try
         {
+            SaveSessionState(flush: true, propagateFailure: true);
             using var own = Process.GetCurrentProcess();
             File.WriteAllText(
                 request,

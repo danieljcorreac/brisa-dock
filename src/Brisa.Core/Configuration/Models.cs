@@ -426,19 +426,23 @@ public class DockSettings
 
 public class SettingsStore(string directory)
 {
+    string? lastSerialized;
     public string DirectoryPath { get; } = Path.GetFullPath(directory);
     public string? Warning { get; private set; }
 
     public DockSettings Load()
     {
+        lastSerialized = null;
         var path = Path.Combine(DirectoryPath, "dock.json");
         try
         {
             if (File.Exists(path))
             {
-                var value = JsonSerializer.Deserialize<DockSettings>(File.ReadAllText(path))
+                var input = File.ReadAllText(path);
+                var value = JsonSerializer.Deserialize<DockSettings>(input)
                     ?? throw new JsonException();
                 value.Normalize();
+                lastSerialized = input;
                 return value;
             }
         }
@@ -465,17 +469,18 @@ public class SettingsStore(string directory)
         return new();
     }
 
-    public void Save(DockSettings settings)
+    public void Save(DockSettings settings) => SaveSerialized(Serialize(settings));
+
+    internal static string Serialize(DockSettings settings) =>
+        JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+
+    internal void SaveSerialized(string serialized)
     {
         Directory.CreateDirectory(DirectoryPath);
         var path = Path.Combine(DirectoryPath, "dock.json");
-        string serialized = JsonSerializer.Serialize(
-            settings,
-            new JsonSerializerOptions { WriteIndented = true }
-        );
         if (File.Exists(path))
         {
-            if (Warning == null && File.ReadAllText(path) == serialized)
+            if (Warning == null && lastSerialized == serialized)
                 return;
             if (Warning != null)
                 File.Copy(
@@ -492,6 +497,7 @@ public class SettingsStore(string directory)
         var temp = path + ".tmp";
         File.WriteAllText(temp, serialized);
         File.Move(temp, path, true);
+        lastSerialized = serialized;
         Warning = null;
     }
 }

@@ -54,7 +54,7 @@ public sealed partial class MainWindow
             var file = await PickForPanel(picker, () => picker.PickSaveFileAsync());
             if (file == null || closing)
                 return;
-            SaveSessionState();
+            SaveSessionState(flush: true, propagateFailure: true);
             await FileIO.WriteTextAsync(file, SettingsBackup.Export(settings));
             ShowMessage("Copia guardada", "Se ha guardado " + file.Name + ".");
         }
@@ -221,7 +221,7 @@ public sealed partial class MainWindow
         bool committed = false;
         try
         {
-            SaveSessionState();
+            SaveSessionState(flush: true, propagateFailure: true);
             SettingsBackup.RestoreToStore(store, settings, source);
             committed = true;
             countdown.Set(
@@ -239,7 +239,8 @@ public sealed partial class MainWindow
                 settings.GlobalShortcuts = false;
             editingDock = false;
             settings.PinnedOrder = PinnedLayout.Normalize(settings);
-            store.Save(settings);
+            saves.Queue(settings);
+            saves.Flush();
             BuildDock();
             ShowMessage(
                 "Copia restaurada",

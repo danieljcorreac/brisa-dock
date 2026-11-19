@@ -94,16 +94,27 @@ public sealed partial class MainWindow
             Save();
     }
 
-    void SaveSessionState()
+    void SaveSessionState() => SaveSessionState(flush: false);
+
+    void FlushSessionState() => SaveSessionState(flush: true);
+
+    void SaveSessionState(bool flush, bool propagateFailure = false)
     {
         lastSessionCheckpoint = DateTimeOffset.Now;
         settings.FocusState = focusSession.Snapshot(DateTimeOffset.Now);
         settings.TimerRemainingSeconds = countdown.Remaining(DateTimeOffset.Now).TotalSeconds;
         try
         {
-            store.Save(settings);
+            saves.Queue(settings);
+            if (flush || closing)
+                saves.Flush();
         }
-        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { }
+        catch (Exception e)
+            when (!propagateFailure && e is (System.IO.IOException or UnauthorizedAccessException))
+        {
+            if (!closing)
+                ReportSaveFailure();
+        }
     }
 
     void ShowFocus()

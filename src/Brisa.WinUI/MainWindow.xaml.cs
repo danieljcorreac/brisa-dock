@@ -20,6 +20,7 @@ namespace Brisa.WinUI;
 public sealed partial class MainWindow : Window
 {
     readonly SettingsStore store;
+    readonly SettingsSaveQueue saves;
     readonly BackgroundWork background = new(BackgroundDiagnostics.Record);
     readonly DockSettings settings;
     readonly SystemStats stats = new();
@@ -53,6 +54,11 @@ public sealed partial class MainWindow : Window
         Native.SetAppIcon(this);
         store = new(dataDirectory ?? System.IO.Path.Combine(AppContext.BaseDirectory, "data"));
         settings = store.Load();
+        saves = new(store, _ => DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!closing)
+                    ReportSaveFailure();
+            }));
         RegisterWidgets();
         ApplyPreferences();
         weather = settings.WeatherCache?.Reading;
@@ -218,6 +224,7 @@ public sealed partial class MainWindow : Window
             cancelWidgetDrag?.Invoke();
             StopEditorTransitions();
             SaveSessionState();
+            saves.Dispose();
             displayDebounce.Stop();
             reservation?.Dispose();
             windowsIntegration?.Dispose();
@@ -273,19 +280,15 @@ public sealed partial class MainWindow : Window
 
     void Save()
     {
-        try
-        {
-            settings.PinnedOrder = PinnedLayout.Normalize(settings);
-            store.Save(settings);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            ShowMessage(
-                "No se pudo guardar",
-                "Los cambios siguen en esta sesión. Revisa que la carpeta de Brisa permita escribir."
-            );
-        }
+        settings.PinnedOrder = PinnedLayout.Normalize(settings);
+        saves.Queue(settings);
     }
+
+    void ReportSaveFailure() =>
+        ShowMessage(
+            "No se pudo guardar",
+            "Los cambios siguen en esta sesión. Revisa que la carpeta de Brisa permita escribir."
+        );
 
     void BuildDock()
     {

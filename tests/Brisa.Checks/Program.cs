@@ -128,6 +128,55 @@ if (args.Contains("app-server"))
 }
 
 int checks = 0;
+var saveFixture = Path.Combine(Path.GetTempPath(), "BrisaSave-" + Guid.NewGuid().ToString("N"));
+var queuedStore = new SettingsStore(Path.Combine(saveFixture, "queued"));
+var immediateStore = new SettingsStore(Path.Combine(saveFixture, "immediate"));
+var queuedPath = Path.Combine(queuedStore.DirectoryPath, "dock.json");
+var queuedSettings = new DockSettings { Note = "baseline" };
+queuedStore.Save(queuedSettings);
+var saveFailure = new TaskCompletionSource<Exception>(
+    TaskCreationOptions.RunContinuationsAsynchronously
+);
+using (var saves = new SettingsSaveQueue(queuedStore, error => saveFailure.TrySetResult(error)))
+{
+    for (int i = 0; i < 10; i++)
+    {
+        queuedSettings.Note = $"change {i}";
+        saves.Queue(queuedSettings);
+    }
+    Check(
+        File.ReadAllText(queuedPath).Contains("baseline"),
+        "Queued burst does not write synchronously"
+    );
+    saves.Flush();
+    Check(
+        File.ReadAllText(queuedPath + ".previous").Contains("baseline")
+            && File.ReadAllText(queuedPath).Contains("change 9"),
+        "Flush coalesces a burst into one atomic write"
+    );
+    immediateStore.Save(queuedSettings);
+    Check(
+        File.ReadAllBytes(queuedPath)
+            .SequenceEqual(
+                File.ReadAllBytes(Path.Combine(immediateStore.DirectoryPath, "dock.json"))
+            ),
+        "Queued output is byte-identical to immediate serialization"
+    );
+    Directory.CreateDirectory(queuedPath + ".tmp");
+    queuedSettings.Note = "retry";
+    saves.Queue(queuedSettings);
+    await saveFailure.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    Check(
+        File.ReadAllText(queuedPath).Contains("change 9"),
+        "Failed background write preserves the last good settings"
+    );
+    Directory.Delete(queuedPath + ".tmp");
+    saves.Flush();
+    Check(
+        File.ReadAllText(queuedPath).Contains("retry"),
+        "Flush retries the retained snapshot after a failed write"
+    );
+}
 var backgroundErrors = new List<string>();
 var jobs = new BackgroundWork(
     (key, error) => backgroundErrors.Add(key + ":" + error.GetType().Name)
