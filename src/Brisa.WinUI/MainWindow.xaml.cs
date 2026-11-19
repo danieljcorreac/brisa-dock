@@ -55,6 +55,7 @@ public sealed partial class MainWindow : Window
         store = new(dataDirectory ?? System.IO.Path.Combine(AppContext.BaseDirectory, "data"));
         settings = store.Load();
         RegisterSimpleWidgets();
+        widgets.Register(WidgetIds.System, () => new SystemWidget(this, stats, ShowSystem));
         ApplyPreferences();
         weather = settings.WeatherCache?.Reading;
         countdown.Set(
@@ -512,8 +513,6 @@ public sealed partial class MainWindow : Window
             return MusicTile();
         if (d.Id == WidgetIds.Notes)
             return NotesTile();
-        if (d.Id == WidgetIds.System)
-            return SystemDockTile();
         if (d.Id is WidgetIds.Claude or WidgetIds.Chatgpt)
             return UsageTile(d.Id);
         if (d.Id == WidgetIds.AiLimits)
@@ -582,7 +581,6 @@ public sealed partial class MainWindow : Window
         Action action = d.Id switch
         {
             WidgetIds.Tasks => ShowTasks,
-            WidgetIds.System => ShowSystem,
             WidgetIds.Battery => ShowBattery,
             WidgetIds.Sound => ShowSound,
             WidgetIds.Notes => ShowNotes,
@@ -595,10 +593,6 @@ public sealed partial class MainWindow : Window
         {
             switch (d.Id)
             {
-                case WidgetIds.System:
-                    value.Text = $"{stats.Cpu:0}%   {stats.MemoryPercent:0}%";
-                    caption.Text = "CPU         RAM";
-                    break;
                 case WidgetIds.Battery:
                     value.Text = stats.Battery is byte b ? $"{b}%" : "—";
                     caption.Text =

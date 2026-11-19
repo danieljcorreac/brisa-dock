@@ -4,9 +4,14 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Brisa.WinUI;
 
-public sealed partial class MainWindow
+internal sealed class SystemWidget(IDockHost host, SystemStats stats, Action open) : IDockWidget
 {
-    FrameworkElement SystemDockTile()
+    TextBlock? cpu,
+        ram;
+
+    public string Id => WidgetIds.System;
+
+    public FrameworkElement BuildTile()
     {
         var columns = new Grid { Width = 100, ColumnSpacing = 8 };
         columns.ColumnDefinitions.Add(new());
@@ -30,13 +35,28 @@ public sealed partial class MainWindow
             columns.Children.Add(stack);
             return value;
         }
-        var cpu = Add("CPU", 0);
-        var ram = Add("RAM", 1);
-        updates[WidgetIds.System] = () =>
-        {
-            cpu.Text = $"{stats.Cpu:0}%";
-            ram.Text = $"{stats.MemoryPercent:0}%";
-        };
-        return Tile(columns, "Sistema", ShowSystem, 112);
+        cpu = Add("CPU", 0);
+        ram = Add("RAM", 1);
+        return host.Tile(columns, "Sistema", OpenPanel, 112);
+    }
+
+    public void OpenPanel() => open();
+
+    public void Tick(DateTimeOffset now)
+    {
+        Set(cpu, $"{stats.Cpu:0}%");
+        Set(ram, $"{stats.MemoryPercent:0}%");
+    }
+
+    static void Set(TextBlock? text, string next)
+    {
+        if (text != null && text.Text != next)
+            text.Text = next;
+    }
+
+    public void Dispose()
+    {
+        cpu = null;
+        ram = null;
     }
 }
