@@ -229,8 +229,7 @@ public sealed partial class MainWindow
             );
             focusSession = new(settings.Focus);
             focusSession.Restore(settings.FocusState);
-            weather = settings.WeatherCache?.Reading;
-            lastWeatherPoll = DateTimeOffset.MinValue;
+            weatherFeature.RestoreCache();
             ApplyPreferences();
             SetSurface();
             Native.Style(this, settings.AlwaysOnTop);

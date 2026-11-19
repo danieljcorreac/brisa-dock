@@ -168,7 +168,7 @@ public sealed partial class MainWindow
             ShowNotes,
             ShowFocus,
             ShowMusic,
-            ShowWeather,
+            weatherFeature.OpenPanel,
             ShowAggregateUsage,
             ShowTimer,
             ShowStopwatch,
@@ -238,8 +238,8 @@ public sealed partial class MainWindow
     void ReviewPopulatedWeather()
     {
         settings.WeatherLocation = new("Ciudad de ejemplo", "Revisión visual", 0, 0);
-        weather = new(18, 12, 22, 2, true, DateTimeOffset.Now);
-        ShowWeather();
+        weatherFeature.SetFixture(new(18, 12, 22, 2, true, DateTimeOffset.Now));
+        weatherFeature.OpenPanel();
     }
 
     void ReviewGroup()

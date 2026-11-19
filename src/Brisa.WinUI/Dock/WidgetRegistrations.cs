@@ -30,9 +30,7 @@ public sealed partial class MainWindow
         widgets.Register(WidgetIds.AiLimits, () =>
             new TileWidget(WidgetIds.AiLimits, BuildAggregateUsageTile, ShowAggregateUsage)
         );
-        widgets.Register(WidgetIds.Weather, () =>
-            new TileWidget(WidgetIds.Weather, BuildWeatherTile, ShowWeather)
-        );
+        widgets.Register(WidgetIds.Weather, () => weatherFeature);
         widgets.Register(WidgetIds.Music, () =>
             new TileWidget(WidgetIds.Music, BuildMusicTile, ShowMusic)
         );

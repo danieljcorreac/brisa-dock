@@ -25,6 +25,7 @@ public sealed partial class MainWindow : Window
     readonly DockSettings settings;
     readonly SystemStats stats = new();
     readonly SystemMetricsFeature metrics;
+    readonly WeatherFeature weatherFeature;
     readonly StackPanel row = Ui.Stack(4, true);
     readonly WidgetRegistry widgets;
     readonly Dictionary<string, UsageSnapshot> usage = [];
@@ -61,9 +62,9 @@ public sealed partial class MainWindow : Window
                     ReportSaveFailure();
             }));
         metrics = new(this, stats);
+        weatherFeature = new(this);
         RegisterWidgets();
         ApplyPreferences();
-        weather = settings.WeatherCache?.Reading;
         countdown.Set(
             TimeSpan.FromSeconds(settings.TimerRemainingSeconds ?? settings.TimerSeconds)
         );
@@ -206,16 +207,8 @@ public sealed partial class MainWindow : Window
                 _ = background.RunAsync("media", _ => RefreshMediaAsync(), lifetime.Token);
             if (DateTimeOffset.Now - lastAiPoll > TimeSpan.FromSeconds(5))
                 _ = background.RunAsync("usage", _ => RefreshUsageAsync(), lifetime.Token);
-            if (
-                widgets.IsActive(WidgetIds.Weather)
-                && settings.WeatherLocation != null
-                && DateTimeOffset.Now - lastWeatherPoll > TimeSpan.FromMinutes(15)
-            )
-                _ = background.RunAsync(
-                    WidgetIds.Weather,
-                    _ => RefreshWeatherAsync(),
-                    lifetime.Token
-                );
+            foreach (var featureTick in featureTicks)
+                featureTick();
         };
         timer.Start();
         Tick();

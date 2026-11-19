@@ -93,7 +93,7 @@ public sealed partial class MainWindow
             return;
         lastWindowsRecovery = DateTimeOffset.Now;
         lastAiPoll = DateTimeOffset.MinValue;
-        lastWeatherPoll = DateTimeOffset.MinValue;
+        weatherFeature.ResetPoll();
         lastMediaPoll = DateTimeOffset.MinValue;
         windowsIntegration?.SetTray(settings.TrayIcon);
         windowsIntegration?.SetHotkeys(settings.GlobalShortcuts);
