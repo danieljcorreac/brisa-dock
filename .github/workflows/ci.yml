@@ -36,8 +36,16 @@ jobs:
       - name: Check Core logic
         shell: pwsh
         run: |
-          dotnet test --project tests/Brisa.Tests -c Release
+          dotnet test --project tests/Brisa.Tests -c Release --results-directory artifacts/test-results -- --report-trx --coverage --coverage-output-format cobertura
           if ($LASTEXITCODE -ne 0) { throw 'Core checks failed.' }
+      - name: Upload Core test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-test-results
+          path: |
+            artifacts/test-results/**/*.trx
+            artifacts/test-results/**/*.cobertura.xml
       - name: Build in isolation
         shell: pwsh
         run: ./scripts/Build-Brisa.ps1
