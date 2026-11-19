@@ -24,6 +24,20 @@ jobs:
       - name: Audit repository files
         shell: pwsh
         run: ./scripts/Test-Repository.ps1
+      - name: Analyze PowerShell scripts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $modules = New-Item -ItemType Directory -Force artifacts/ci-modules
+          Save-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Repository PSGallery -Path $modules.FullName
+          Import-Module (Join-Path $modules.FullName 'PSScriptAnalyzer/1.25.0/PSScriptAnalyzer.psd1')
+          $diagnostics = foreach ($folder in 'scripts', 'tests') {
+            Invoke-ScriptAnalyzer -Path $folder -Recurse -Settings scripts/PSScriptAnalyzerSettings.psd1
+          }
+          if ($diagnostics) {
+            $diagnostics | Format-Table -AutoSize
+            throw 'PowerShell analysis failed.'
+          }
       - name: Check C# formatting
         shell: pwsh
         run: |
