@@ -93,8 +93,8 @@ public sealed partial class MainWindow
             return;
         lastWindowsRecovery = DateTimeOffset.Now;
         usageFeature.ResetPoll();
-        weatherFeature.ResetPoll();
-        mediaFeature.ResetPoll();
+        weather?.ResetPoll();
+        media?.ResetPoll();
         windowsIntegration?.SetTray(settings.TrayIcon);
         windowsIntegration?.SetHotkeys(settings.GlobalShortcuts);
         reservation?.Invalidate();

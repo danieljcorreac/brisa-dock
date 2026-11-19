@@ -28,6 +28,8 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
     public void RegisterPeriodicWork(PeriodicWork periodic) =>
         periodic.Register(DockTickSlot.Metrics, Read);
 
+    public SystemWidget CreateSystemWidget() => new(host, stats, ShowSystem);
+
     void Read()
     {
         bool showSystem =

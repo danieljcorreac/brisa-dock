@@ -225,7 +225,7 @@ public sealed partial class MainWindow
             SettingsBackup.RestoreToStore(store, settings, source);
             committed = true;
             sessions.Restore();
-            weatherFeature.RestoreCache();
+            weather?.RestoreCache();
             ApplyPreferences();
             SetSurface();
             Native.Style(this, settings.AlwaysOnTop);

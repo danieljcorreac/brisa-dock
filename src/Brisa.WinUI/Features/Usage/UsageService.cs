@@ -17,7 +17,6 @@ internal sealed partial class UsageService
         this.directoryPath = directoryPath;
         usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "Conecta tu plan");
         usage[WidgetIds.Chatgpt] = UsageSnapshot.Empty(WidgetIds.Chatgpt, "Conecta tu plan");
-        host.RegisterTick(Poll);
     }
 
     public UsageSnapshot this[string id]
@@ -28,7 +27,7 @@ internal sealed partial class UsageService
 
     public void ResetPoll() => lastAiPoll = DateTimeOffset.MinValue;
 
-    void Poll()
+    public void Poll()
     {
         if (DateTimeOffset.Now - lastAiPoll > TimeSpan.FromSeconds(5))
             host.RunBackground("usage", _ => RefreshUsageAsync());

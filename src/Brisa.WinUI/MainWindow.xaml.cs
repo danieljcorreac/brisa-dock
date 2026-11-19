@@ -23,18 +23,33 @@ public sealed partial class MainWindow : Window
     readonly SettingsSaveQueue saves;
     readonly BackgroundWork background = new(BackgroundDiagnostics.Record);
     readonly DockSettings settings;
-    readonly SystemStats stats = new();
-    readonly SystemMetricsFeature metrics;
-    readonly WeatherFeature weatherFeature;
-    readonly MediaFeature mediaFeature;
-    readonly SoundFeature soundFeature;
+    SystemMetricsFeature? systemMetrics;
+    SystemMetricsFeature metrics => systemMetrics ??= CreateSystemMetrics();
+    WeatherFeature? weather;
+    MediaFeature? media;
+    SoundFeature? sound;
+    WeatherFeature weatherFeature => weather ??= new(this);
+    MediaFeature mediaFeature => media ??= new(this);
+    SoundFeature soundFeature => sound ??= new(this);
     readonly TasksFeature tasksFeature;
-    readonly NotesFeature notesFeature;
+    NotesFeature? notes;
+    NotesFeature notesFeature => notes ??= new(this);
     readonly SessionFeature sessions;
     readonly CalendarFeature calendarFeature;
     readonly UsageService usageFeature;
-    readonly LocalUtilitiesFeature localUtilities;
-    readonly AppLibraryFeature appLibrary;
+    LocalUtilitiesFeature? utilities;
+    LocalUtilitiesFeature localUtilities => utilities ??= new(this);
+    AppLibraryFeature? library;
+    AppLibraryFeature appLibrary =>
+        library ??= new(
+            this,
+            ShowAppsManager,
+            LoadIconAsync,
+            () => runningApps,
+            BringAppIntoView,
+            AddApp,
+            ShowAppWindows
+        );
     bool QuietNow =>
         AlertPolicy.IsQuiet(
             DateTime.Now,
@@ -75,26 +90,12 @@ public sealed partial class MainWindow : Window
                 if (!closing)
                     ReportSaveFailure();
             }));
-        metrics = new(this, stats);
-        weatherFeature = new(this);
-        mediaFeature = new(this);
-        soundFeature = new(this);
+        // Reminders, session checkpoints and quota alerts are resident without tiles.
         tasksFeature = new(this, TimeProvider.System);
-        notesFeature = new(this);
         sessions = new(this, PersistSessionCheckpoint);
         sessions.Restore();
         calendarFeature = new(this, TimeProvider.System);
         usageFeature = new(this, store.DirectoryPath);
-        localUtilities = new(this);
-        appLibrary = new(
-            this,
-            ShowAppsManager,
-            LoadIconAsync,
-            () => runningApps,
-            BringAppIntoView,
-            AddApp,
-            ShowAppWindows
-        );
         RegisterWidgets();
         widgets.ValidateRegistration();
         RegisterPeriodicWork();

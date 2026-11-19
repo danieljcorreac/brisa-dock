@@ -39,7 +39,6 @@ internal interface IDockHost
     bool IsWidgetActive(string id);
     bool QuietNow { get; }
     bool TrayActive { get; }
-    void RegisterTick(Action tick);
     void RunBackground(string key, Func<CancellationToken, Task> work);
     Task<T?> PickForPanel<T>(object picker, Func<Windows.Foundation.IAsyncOperation<T>> choose)
         where T : class;

@@ -13,7 +13,7 @@ public sealed partial class MainWindow
         widgets.Register(WidgetIds.AiLimits, () => new AggregateQuotaWidget(usageFeature));
         widgets.Register(WidgetIds.Weather, () => weatherFeature);
         widgets.Register(WidgetIds.Music, () => mediaFeature);
-        widgets.Register(WidgetIds.System, () => new SystemWidget(this, stats, metrics.ShowSystem));
+        widgets.Register(WidgetIds.System, () => metrics.CreateSystemWidget());
 
         widgets.Register(WidgetIds.Cpu, () => new CpuWidget(metrics));
         widgets.Register(WidgetIds.Ram, () => new RamWidget(metrics));
@@ -76,10 +76,17 @@ public sealed partial class MainWindow
             now => SimpleWidget.Progress(CalendarProgress.Year(now.LocalDateTime), "DEL AÑO"),
             meter: true
         );
-        Register(WidgetIds.WorldTime, localUtilities.ShowWorldTime, _ =>
-            SimpleWidget.WorldTime(settings, localUtilities.WorldNow())
+        Register(
+            WidgetIds.WorldTime,
+            () => localUtilities.ShowWorldTime(),
+            _ => SimpleWidget.WorldTime(settings, localUtilities.WorldNow())
         );
-        Register(WidgetIds.Search, localUtilities.ShowSearch, _ => new("", "BUSCAR"), glyph: true);
+        Register(
+            WidgetIds.Search,
+            () => localUtilities.ShowSearch(),
+            _ => new("", "BUSCAR"),
+            glyph: true
+        );
         Register(WidgetIds.Keyboard, OpenKeyboard, _ => new("", "TECLADO"), glyph: true);
     }
 

@@ -10,13 +10,15 @@ public sealed partial class MainWindow : IDockHost
 
     void RegisterPeriodicWork()
     {
-        metrics.RegisterPeriodicWork(periodic);
         RegisterApplicationWork();
         sessions.RegisterPeriodicWork(periodic);
         tasksFeature.RegisterPeriodicWork(periodic);
         periodic.Register(DockTickSlot.LivePanel, UpdateVisiblePanel);
         calendarFeature.RegisterPeriodicWork(periodic);
         RegisterReleaseWork();
+        periodic.Register(DockTickSlot.ScheduledSources, () => weather?.Poll());
+        periodic.Register(DockTickSlot.ScheduledSources, () => media?.Poll());
+        periodic.Register(DockTickSlot.ScheduledSources, usageFeature.Poll);
     }
 
     void UpdateVisiblePanel()
@@ -46,8 +48,12 @@ public sealed partial class MainWindow : IDockHost
     bool IDockHost.QuietNow => QuietNow;
     bool IDockHost.TrayActive => windowsIntegration?.TrayActive == true;
 
-    void IDockHost.RegisterTick(Action tick) =>
-        periodic.Register(DockTickSlot.ScheduledSources, tick);
+    SystemMetricsFeature CreateSystemMetrics()
+    {
+        var feature = new SystemMetricsFeature(this, new SystemStats());
+        feature.RegisterPeriodicWork(periodic);
+        return feature;
+    }
 
     void IDockHost.RunBackground(string key, Func<CancellationToken, Task> work) =>
         _ = background.RunAsync(key, work, lifetime.Token);

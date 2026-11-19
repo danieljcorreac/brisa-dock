@@ -34,11 +34,12 @@ internal sealed class MediaFeature : IDockWidget
     public MediaFeature(IDockHost host)
     {
         this.host = host;
-        host.RegisterTick(() =>
-        {
-            if (host.IsWidgetActive(Id))
-                host.RunBackground("media", _ => RefreshMediaAsync());
-        });
+    }
+
+    public void Poll()
+    {
+        if (host.IsWidgetActive(Id))
+            host.RunBackground("media", _ => RefreshMediaAsync());
     }
 
     public void Tick(DateTimeOffset now) => tileUpdate?.Invoke();

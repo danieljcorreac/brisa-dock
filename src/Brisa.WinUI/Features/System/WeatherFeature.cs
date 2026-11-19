@@ -17,7 +17,6 @@ internal sealed class WeatherFeature : IDockWidget
     {
         this.host = host;
         RestoreCache();
-        host.RegisterTick(Poll);
     }
 
     public string Id => WidgetIds.Weather;
@@ -32,7 +31,7 @@ internal sealed class WeatherFeature : IDockWidget
 
     public void SetFixture(WeatherReading reading) => weather = reading;
 
-    void Poll()
+    public void Poll()
     {
         if (
             host.IsWidgetActive(Id)
