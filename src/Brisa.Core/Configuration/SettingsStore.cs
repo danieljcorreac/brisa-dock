@@ -6,7 +6,6 @@ namespace Brisa.Core;
 public class SettingsStore(string directory)
 {
     public const string CacheFileName = "dock-cache.json";
-    static readonly JsonSerializerOptions cacheOptions = new() { WriteIndented = true };
     static readonly JsonSerializerOptions settingsOptions = new()
     {
         WriteIndented = true,
@@ -134,7 +133,7 @@ public class SettingsStore(string directory)
     static string SerializeCache(DockSettings settings) =>
         JsonSerializer.Serialize(
             new SettingsCache(settings.WeatherCache, settings.QuotaHistory),
-            cacheOptions
+            SharedJsonOptions.Indented
         );
 
     sealed record SettingsCache(WeatherCache? WeatherCache, List<QuotaSample>? QuotaHistory);

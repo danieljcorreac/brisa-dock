@@ -1,3 +1,4 @@
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
 
@@ -112,7 +113,7 @@ internal sealed partial class StartupDiagnostics
                         Checks = checks,
                         Error = error,
                     },
-                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true }
+                    SharedJsonOptions.Indented
                 )
             );
             exit();

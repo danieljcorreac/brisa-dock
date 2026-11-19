@@ -725,7 +725,7 @@ internal sealed partial class UsageService
         string command = $"\"{bridge}\" --data-dir \"{directory}\"";
         string snippet = JsonSerializer.Serialize(
             new { statusLine = new { type = "command", command } },
-            new JsonSerializerOptions { WriteIndented = true }
+            SharedJsonOptions.Indented
         );
         var body = Ui.Stack(12);
         body.Children.Add(

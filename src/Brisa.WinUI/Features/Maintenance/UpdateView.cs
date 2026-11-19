@@ -63,7 +63,7 @@ public sealed partial class MainWindow
             json = json[3..];
         var package = JsonSerializer.Deserialize<LocalPackage>(
             json,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+            SharedJsonOptions.CaseInsensitive
         ) ?? throw new InvalidDataException("No se reconoce el paquete.");
         package.ManifestHash = Convert.ToHexString(SHA256.HashData(metadata));
         if (

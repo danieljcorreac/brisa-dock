@@ -93,10 +93,7 @@ public sealed partial class MainWindow
                         };
                         await File.WriteAllTextAsync(
                             file.Path,
-                            JsonSerializer.Serialize(
-                                report,
-                                new JsonSerializerOptions { WriteIndented = true }
-                            )
+                            JsonSerializer.Serialize(report, SharedJsonOptions.Indented)
                         );
                         status.Text =
                             "Diagnóstico guardado. Contiene medidas de consumo y estado, sin tokens ni contenido de tus cuentas.";

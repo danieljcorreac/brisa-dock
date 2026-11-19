@@ -18,7 +18,7 @@ public static class SettingsBackup
     public static string Export(DockSettings settings) =>
         JsonSerializer.Serialize(
             new BackupDocument("BrisaDock.Backup", 1, DateTimeOffset.UtcNow, settings),
-            new JsonSerializerOptions { WriteIndented = true }
+            SharedJsonOptions.Indented
         );
 
     public static BackupDocument Read(string json)

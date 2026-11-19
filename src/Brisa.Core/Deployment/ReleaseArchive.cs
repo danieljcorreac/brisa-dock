@@ -155,9 +155,8 @@ public static partial class ReleaseArchive
             throw new InvalidDataException("El manifiesto está incompleto.");
         using var document = JsonDocument.Parse(manifestBytes.ToArray());
         UniqueJson(document.RootElement);
-        var manifest = document.RootElement.Deserialize<Manifest>(
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
-        ) ?? throw new InvalidDataException("No se reconoce el manifiesto.");
+        var manifest = document.RootElement.Deserialize<Manifest>(SharedJsonOptions.CaseInsensitive)
+            ?? throw new InvalidDataException("No se reconoce el manifiesto.");
         if (
             manifest.Product != "Brisa Dock"
             || manifest.Format != 1

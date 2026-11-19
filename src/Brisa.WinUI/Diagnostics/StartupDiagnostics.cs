@@ -1,4 +1,5 @@
 using System.IO;
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 
 namespace Brisa.WinUI;
@@ -55,10 +56,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
             }
             File.WriteAllText(
                 Path.Combine(AppContext.BaseDirectory, "brisa-launchers-check.json"),
-                System.Text.Json.JsonSerializer.Serialize(
-                    report,
-                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true }
-                )
+                System.Text.Json.JsonSerializer.Serialize(report, SharedJsonOptions.Indented)
             );
             exit();
             return true;
@@ -115,10 +113,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
                 };
                 File.WriteAllText(
                     Path.Combine(AppContext.BaseDirectory, "brisa-apps-check.json"),
-                    System.Text.Json.JsonSerializer.Serialize(
-                        report,
-                        new System.Text.Json.JsonSerializerOptions { WriteIndented = true }
-                    )
+                    System.Text.Json.JsonSerializer.Serialize(report, SharedJsonOptions.Indented)
                 );
             }
             catch (Exception e)

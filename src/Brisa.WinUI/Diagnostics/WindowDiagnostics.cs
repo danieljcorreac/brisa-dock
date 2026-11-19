@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using static Brisa.WinUI.WindowNativeMethods;
 
@@ -83,10 +84,7 @@ internal static class WindowDiagnostics
             };
             DiagnosticFiles.WriteSnapshot(
                 "brisa-window-diagnostics.json",
-                System.Text.Json.JsonSerializer.Serialize(
-                    state,
-                    new System.Text.Json.JsonSerializerOptions { IncludeFields = true }
-                )
+                System.Text.Json.JsonSerializer.Serialize(state, SharedJsonOptions.WithFields)
             );
         }
         catch (Exception error)
