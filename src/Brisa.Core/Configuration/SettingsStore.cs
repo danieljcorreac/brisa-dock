@@ -73,7 +73,10 @@ public class SettingsStore(string directory)
             catch (Exception fallback)
                 when (fallback is IOException or JsonException or UnauthorizedAccessException) { }
         }
-        return new();
+        var defaults = new DockSettings();
+        LoadCache(defaults);
+        defaults.Normalize();
+        return defaults;
     }
 
     void LoadCache(DockSettings settings)

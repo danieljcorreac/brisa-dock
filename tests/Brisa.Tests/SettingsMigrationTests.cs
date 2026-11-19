@@ -96,6 +96,28 @@ public sealed class SettingsMigrationTests
     }
 
     [Fact]
+    public void The_cache_survives_an_interrupted_first_settings_write()
+    {
+        using var temp = new TemporaryDirectory();
+        var store = new SettingsStore(temp.Path);
+        var sample = Assert.Single(Legacy().QuotaHistory);
+        string blockedWrite = Path.Combine(temp.Path, "dock.json.tmp");
+        Directory.CreateDirectory(blockedWrite);
+        Assert.ThrowsAny<IOException>(() =>
+        {
+            try
+            {
+                store.Save(new DockSettings { QuotaHistory = [sample] });
+            }
+            catch (UnauthorizedAccessException error)
+            {
+                throw new IOException("The temporary settings path is a directory.", error);
+            }
+        });
+        Assert.Equal(sample, Assert.Single(store.Load().QuotaHistory));
+    }
+
+    [Fact]
     public void Portable_backup_retains_the_cache_without_importing_connections()
     {
         using var temp = new TemporaryDirectory();
