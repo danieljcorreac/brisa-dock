@@ -201,6 +201,25 @@ internal static partial class Ui
 
     public static Button Button(object content, string name, Action action, bool accent = false)
     {
+        var button = CreateButton(content, name, accent);
+        button.Click += (_, _) => ((App)Application.Current).RunUiAction(action);
+        return button;
+    }
+
+    public static Button ButtonAsync(
+        object content,
+        string name,
+        Func<Task> action,
+        bool accent = false
+    )
+    {
+        var button = CreateButton(content, name, accent);
+        button.Click += async (_, _) => await ((App)Application.Current).RunUiActionAsync(action);
+        return button;
+    }
+
+    static Button CreateButton(object content, string name, bool accent)
+    {
         string foreground = accent ? (Light ? "#FFFFFF" : "#162D29") : TextColor;
         object display = content is string label
             ? new TextBlock
@@ -238,7 +257,6 @@ internal static partial class Ui
         button.IsEnabledChanged += (_, _) => button.Opacity = button.IsEnabled ? 1 : .45;
         AutomationProperties.SetName(button, name);
         ToolTipService.SetToolTip(button, name);
-        button.Click += (_, _) => ((App)Application.Current).RunUiAction(action);
         return button;
     }
 

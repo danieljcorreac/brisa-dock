@@ -19,10 +19,19 @@ public sealed partial class MainWindow
             )
         );
         body.Children.Add(
-            Ui.Button("Exportar copia…", "Exportar copia de seguridad de Brisa", ExportBackup, true)
+            Ui.ButtonAsync(
+                "Exportar copia…",
+                "Exportar copia de seguridad de Brisa",
+                ExportBackupAsync,
+                true
+            )
         );
         body.Children.Add(
-            Ui.Button("Restaurar desde una copia…", "Elegir copia para restaurar", PreviewBackup)
+            Ui.ButtonAsync(
+                "Restaurar desde una copia…",
+                "Elegir copia para restaurar",
+                PreviewBackupAsync
+            )
         );
         body.Children.Add(
             Ui.Button(
@@ -41,7 +50,7 @@ public sealed partial class MainWindow
         ShowPage(PageIds.Backups, "Tus copias", "DATOS · PREFERENCIAS · RECUPERACIÓN", body);
     }
 
-    async void ExportBackup()
+    async Task ExportBackupAsync()
     {
         var picker = new FileSavePicker
         {
@@ -69,7 +78,7 @@ public sealed partial class MainWindow
         }
     }
 
-    async void PreviewBackup()
+    async Task PreviewBackupAsync()
     {
         var picker = new FileOpenPicker();
         picker.FileTypeFilter.Add(".json");

@@ -223,7 +223,7 @@ internal sealed class MediaFeature : IDockWidget
         content.Children.Add(text);
         var tile = tiles.Tile(content, "Reproducci\u00f3n actual", openPanel, 158);
         var pauseGlyph = Ui.Glyph("\uE768", 14);
-        var pause = Ui.Button(pauseGlyph, "Pausar o reproducir", () => MediaCommand(0));
+        var pause = Ui.ButtonAsync(pauseGlyph, "Pausar o reproducir", () => MediaCommandAsync(0));
         pause.Width = 30;
         pause.Height = 36;
         pause.Padding = new Thickness(3);
@@ -278,7 +278,7 @@ internal sealed class MediaFeature : IDockWidget
         };
     }
 
-    async void MediaCommand(int command)
+    async Task MediaCommandAsync(int command)
     {
         var session = mediaSession;
         if (session == null)
@@ -301,7 +301,8 @@ internal sealed class MediaFeature : IDockWidget
             }
             await RefreshMediaAsync(true);
         }
-        catch
+        catch (Exception error)
+            when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
             panels.ShowMessage(
                 "Multimedia",
@@ -460,20 +461,22 @@ internal sealed class MediaFeature : IDockWidget
             UpdateTimeline();
             timelineUpdate = UpdateTimeline;
             var buttons = Ui.Stack(8, true);
-            var previous = Ui.Button(Ui.Glyph("\uE892", 18), "Pista anterior", () =>
-                MediaCommand(-1)
+            var previous = Ui.ButtonAsync(Ui.Glyph("\uE892", 18), "Pista anterior", () =>
+                MediaCommandAsync(-1)
             );
             previous.IsEnabled = mediaCanPrevious;
             buttons.Children.Add(previous);
-            var toggle = Ui.Button(
+            var toggle = Ui.ButtonAsync(
                 mediaPlaying ? "Pausar" : "Reproducir",
                 "Pausar o reproducir",
-                () => MediaCommand(0),
+                () => MediaCommandAsync(0),
                 true
             );
             toggle.IsEnabled = mediaCanToggle;
             buttons.Children.Add(toggle);
-            var next = Ui.Button(Ui.Glyph("\uE893", 18), "Pista siguiente", () => MediaCommand(1));
+            var next = Ui.ButtonAsync(Ui.Glyph("\uE893", 18), "Pista siguiente", () =>
+                MediaCommandAsync(1)
+            );
             next.IsEnabled = mediaCanNext;
             buttons.Children.Add(next);
             body.Children.Add(buttons);

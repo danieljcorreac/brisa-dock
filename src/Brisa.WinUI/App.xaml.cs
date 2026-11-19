@@ -21,18 +21,37 @@ public partial class App : Application
         }
         catch (Exception error) when (UiFailureBudget.IsRecoverable(error))
         {
-            BackgroundDiagnostics.Record("ui-button", error);
-            if (!uiFailures.Record())
-                return;
-            exiting = true;
-            try
-            {
-                window?.FlushBeforeUiFailureExit();
-            }
-            finally
-            {
-                Exit();
-            }
+            HandleUiActionFailure(error);
+        }
+    }
+
+    internal async Task RunUiActionAsync(Func<Task> action)
+    {
+        if (exiting)
+            return;
+        try
+        {
+            await action();
+        }
+        catch (Exception error) when (UiFailureBudget.IsRecoverable(error))
+        {
+            HandleUiActionFailure(error);
+        }
+    }
+
+    void HandleUiActionFailure(Exception error)
+    {
+        BackgroundDiagnostics.Record("ui-button", error);
+        if (exiting || !uiFailures.Record())
+            return;
+        exiting = true;
+        try
+        {
+            window?.FlushBeforeUiFailureExit();
+        }
+        finally
+        {
+            Exit();
         }
     }
 
