@@ -183,74 +183,58 @@ internal sealed partial class UsageService
         var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
         var body = Ui.Stack(12);
         string accent = id == WidgetIds.Claude ? "#EAB494" : "#A8DECE";
-        var state = snapshot.State switch
-        {
-            ConnectionState.Connected => "Conectado",
-            ConnectionState.Loading => "Consultando tu cuota…",
-            ConnectionState.Stale => "Lectura anterior",
-            ConnectionState.Error => "Revisar conexión",
-            ConnectionState.Unavailable => "Cuota no disponible",
-            _ => "Conecta tu plan",
-        };
+        static string Status(ConnectionState state) =>
+            state switch
+            {
+                ConnectionState.Connected => "Conectado",
+                ConnectionState.Loading => "Consultando tu cuota…",
+                ConnectionState.Stale => "Lectura anterior",
+                ConnectionState.Error => "Revisar conexión",
+                ConnectionState.Unavailable => "Cuota no disponible",
+                _ => "Conecta tu plan",
+            };
         var identity = Ui.Stack(10, true);
         identity.Children.Add(UsageLogo(id));
         var identityText = Ui.Stack(3);
         identityText.Children.Add(
             Ui.Text(id == WidgetIds.Claude ? "Claude" : "ChatGPT · Codex", 18, bold: true)
         );
-        identityText.Children.Add(Ui.Text(state, 12, Ui.Accent));
+        var stateLabel = Ui.Text(Status(snapshot.State), 12, Ui.Accent);
+        identityText.Children.Add(stateLabel);
         identity.Children.Add(identityText);
         body.Children.Add(identity);
-        if (snapshot.State != ConnectionState.Connected)
-            body.Children.Add(Ui.Text(snapshot.Message, 12, Ui.MutedColor));
+        var message = Ui.Text("", 12, Ui.MutedColor);
+        body.Children.Add(message);
         var quotas = Ui.Stack(18);
-        foreach (var window in snapshot.Windows)
+        var quotaCard = Ui.Card(quotas);
+        body.Children.Add(quotaCard);
+        var reading = Ui.Text("", 11, Ui.MutedColor);
+        body.Children.Add(reading);
+        var rows =
+            new List<(TextBlock Title, TextBlock Number, QuotaMeter Meter, TextBlock Reset)>();
+        void AddQuotaRow(QuotaWindow window, bool previousReading)
         {
             var card = Ui.Stack(8);
             var numbers = new Grid { ColumnSpacing = 12 };
             numbers.ColumnDefinitions.Add(new());
             numbers.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-            numbers.Children.Add(Ui.Text(QuotaShortLabel(window), 14, bold: true));
-            var number = Ui.Text($"{window.UsedPercent:0}%", 23, bold: true);
+            var title = Ui.Text("", 14, bold: true);
+            numbers.Children.Add(title);
+            var number = Ui.Text("", 23, bold: true);
             Grid.SetColumn(number, 1);
             numbers.Children.Add(number);
             card.Children.Add(numbers);
-            card.Children.Add(
-                new QuotaMeter(
-                    window.UsedPercent,
-                    6,
-                    snapshot.IsPreviousReading ? Ui.MutedColor : UsageInk(id, window.UsedPercent)
-                )
+            var meter = new QuotaMeter(
+                window.UsedPercent,
+                6,
+                previousReading ? Ui.MutedColor : UsageInk(id, window.UsedPercent)
             );
-            card.Children.Add(
-                Ui.Text(
-                    window.ResetsAt.HasValue
-                        ? (
-                            window.Expired(DateTimeOffset.Now)
-                                ? "Esta ventana ya venció. Actualiza para conocer la cuota."
-                                : "Se restablece "
-                                    + window.DisplayReset!.Value.LocalDateTime.ToString(
-                                        "ddd d MMM, HH:mm",
-                                        System.Globalization.CultureInfo.GetCultureInfo("es-ES")
-                                    )
-                        )
-                        : "Reinicio no facilitado por el proveedor",
-                    11,
-                    Ui.MutedColor
-                )
-            );
+            card.Children.Add(meter);
+            var reset = Ui.Text("", 11, Ui.MutedColor);
+            card.Children.Add(reset);
             quotas.Children.Add(card);
+            rows.Add((title, number, meter, reset));
         }
-        if (snapshot.Windows.Count > 0)
-            body.Children.Add(Ui.Card(quotas));
-        if (snapshot.UpdatedAt.HasValue)
-            body.Children.Add(
-                Ui.Text(
-                    $"{snapshot.Source}\nÚltima lectura: {snapshot.UpdatedAt.Value.LocalDateTime:dd/MM HH:mm:ss}",
-                    11,
-                    Ui.MutedColor
-                )
-            );
         var options = Ui.Stack(12);
         if (id == WidgetIds.Chatgpt)
         {
@@ -450,9 +434,10 @@ internal sealed partial class UsageService
             id == WidgetIds.Chatgpt
                 ? settings.CodexEnabled
                 : settings.ClaudeSource != ClaudeSource.Off;
+        Button? refresh = null;
         if (enabled)
         {
-            var refresh = Ui.Button(
+            refresh = Ui.Button(
                 id == WidgetIds.Claude
                 && !(settings.ClaudeSource == ClaudeSource.Desktop && settings.ClaudeDesktopDirect)
                     ? "Comprobar lectura"
@@ -479,12 +464,83 @@ internal sealed partial class UsageService
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
             }
         );
-        panels.ShowPage(
-            id,
-            id == WidgetIds.Claude ? "Tu plan de Claude" : "Tu plan de ChatGPT",
-            id == WidgetIds.Claude ? "CLAUDE · LÍMITES DEL PLAN" : "CHATGPT · CODEX",
-            body
+        panels.ShowLivePage(
+            new(
+                id,
+                id == WidgetIds.Claude ? "Tu plan de Claude" : "Tu plan de ChatGPT",
+                id == WidgetIds.Claude ? "CLAUDE · LÍMITES DEL PLAN" : "CHATGPT · CODEX",
+                body,
+                Update
+            )
         );
+
+        void Update()
+        {
+            bool currentlyEnabled =
+                id == WidgetIds.Chatgpt
+                    ? settings.CodexEnabled
+                    : settings.ClaudeSource != ClaudeSource.Off;
+            if (currentlyEnabled != enabled)
+            {
+                ShowUsage(id);
+                return;
+            }
+            var now = DateTimeOffset.Now;
+            var current = data[id].WithFreshness(now);
+            SetUsageText(stateLabel, Status(current.State));
+            SetUsageText(message, current.Message);
+            message.Visibility =
+                current.State == ConnectionState.Connected
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
+            while (rows.Count < current.Windows.Count)
+                AddQuotaRow(current.Windows[rows.Count], current.IsPreviousReading);
+            while (rows.Count > current.Windows.Count)
+            {
+                quotas.Children.RemoveAt(rows.Count - 1);
+                rows.RemoveAt(rows.Count - 1);
+            }
+            quotaCard.Visibility = rows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var (title, number, meter, reset) = rows[i];
+                var window = current.Windows[i];
+                SetUsageText(title, QuotaShortLabel(window));
+                SetUsageText(number, $"{window.UsedPercent:0}%");
+                meter.Set(
+                    window.UsedPercent,
+                    current.IsPreviousReading ? Ui.MutedColor : UsageInk(id, window.UsedPercent)
+                );
+                SetUsageText(
+                    reset,
+                    window.ResetsAt.HasValue
+                        ? window.Expired(now)
+                            ? "Esta ventana ya venció. Actualiza para conocer la cuota."
+                            : "Se restablece "
+                                + window.DisplayReset!.Value.LocalDateTime.ToString(
+                                    "ddd d MMM, HH:mm",
+                                    System.Globalization.CultureInfo.GetCultureInfo("es-ES")
+                                )
+                        : "Reinicio no facilitado por el proveedor"
+                );
+            }
+            reading.Visibility = current.UpdatedAt.HasValue
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            if (current.UpdatedAt is { } updated)
+                SetUsageText(
+                    reading,
+                    $"{current.Source}\nÚltima lectura: {updated.LocalDateTime:dd/MM HH:mm:ss}"
+                );
+            if (refresh != null)
+                refresh.IsEnabled = current.State != ConnectionState.Loading;
+        }
+    }
+
+    static void SetUsageText(TextBlock label, string value)
+    {
+        if (label.Text != value)
+            label.Text = value;
     }
 
     public void ShowClaudeDirectConsent()

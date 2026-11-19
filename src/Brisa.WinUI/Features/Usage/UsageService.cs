@@ -33,17 +33,11 @@ internal sealed partial class UsageService
         data.CodexLoading += () =>
         {
             work.Refresh();
-            if (panels.IsPageVisible(PageIds.Chatgpt))
-                ShowUsage(WidgetIds.Chatgpt);
         };
         data.ReadingsChanged += () =>
         {
             work.Refresh();
-            if (panels.IsPageVisible(PageIds.Claude))
-                ShowUsage(WidgetIds.Claude);
-            else if (panels.IsPageVisible(PageIds.Chatgpt))
-                ShowUsage(WidgetIds.Chatgpt);
-            else if (panels.IsPageVisible(PageIds.AiLimits))
+            if (panels.IsPageVisible(PageIds.AiLimits))
                 ShowAggregateUsage();
         };
     }
