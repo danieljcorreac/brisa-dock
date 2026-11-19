@@ -95,7 +95,7 @@ public sealed partial class MainWindow : Window
             }));
         // Reminders, session checkpoints and quota alerts are resident without tiles.
         tasksFeature = new(this, this, this, this, this, TimeProvider.System);
-        sessions = new(this, this, this, this, PersistSessionCheckpoint);
+        sessions = new(this, this, this, this, TimeProvider.System, PersistSessionCheckpoint);
         sessions.Restore();
         calendarFeature = new(this, this, this, this, this, TimeProvider.System);
         usageFeature = new(this, this, this, this, this, this, store.DirectoryPath);
