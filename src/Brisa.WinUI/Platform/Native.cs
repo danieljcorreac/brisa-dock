@@ -81,7 +81,7 @@ internal static class Native
         presenter.IsAlwaysOnTop = !topmost;
         presenter.IsAlwaysOnTop = topmost;
         bool changed = SetWindowPos(hwnd, topmost ? new nint(-1) : new nint(-2), 0, 0, 0, 0, 0x13);
-        if (Environment.GetCommandLineArgs().Contains("--diagnostics"))
+        if (LaunchOptions.Current.Diagnostics)
             System.IO.File.WriteAllText(
                 System.IO.Path.Combine(AppContext.BaseDirectory, "brisa-zorder-diagnostics.json"),
                 System.Text.Json.JsonSerializer.Serialize(

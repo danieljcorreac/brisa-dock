@@ -19,7 +19,7 @@ public sealed partial class MainWindow
             || checkingRelease
             || closing
             || DateTimeOffset.UtcNow - updateStartup < TimeSpan.FromSeconds(30)
-            || Environment.GetCommandLineArgs().Contains("--check-visual")
+            || LaunchOptions.Current.CheckVisual
             || !File.Exists(Path.Combine(AppContext.BaseDirectory, "brisa-install.json"))
         )
             return;

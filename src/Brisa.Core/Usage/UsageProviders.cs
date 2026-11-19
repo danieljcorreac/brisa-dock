@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json;
 
 namespace Brisa.Core;
@@ -48,6 +49,10 @@ public sealed class ClaudeFileProvider(string directory) : IUsageProvider
 /// <summary>Only uses the documented account/rateLimits/read API; never starts an agent turn.</summary>
 public sealed class CodexUsageProvider(string? configuredExecutable = null) : IUsageProvider
 {
+    static readonly string clientVersion = typeof(CodexUsageProvider)
+        .Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
+        .InformationalVersion;
+
     public string Id => "chatgpt";
 
     public static string? FindExecutable(string? configured = null)
@@ -149,7 +154,7 @@ public sealed class CodexUsageProvider(string? configuredExecutable = null) : IU
                         {
                             name = "brisa_dock",
                             title = "Brisa Dock",
-                            version = "0.2.0",
+                            version = clientVersion,
                         },
                     },
                 }

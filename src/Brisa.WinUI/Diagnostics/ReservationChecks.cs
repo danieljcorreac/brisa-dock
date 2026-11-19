@@ -3,7 +3,7 @@ using Windows.Graphics;
 
 namespace Brisa.WinUI;
 
-public partial class App
+internal sealed partial class StartupDiagnostics
 {
     async void CheckReservation()
     {
@@ -115,7 +115,7 @@ public partial class App
                     new System.Text.Json.JsonSerializerOptions { WriteIndented = true }
                 )
             );
-            Exit();
+            exit();
         }
     }
 }

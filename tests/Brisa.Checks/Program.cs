@@ -85,7 +85,17 @@ if (args.Contains("app-server"))
         var root = request.RootElement;
         string? method = root.GetProperty("method").GetString();
         if (method == "initialize")
+        {
+            if (
+                Environment.GetEnvironmentVariable("BRISA_TEST_CODEX_VERSION") is { } expected
+                && root.GetProperty("params")
+                    .GetProperty("clientInfo")
+                    .GetProperty("version")
+                    .GetString() != expected
+            )
+                return 3;
             Console.WriteLine("{\"id\":1,\"result\":{}}");
+        }
         else if (method == "initialized")
             initialized = true;
         else if (method == "account/rateLimits/read" && initialized)
@@ -2132,6 +2142,33 @@ if (OperatingSystem.IsWindows())
             && throughProtocol.Windows[0].UsedPercent == 37,
         "Codex stdio initialize/initialized/account read protocol against isolated fake process"
     );
+    const string versionFixture = "BRISA_TEST_CODEX_VERSION";
+    var previousVersionFixture = Environment.GetEnvironmentVariable(versionFixture);
+    try
+    {
+        Environment.SetEnvironmentVariable(
+            versionFixture,
+            typeof(CodexUsageProvider)
+                .Assembly.GetCustomAttributes(
+                    typeof(System.Reflection.AssemblyInformationalVersionAttribute),
+                    false
+                )
+                .Cast<System.Reflection.AssemblyInformationalVersionAttribute>()
+                .Single()
+                .InformationalVersion
+        );
+        var versioned = await new CodexUsageProvider(Environment.ProcessPath).RefreshAsync(
+            CancellationToken.None
+        );
+        Check(
+            versioned.State == ConnectionState.Connected,
+            "Codex initialize sends the Brisa assembly version to the isolated process"
+        );
+    }
+    finally
+    {
+        Environment.SetEnvironmentVariable(versionFixture, previousVersionFixture);
+    }
 }
 
 Check(

@@ -76,10 +76,7 @@ public sealed partial class MainWindow
             contrast = false;
         animations = ContrastColors.AnimationsEnabled;
         contrast = ContrastColors.Enabled;
-        if (
-            Environment.GetCommandLineArgs().Contains("--check-visual")
-            && Environment.GetCommandLineArgs().Contains("--review-contrast")
-        )
+        if (LaunchOptions.Current.CheckVisual && LaunchOptions.Current.Has("--review-contrast"))
             contrast = true;
         var mode = AccessibilityPolicy.Resolve(
             settings.ReducedMotion,

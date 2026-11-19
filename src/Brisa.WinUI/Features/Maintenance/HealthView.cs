@@ -7,9 +7,7 @@ namespace Brisa.WinUI;
 public sealed partial class MainWindow
 {
     DateTimeOffset lastEnduranceSample;
-    readonly bool endurance =
-        Environment.GetCommandLineArgs().Contains("--check-visual")
-        && Environment.GetCommandLineArgs().Contains("--endurance");
+    readonly bool endurance = LaunchOptions.Current.Endurance;
 
     void SampleEndurance()
     {

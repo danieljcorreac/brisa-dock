@@ -299,7 +299,7 @@ public sealed partial class MainWindow
                             .TrimEnd(Path.DirectorySeparatorChar),
                         ProcessId = Environment.ProcessId,
                         StartTicks = own.StartTime.ToUniversalTime().Ticks,
-                        Qa = Environment.GetCommandLineArgs().Contains("--check-visual"),
+                        Qa = LaunchOptions.Current.CheckVisual,
                     }
                 )
             );

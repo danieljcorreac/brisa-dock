@@ -5,7 +5,7 @@ using Windows.Graphics;
 
 namespace Brisa.WinUI;
 
-public partial class App
+internal sealed partial class StartupDiagnostics
 {
     async void CheckTrayPlacement(bool review)
     {
@@ -21,7 +21,7 @@ public partial class App
             cleaned = true;
             integration?.Dispose();
             owner?.Close();
-            Exit();
+            exit();
         }
         try
         {

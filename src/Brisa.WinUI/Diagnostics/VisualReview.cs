@@ -7,20 +7,20 @@ public sealed partial class MainWindow
 {
     void OpenReviewPage()
     {
-        var args = Environment.GetCommandLineArgs();
-        if (!args.Contains("--check-visual"))
+        var options = LaunchOptions.Current;
+        if (!options.CheckVisual)
             return;
         Action? page =
-            args.Contains("--review-appearance") ? ShowAppearance
-            : args.Contains("--review-claude") ? () => ShowUsage("claude")
-            : args.Contains("--review-backups") ? ShowBackupSettings
-            : args.Contains("--review-app-manager") ? ShowAppsManager
-            : args.Contains("--review-apps") ? ShowInstalledApps
-            : args.Contains("--review-app-windows") ? ReviewAppWindow
-            : args.Contains("--review-windows") ? ShowWindowsSettings
-            : args.Contains("--review-accessibility") ? ShowAccessibilityPreferences
-            : args.Contains("--review-installation") ? ShowInstallation
-            : args.Contains("--review-health") ? ShowHealth
+            options.Has("--review-appearance") ? ShowAppearance
+            : options.Has("--review-claude") ? () => ShowUsage("claude")
+            : options.Has("--review-backups") ? ShowBackupSettings
+            : options.Has("--review-app-manager") ? ShowAppsManager
+            : options.Has("--review-apps") ? ShowInstalledApps
+            : options.Has("--review-app-windows") ? ReviewAppWindow
+            : options.Has("--review-windows") ? ShowWindowsSettings
+            : options.Has("--review-accessibility") ? ShowAccessibilityPreferences
+            : options.Has("--review-installation") ? ShowInstallation
+            : options.Has("--review-health") ? ShowHealth
             : null;
         if (page != null)
             DispatcherQueue.TryEnqueue(() => page());
@@ -29,7 +29,7 @@ public sealed partial class MainWindow
     // Isolated manual QA only: never reachable in the normal application.
     async void ReviewAppWindow()
     {
-        if (!Environment.GetCommandLineArgs().Contains("--check-visual"))
+        if (!LaunchOptions.Current.CheckVisual)
             return;
         var shortcut = settings.Apps.FirstOrDefault();
         if (shortcut == null)
@@ -44,9 +44,7 @@ public sealed partial class MainWindow
 
     int reviewIndex = -1;
     Action[]? reviewPages;
-    bool ReviewFixtures =>
-        Environment.GetCommandLineArgs().Contains("--check-visual")
-        && Environment.GetCommandLineArgs().Contains("--review-fixtures");
+    bool ReviewFixtures => LaunchOptions.Current.ReviewFixtures;
 
     void SetReviewQuotas()
     {
@@ -73,10 +71,10 @@ public sealed partial class MainWindow
             now,
             [new("5 h", 35, now.AddHours(2), 300), new("Semana", 100, now.AddDays(3), 10080)]
         );
-        var reviewArgs = Environment.GetCommandLineArgs();
-        if (reviewArgs.Contains("--review-docs"))
+        var options = LaunchOptions.Current;
+        if (options.Has("--review-docs"))
         {
-            settings.Theme = reviewArgs.Contains("--review-light") ? "light" : "glass";
+            settings.Theme = options.Has("--review-light") ? "light" : "glass";
             settings.Material = "solid";
             settings.Scale = 1;
             settings.IconSize = 30;
@@ -113,16 +111,16 @@ public sealed partial class MainWindow
             settings.Notes = [new("demo-note", "Ideas, notas y pequeños recordatorios.", now)];
             ApplyPreferences();
         }
-        if (reviewArgs.Contains("--review-usage-error"))
+        if (options.Has("--review-usage-error"))
             usage["claude"] = usage["claude"] with
             {
                 State = ConnectionState.Error,
                 Message =
                     "Fallo de conexión simulado. Se conserva la última lectura, sin actualizar.",
             };
-        if (reviewArgs.Contains("--review-usage-expired"))
+        if (options.Has("--review-usage-expired"))
             usage["claude"] = usage["claude"] with { UpdatedAt = now.AddMinutes(-20) };
-        if (reviewArgs.Contains("--review-usage-empty"))
+        if (options.Has("--review-usage-empty"))
             usage["claude"] = new(
                 "claude",
                 ConnectionState.Unavailable,

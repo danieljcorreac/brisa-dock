@@ -36,7 +36,7 @@ internal static class WindowDiagnostics
     )
     {
         if (
-            !Environment.GetCommandLineArgs().Contains("--diagnostics")
+            !LaunchOptions.Current.Diagnostics
             || DateTimeOffset.Now - last < TimeSpan.FromSeconds(2)
         )
             return;

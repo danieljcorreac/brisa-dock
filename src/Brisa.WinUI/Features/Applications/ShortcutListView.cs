@@ -385,7 +385,7 @@ public sealed partial class MainWindow
         }
         void Trace(string stage, string result)
         {
-            if (!Environment.GetCommandLineArgs().Contains("--diagnostics"))
+            if (!LaunchOptions.Current.Diagnostics)
                 return;
             try
             {

@@ -171,7 +171,7 @@ internal sealed class WindowThumbnail : Grid
             );
         }
         var fit = WindowPreviewLayout.Fit(size.Width, size.Height, slot, visible);
-        if (viewportChanged && Environment.GetCommandLineArgs().Contains("--diagnostics"))
+        if (viewportChanged && LaunchOptions.Current.Diagnostics)
             try
             {
                 File.WriteAllText(
@@ -214,7 +214,7 @@ internal sealed class WindowThumbnail : Grid
             };
         int result = DwmUpdateThumbnailProperties(thumbnail, ref props);
         bool success = result == 0;
-        if (Environment.GetCommandLineArgs().Contains("--diagnostics"))
+        if (LaunchOptions.Current.Diagnostics)
             try
             {
                 File.WriteAllText(
