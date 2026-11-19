@@ -24,7 +24,6 @@ public sealed partial class MainWindow : Window
     readonly DockSettings settings;
     readonly SystemStats stats = new();
     readonly StackPanel row = Ui.Stack(4, true);
-    readonly Dictionary<string, Action> updates = [];
     readonly WidgetRegistry widgets;
     readonly Dictionary<string, UsageSnapshot> usage = [];
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -48,7 +47,7 @@ public sealed partial class MainWindow : Window
 
     public MainWindow(string? dataDirectory = null)
     {
-        widgets = new(definition => new LegacyWidget(this, definition));
+        widgets = new();
         InitializeComponent();
         Title = "Brisa Dock";
         Native.SetAppIcon(this);
@@ -302,7 +301,6 @@ public sealed partial class MainWindow : Window
         pinnedTargets.Clear();
         appMotionTargets.Clear();
         row.Children.Clear();
-        updates.Clear();
         widgets.BeginRebuild();
         appIndicators.Clear();
         editTargets.Clear();
@@ -504,13 +502,6 @@ public sealed partial class MainWindow : Window
         return button;
     }
 
-    FrameworkElement BuildWidget(WidgetDefinition d)
-    {
-        if (d.Id == WidgetIds.Apps)
-            return BuildApps();
-        throw new InvalidOperationException($"No tile registered for {d.Id}.");
-    }
-
     async Task LoadIconAsync(Grid holder, string target, double? size = null)
     {
         try
@@ -621,26 +612,7 @@ public sealed partial class MainWindow : Window
     {
         if (closing)
             return;
-        title = id switch
-        {
-            PageIds.System => "Sistema",
-            PageIds.Tasks => "Tareas",
-            PageIds.Calendar => "Calendario",
-            PageIds.Timer => "Temporizador",
-            PageIds.Stopwatch => "Cronómetro",
-            PageIds.Focus => "Foco",
-            PageIds.Weather => "Tiempo",
-            PageIds.Music => "Reproducción",
-            PageIds.Sound => "Sonido",
-            PageIds.Notes => "Notas",
-            PageIds.Battery => "Batería",
-            PageIds.WorldTime => "Hora mundial",
-            PageIds.Storage => "Almacenamiento",
-            PageIds.Network => "Red",
-            PageIds.Search => "Buscar",
-            PageIds.RecycleBin => "Papelera",
-            _ => title,
-        };
+        title = PageIds.DisplayTitle(id, title);
         livePanelUpdate = null;
         if (panel == null)
         {

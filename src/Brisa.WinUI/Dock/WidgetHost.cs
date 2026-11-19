@@ -29,24 +29,4 @@ public sealed partial class MainWindow : IDockHost
 
     bool IDockHost.Notify(string title, string message) =>
         windowsIntegration?.Notify(title, message) == true;
-
-    sealed class LegacyWidget(MainWindow window, WidgetDefinition definition) : IDockWidget
-    {
-        public string Id => definition.Id;
-
-        public FrameworkElement BuildTile() => window.BuildWidget(definition);
-
-        public void Tick(DateTimeOffset now)
-        {
-            if (window.updates.TryGetValue(Id, out var update))
-                update();
-        }
-
-        public void OpenPanel() =>
-            throw new NotSupportedException(
-                "Legacy widgets open panels through their tile handlers."
-            );
-
-        public void Dispose() { }
-    }
 }

@@ -25,8 +25,7 @@ internal interface IDockHost
     bool Closing { get; }
 }
 
-internal sealed class WidgetRegistry(Func<WidgetDefinition, IDockWidget> legacyFactory)
-    : IDisposable
+internal sealed class WidgetRegistry : IDisposable
 {
     readonly Dictionary<string, Func<IDockWidget>> factories = new(StringComparer.Ordinal);
     readonly Dictionary<string, IDockWidget> instances = new(StringComparer.Ordinal);
@@ -42,7 +41,9 @@ internal sealed class WidgetRegistry(Func<WidgetDefinition, IDockWidget> legacyF
         {
             widget = factories.TryGetValue(definition.Id, out var factory)
                 ? factory()
-                : legacyFactory(definition);
+                : throw new InvalidOperationException(
+                    $"No factory registered for widget '{definition.Id}'."
+                );
             instances.Add(definition.Id, widget);
         }
         active.Add(widget);

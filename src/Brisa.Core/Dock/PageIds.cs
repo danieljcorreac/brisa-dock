@@ -55,4 +55,26 @@ public static class PageIds
     public const string Claude = WidgetIds.Claude;
     public const string Chatgpt = WidgetIds.Chatgpt;
     public const string AiLimits = WidgetIds.AiLimits;
+
+    public static string DisplayTitle(string id, string title) =>
+        id switch
+        {
+            System => "Sistema",
+            Tasks => "Tareas",
+            Calendar => "Calendario",
+            Timer => "Temporizador",
+            Stopwatch => "Cronómetro",
+            Focus => "Foco",
+            Weather => "Tiempo",
+            Music => "Reproducción",
+            Sound => "Sonido",
+            Notes => "Notas",
+            Battery => "Batería",
+            WorldTime => "Hora mundial",
+            Storage => "Almacenamiento",
+            Network => "Red",
+            Search => "Buscar",
+            RecycleBin => "Papelera",
+            _ => title,
+        };
 }
