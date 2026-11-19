@@ -545,12 +545,6 @@ public sealed partial class MainWindow : Window
             weatherFace.Children.Add(value);
             face.Children.Add(weatherFace);
         }
-        else if (d.Id == WidgetIds.Sound)
-        {
-            var glyph = Ui.Glyph(d.Glyph, 23);
-            glyph.HorizontalAlignment = HorizontalAlignment.Center;
-            face.Children.Add(glyph);
-        }
         else
             face.Children.Add(value);
         QuotaMeter? taskProgress = null;
@@ -564,24 +558,11 @@ public sealed partial class MainWindow : Window
             };
             face.Children.Add(taskProgress);
         }
-        QuotaMeter? batteryProgress = null;
-        if (d.Id == WidgetIds.Battery)
-        {
-            batteryProgress = new QuotaMeter(0, 3, Ui.Accent)
-            {
-                Width = d.Width - 26,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            face.Children.Add(batteryProgress);
-        }
         stack.Children.Add(face);
         stack.Children.Add(caption);
         Action action = d.Id switch
         {
             WidgetIds.Tasks => ShowTasks,
-            WidgetIds.Battery => ShowBattery,
-            WidgetIds.Sound => ShowSound,
             WidgetIds.Notes => ShowNotes,
             WidgetIds.Focus => ShowFocus,
             WidgetIds.Music => ShowMusic,
@@ -592,24 +573,6 @@ public sealed partial class MainWindow : Window
         {
             switch (d.Id)
             {
-                case WidgetIds.Battery:
-                    value.Text = stats.Battery is byte b ? $"{b}%" : "—";
-                    caption.Text =
-                        stats.Charging ? "CARGANDO"
-                        : stats.Plugged ? "CORRIENTE"
-                        : "ENERGÍA";
-                    batteryProgress!.Visibility = stats.Battery.HasValue
-                        ? Visibility.Visible
-                        : Visibility.Collapsed;
-                    batteryProgress.Set(
-                        stats.Battery ?? 0,
-                        stats.Battery < 20
-                            ? Ui.Light
-                                ? "#A53E32"
-                                : "#F2A995"
-                            : Ui.Accent
-                    );
-                    break;
                 case WidgetIds.Tasks:
                     int total = settings.Tasks.Count(t => !t.Archived),
                         done = settings.Tasks.Count(t => !t.Archived && t.Done);

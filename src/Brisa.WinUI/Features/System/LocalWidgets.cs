@@ -53,87 +53,12 @@ public sealed partial class MainWindow
         {
             WidgetIds.Timer => ShowTimer,
             WidgetIds.Stopwatch => ShowStopwatch,
-            WidgetIds.Storage => ShowStorage,
-            WidgetIds.Network => ShowNetwork,
-            WidgetIds.RecycleBin => ShowRecycleBin,
-            WidgetIds.Cpu or WidgetIds.Ram => ShowSystem,
             _ => null,
         };
         if (action == null)
             return null;
-        var stack = Ui.Stack(2);
-        stack.Width = d.Width - 12;
-        stack.HorizontalAlignment = HorizontalAlignment.Center;
-        var face = new Grid { Height = 34 };
-        stack.Children.Add(face);
-        var value = Ui.Text("", 18, bold: true);
-        value.TextWrapping = TextWrapping.NoWrap;
-        value.TextAlignment = TextAlignment.Center;
-        value.HorizontalAlignment = HorizontalAlignment.Center;
-        var caption = Ui.Text(d.Name.ToUpperInvariant(), 10, Ui.MutedColor);
-        caption.TextWrapping = TextWrapping.NoWrap;
-        caption.Height = 14;
-        caption.TextAlignment = TextAlignment.Center;
-        caption.HorizontalAlignment = HorizontalAlignment.Center;
-        caption.MaxWidth = d.Width - 12;
-        caption.TextTrimming = TextTrimming.CharacterEllipsis;
-        QuotaMeter? progress = null;
-        Polyline? graph = null;
-        ProgressRing? ring = null;
-        if (d.Id == WidgetIds.RecycleBin)
-            face.Children.Add(Ui.Glyph(d.Glyph, 23));
-        else if (d.Id is WidgetIds.Cpu or WidgetIds.Ram)
+        var result = BuildMetricTile(d, action, MetricShape.Plain, (value, caption, _, _, _, _) =>
         {
-            var grid = new Grid
-            {
-                Width = 34,
-                Height = 34,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            ring = new ProgressRing
-            {
-                Width = 34,
-                Height = 34,
-                IsIndeterminate = false,
-                Value = 0,
-                Foreground = Ui.Brush(Ui.Light ? "#467C6C" : "#B8E5D4"),
-            };
-            grid.Children.Add(ring);
-            value.FontSize = 11;
-            value.HorizontalAlignment = HorizontalAlignment.Center;
-            grid.Children.Add(value);
-            face.Children.Add(grid);
-        }
-        else
-            face.Children.Add(value);
-        stack.Children.Add(caption);
-        if (d.Id == WidgetIds.Storage)
-        {
-            progress = new QuotaMeter(0, 3, Ui.Light ? "#467C6C" : "#B8E5D4")
-            {
-                Width = d.Width - 24,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            face.Children.Add(progress);
-        }
-        if (d.Id == WidgetIds.Network)
-        {
-            graph = new Polyline
-            {
-                Width = 95,
-                Height = 8,
-                Stroke = Ui.Brush(Ui.Light ? "#467C6C" : "#B8E5D4"),
-                StrokeThickness = 1.3,
-            };
-            graph.VerticalAlignment = VerticalAlignment.Bottom;
-            graph.HorizontalAlignment = HorizontalAlignment.Center;
-            face.Children.Add(graph);
-        }
-        var bin = d.Id == WidgetIds.RecycleBin ? DesktopUtilities.RecycleBin() : null;
-        updates[d.Id] = () =>
-        {
-            var now = DateTime.Now;
             switch (d.Id)
             {
                 case WidgetIds.Timer:
@@ -146,61 +71,10 @@ public sealed partial class MainWindow
                     value.Text = DurationText(chronometer.Elapsed);
                     caption.Text = chronometer.IsRunning ? "CRONOMETRANDO" : "CRONÓMETRO";
                     break;
-                case WidgetIds.Storage:
-                    var drive = ReadStorage();
-                    value.Text =
-                        drive == null ? "—" : $"{drive.AvailableFreeSpace / 1073741824d:0} GB";
-                    caption.Text =
-                        drive == null ? "SIN UNIDAD" : "LIBRES · " + drive.Name.TrimEnd('\\');
-                    progress!.Visibility =
-                        drive == null ? Visibility.Collapsed : Visibility.Visible;
-                    progress.Set(
-                        drive == null
-                            ? 0
-                            : (drive.TotalSize - drive.AvailableFreeSpace)
-                                * 100d
-                                / Math.Max(1, drive.TotalSize),
-                        Ui.Light ? "#467C6C" : "#B8E5D4"
-                    );
-                    break;
-                case WidgetIds.Network:
-                    value.Text = "↓ " + LocalMetrics.Rate(localMetrics.Download);
-                    value.FontSize = 12;
-                    caption.Text = "↑ " + LocalMetrics.Rate(localMetrics.Upload);
-                    if (graph != null)
-                    {
-                        var samples = localMetrics.DownloadHistory.ToArray();
-                        double peak = Math.Max(1, samples.DefaultIfEmpty(1).Max());
-                        var points = new PointCollection();
-                        for (int i = 0; i < samples.Length; i++)
-                            points.Add(
-                                new Point(
-                                    i * 95d / Math.Max(1, samples.Length - 1),
-                                    8 - 7 * samples[i] / peak
-                                )
-                            );
-                        graph.Points = points;
-                    }
-                    break;
-                case WidgetIds.RecycleBin:
-                    caption.Text = bin.HasValue
-                        ? bin.Value.Items.ToString("N0", CultureInfo.GetCultureInfo("es-ES"))
-                        : "PAPELERA";
-                    break;
-                case WidgetIds.Cpu:
-                    value.Text = $"{stats.Cpu:0}%";
-                    ring!.Value = stats.Cpu;
-                    break;
-                case WidgetIds.Ram:
-                    value.Text = $"{stats.MemoryPercent:0}%";
-                    ring!.Value = stats.MemoryPercent;
-                    break;
             }
-        };
-        var tile = Tile(stack, d.Name, action, d.Width);
-        if (d.Id is WidgetIds.Cpu or WidgetIds.Ram)
-            tile.Padding = new Thickness(3);
-        return tile;
+        });
+        updates[d.Id] = result.Update!;
+        return result.Tile;
     }
 
     void TickLocalWidgets()

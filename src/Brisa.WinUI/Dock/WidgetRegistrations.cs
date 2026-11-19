@@ -8,6 +8,28 @@ public sealed partial class MainWindow
     {
         widgets.Register(WidgetIds.System, () => new SystemWidget(this, stats, ShowSystem));
 
+        widgets.Register(WidgetIds.Cpu, () =>
+            new TileWidget(WidgetIds.Cpu, BuildCpuTile, ShowSystem)
+        );
+        widgets.Register(WidgetIds.Ram, () =>
+            new TileWidget(WidgetIds.Ram, BuildRamTile, ShowSystem)
+        );
+        widgets.Register(WidgetIds.Battery, () =>
+            new TileWidget(WidgetIds.Battery, BuildBatteryTile, ShowBattery)
+        );
+        widgets.Register(WidgetIds.Storage, () =>
+            new TileWidget(WidgetIds.Storage, BuildStorageTile, ShowStorage)
+        );
+        widgets.Register(WidgetIds.Network, () =>
+            new TileWidget(WidgetIds.Network, BuildNetworkTile, ShowNetwork)
+        );
+        widgets.Register(WidgetIds.RecycleBin, () =>
+            new TileWidget(WidgetIds.RecycleBin, BuildRecycleBinTile, ShowRecycleBin)
+        );
+        widgets.Register(WidgetIds.Sound, () =>
+            new TileWidget(WidgetIds.Sound, BuildSoundTile, ShowSound)
+        );
+
         void Register(
             string id,
             Action open,

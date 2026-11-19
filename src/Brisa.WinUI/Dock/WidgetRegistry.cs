@@ -55,6 +55,12 @@ internal sealed class WidgetRegistry(Func<WidgetDefinition, IDockWidget> legacyF
             widget.Tick(now);
     }
 
+    public void Refresh(string id)
+    {
+        if (instances.TryGetValue(id, out var widget) && active.Contains(widget))
+            widget.Tick(DateTimeOffset.Now);
+    }
+
     public void Dispose()
     {
         foreach (var widget in instances.Values)
