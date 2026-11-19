@@ -54,6 +54,7 @@ public sealed partial class MainWindow : Window
         Native.SetAppIcon(this);
         store = new(dataDirectory ?? System.IO.Path.Combine(AppContext.BaseDirectory, "data"));
         settings = store.Load();
+        RegisterSimpleWidgets();
         ApplyPreferences();
         weather = settings.WeatherCache?.Reading;
         countdown.Set(
@@ -580,7 +581,6 @@ public sealed partial class MainWindow : Window
         stack.Children.Add(caption);
         Action action = d.Id switch
         {
-            WidgetIds.Clock => ShowCalendar,
             WidgetIds.Tasks => ShowTasks,
             WidgetIds.System => ShowSystem,
             WidgetIds.Battery => ShowBattery,
@@ -595,17 +595,6 @@ public sealed partial class MainWindow : Window
         {
             switch (d.Id)
             {
-                case WidgetIds.Clock:
-                    value.FontSize = settings.Clock12Hour && settings.ClockSeconds ? 13 : 16;
-                    value.Text = DateTime.Now.ToString(
-                        settings.Clock12Hour
-                            ? (settings.ClockSeconds ? "hh:mm:ss tt" : "hh:mm tt")
-                            : (settings.ClockSeconds ? "HH:mm:ss" : "HH:mm")
-                    );
-                    caption.Text = DateTime
-                        .Now.ToString("ddd d MMM", CultureInfo.GetCultureInfo("es-ES"))
-                        .ToUpperInvariant();
-                    break;
                 case WidgetIds.System:
                     value.Text = $"{stats.Cpu:0}%   {stats.MemoryPercent:0}%";
                     caption.Text = "CPU         RAM";

@@ -53,25 +53,9 @@ public sealed partial class MainWindow
         {
             WidgetIds.Timer => ShowTimer,
             WidgetIds.Stopwatch => ShowStopwatch,
-            WidgetIds.DayProgress or WidgetIds.MonthProgress or WidgetIds.YearProgress => () =>
-                ShowProgress(d.Id),
-            WidgetIds.Date or WidgetIds.DayNumber => ShowCalendar,
-            WidgetIds.WorldTime => ShowWorldTime,
             WidgetIds.Storage => ShowStorage,
             WidgetIds.Network => ShowNetwork,
-            WidgetIds.Search => ShowSearch,
             WidgetIds.RecycleBin => ShowRecycleBin,
-            WidgetIds.Keyboard => () =>
-            {
-                try
-                {
-                    DesktopUtilities.Keyboard();
-                }
-                catch
-                {
-                    ShowMessage("Teclado", "Windows no ha permitido abrir el teclado en pantalla.");
-                }
-            },
             WidgetIds.Cpu or WidgetIds.Ram => ShowSystem,
             _ => null,
         };
@@ -96,7 +80,7 @@ public sealed partial class MainWindow
         QuotaMeter? progress = null;
         Polyline? graph = null;
         ProgressRing? ring = null;
-        if (d.Id is WidgetIds.Search or WidgetIds.Keyboard or WidgetIds.RecycleBin)
+        if (d.Id == WidgetIds.RecycleBin)
             face.Children.Add(Ui.Glyph(d.Glyph, 23));
         else if (d.Id is WidgetIds.Cpu or WidgetIds.Ram)
         {
@@ -123,7 +107,7 @@ public sealed partial class MainWindow
         else
             face.Children.Add(value);
         stack.Children.Add(caption);
-        if (d.Id.EndsWith("-progress") || d.Id == WidgetIds.Storage)
+        if (d.Id == WidgetIds.Storage)
         {
             progress = new QuotaMeter(0, 3, Ui.Light ? "#467C6C" : "#B8E5D4")
             {
@@ -161,45 +145,6 @@ public sealed partial class MainWindow
                 case WidgetIds.Stopwatch:
                     value.Text = DurationText(chronometer.Elapsed);
                     caption.Text = chronometer.IsRunning ? "CRONOMETRANDO" : "CRONÓMETRO";
-                    break;
-                case WidgetIds.DayProgress:
-                case WidgetIds.MonthProgress:
-                case WidgetIds.YearProgress:
-                    double percent =
-                        d.Id == WidgetIds.DayProgress ? CalendarProgress.Day(now)
-                        : d.Id == WidgetIds.MonthProgress ? CalendarProgress.Month(now)
-                        : CalendarProgress.Year(now);
-                    value.Text = $"{percent:0.0}%";
-                    progress!.Set(percent, Ui.Light ? "#467C6C" : "#B8E5D4");
-                    caption.Text =
-                        d.Id == WidgetIds.DayProgress ? "DEL DÍA"
-                        : d.Id == WidgetIds.MonthProgress ? "DEL MES"
-                        : "DEL AÑO";
-                    break;
-                case WidgetIds.Date:
-                    value.Text = now.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("es-ES"));
-                    value.FontSize = 13;
-                    caption.Text = now.ToString("dddd", CultureInfo.GetCultureInfo("es-ES"))
-                        .ToUpperInvariant();
-                    break;
-                case WidgetIds.DayNumber:
-                    value.Text = now.Day.ToString();
-                    value.FontSize = 24;
-                    caption.Text = now.ToString("MMM", CultureInfo.GetCultureInfo("es-ES"))
-                        .ToUpperInvariant();
-                    break;
-                case WidgetIds.WorldTime:
-                    var world = WorldNow();
-                    value.Text = world.ToString(
-                        settings.Clock12Hour
-                            ? (settings.ClockSeconds ? "hh:mm:ss tt" : "hh:mm tt")
-                            : (settings.ClockSeconds ? "HH:mm:ss" : "HH:mm")
-                    );
-                    value.FontSize = settings.ClockSeconds ? 13 : 16;
-                    caption.Text =
-                        "UTC"
-                        + (world.Offset < TimeSpan.Zero ? "−" : "+")
-                        + world.Offset.Duration().ToString(@"hh\:mm");
                     break;
                 case WidgetIds.Storage:
                     var drive = ReadStorage();
@@ -249,12 +194,6 @@ public sealed partial class MainWindow
                 case WidgetIds.Ram:
                     value.Text = $"{stats.MemoryPercent:0}%";
                     ring!.Value = stats.MemoryPercent;
-                    break;
-                case WidgetIds.Keyboard:
-                    caption.Text = "TECLADO";
-                    break;
-                case WidgetIds.Search:
-                    caption.Text = "BUSCAR";
                     break;
             }
         };
