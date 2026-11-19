@@ -13,7 +13,7 @@ See [layout](LAYOUT.md) for the feature directories and generated files.
 
 `SettingsStore` owns local persistence. `SettingsSaveQueue` receives serialized snapshots on the UI thread, coalesces writes off that thread, and flushes before close, lifecycle checkpoints, backup operations and maintenance. `SettingsBackup` validates portable backups and preserves the installation's connections during restore. Updates and rollback handle application payloads separately from user data.
 
-`WidgetRegistrations` composes `IDockWidget` tile factories over `IDockHost` and the existing feature views. `WidgetRegistry` tracks the active tiles and dispatches their updates; `MainWindow` owns window geometry, editing and panel navigation. Shared features such as the calendar are independent of whether their tile is visible. Running-window refreshes replace only the applications tile and remeasure the dock.
+`WidgetRegistrations` composes `IDockWidget` tile factories over `IDockHost`. `WidgetRegistry` tracks active tiles and applies cadence only to scheduled updates; explicit refreshes run immediately. System metrics, weather, media, sound, tasks, notes, sessions, the calendar, quota usage and the application library have separate feature owners. Calendar navigation and productivity sessions outlive tile visibility. `MainWindow` owns window geometry, editing, panel navigation and dock-integrated application interactions. Running-window refreshes replace only the applications tile and remeasure the dock.
 
 `Ui`, `QuotaMeter` and `PanelAnchor` centralize presentation and navigation positioning. Background sources cannot duplicate in-flight work; usage providers have separate polling budgets. Old snapshots never become invented zero-percent readings.
 

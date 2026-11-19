@@ -25,7 +25,7 @@ Update and deployment checks default to `artifacts/build`; pass `-SourceDirector
 
 Codex protocol checks use the check executable as a simulated service. They need no account and never start conversations. Claude failures use fictitious credentials and an in-process HTTP handler.
 
-`dotnet test` uses the .NET SDK's Microsoft.Testing.Platform runner. The named xUnit cases currently share a legacy scenario fixture to preserve its setup order and assertion coverage. Run the entire project when changing shared fixtures; filtering names does not limit the fixture setup.
+`dotnet test` uses the .NET SDK's Microsoft.Testing.Platform runner. Each xUnit scenario owns its inputs and assertions. To run one domain without executing the others, use `dotnet test --project tests/Brisa.Tests -c Release -- --filter-class Brisa.Tests.DockTests`.
 
 Update and rollback tests create `qa` directories, file locks and inert metadata. They do not register the user's applications. Deployment tests may create Shell shortcuts only in their isolated directories.
 
