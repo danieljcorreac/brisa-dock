@@ -506,8 +506,8 @@ public sealed partial class MainWindow
             if (
                 (provider == null || provider == WidgetIds.Claude)
                 && (
-                    settings.Widgets.Contains(WidgetIds.Claude)
-                    || settings.Widgets.Contains(WidgetIds.AiLimits)
+                    widgets.IsActive(WidgetIds.Claude)
+                    || widgets.IsActive(WidgetIds.AiLimits)
                     || force
                 )
             )
@@ -573,8 +573,8 @@ public sealed partial class MainWindow
                 (provider == null || provider == WidgetIds.Chatgpt)
                 && settings.CodexEnabled
                 && (
-                    settings.Widgets.Contains(WidgetIds.Chatgpt)
-                    || settings.Widgets.Contains(WidgetIds.AiLimits)
+                    widgets.IsActive(WidgetIds.Chatgpt)
+                    || widgets.IsActive(WidgetIds.AiLimits)
                     || force
                 )
                 && usageSchedule.TryStart(

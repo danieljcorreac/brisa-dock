@@ -50,7 +50,7 @@ public sealed partial class MainWindow
     void TickLocalWidgets()
     {
         if (
-            settings.Widgets.Contains(WidgetIds.Network)
+            widgets.IsActive(WidgetIds.Network)
             || panel?.PageId == PageIds.Network && panel.AppWindow.IsVisible
         )
             localMetrics.ReadNetwork();

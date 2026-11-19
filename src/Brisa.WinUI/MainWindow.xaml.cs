@@ -198,14 +198,14 @@ public sealed partial class MainWindow : Window
                 return;
             Tick();
             PollReleaseUpdates();
-            if (settings.Widgets.Contains(WidgetIds.Apps) && !editingDock)
+            if (widgets.IsActive(WidgetIds.Apps) && !editingDock)
                 _ = background.RunAsync(WidgetIds.Apps, _ => RefreshAppsAsync(), lifetime.Token);
-            if (settings.Widgets.Contains(WidgetIds.Music))
+            if (widgets.IsActive(WidgetIds.Music))
                 _ = background.RunAsync("media", _ => RefreshMediaAsync(), lifetime.Token);
             if (DateTimeOffset.Now - lastAiPoll > TimeSpan.FromSeconds(5))
                 _ = background.RunAsync("usage", _ => RefreshUsageAsync(), lifetime.Token);
             if (
-                settings.Widgets.Contains(WidgetIds.Weather)
+                widgets.IsActive(WidgetIds.Weather)
                 && settings.WeatherLocation != null
                 && DateTimeOffset.Now - lastWeatherPoll > TimeSpan.FromMinutes(15)
             )
@@ -316,41 +316,54 @@ public sealed partial class MainWindow : Window
             var tile = widgets.BuildTile(definition);
             if (editingDock)
                 tile = WidgetEditor(definition, tile);
-            tile.Tag = id;
-            var menu = new MenuFlyout();
-            void Item(string text, string glyph, Action action)
-            {
-                var item = new MenuFlyoutItem { Text = text, Icon = Ui.Glyph(glyph, 16) };
-                item.Click += (_, _) => action();
-                menu.Items.Add(item);
-            }
-            Item(editingDock ? "Terminar organización" : "Organizar en la barra", "\uE70F", () =>
-                SetDockEditing(!editingDock)
-            );
-            Item("Organizar desde la lista…", "\uE8A4", ShowOrder);
-            menu.Items.Add(new MenuFlyoutSeparator());
-            Item("Mover a la izquierda", "\uE76B", () => ShiftWidget(id, -1));
-            Item("Mover a la derecha", "\uE76C", () => ShiftWidget(id, 1));
-            menu.Items.Add(new MenuFlyoutSeparator());
-            Item("Añadir widgets…", "\uE710", ShowGallery);
-            Item("Quitar este widget", "\uE74D", () => RemoveWidgetAnimated(id));
-            TrackDockMenu(menu);
-            tile.ContextRequested += (_, args) =>
-            {
-                args.Handled = true;
-                menu.ShowAt(
-                    tile,
-                    new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions
-                    {
-                        Placement =
-                            settings.Edge == Edge.Top
-                                ? Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom
-                                : Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Top,
-                    }
-                );
-            };
-            row.Children.Add(new Border { Child = tile, Tag = id });
+            row.Children.Add(new Border { Child = ConfigureDockTile(tile, id), Tag = id });
         }
+        AddDockControls();
+        SizeDock();
+        Tick();
+        AnimateWidgetPositions(previousPositions, previousApps);
+    }
+
+    FrameworkElement ConfigureDockTile(FrameworkElement tile, string id)
+    {
+        tile.Tag = id;
+        var menu = new MenuFlyout();
+        void Item(string text, string glyph, Action action)
+        {
+            var item = new MenuFlyoutItem { Text = text, Icon = Ui.Glyph(glyph, 16) };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+        Item(editingDock ? "Terminar organización" : "Organizar en la barra", "\uE70F", () =>
+            SetDockEditing(!editingDock)
+        );
+        Item("Organizar desde la lista…", "\uE8A4", ShowOrder);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        Item("Mover a la izquierda", "\uE76B", () => ShiftWidget(id, -1));
+        Item("Mover a la derecha", "\uE76C", () => ShiftWidget(id, 1));
+        menu.Items.Add(new MenuFlyoutSeparator());
+        Item("Añadir widgets…", "\uE710", ShowGallery);
+        Item("Quitar este widget", "\uE74D", () => RemoveWidgetAnimated(id));
+        TrackDockMenu(menu);
+        tile.ContextRequested += (_, args) =>
+        {
+            args.Handled = true;
+            menu.ShowAt(
+                tile,
+                new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions
+                {
+                    Placement =
+                        settings.Edge == Edge.Top
+                            ? Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom
+                            : Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Top,
+                }
+            );
+        };
+        return tile;
+    }
+
+    void AddDockControls()
+    {
         AddDivider();
         if (editingDock)
         {
@@ -413,6 +426,10 @@ public sealed partial class MainWindow : Window
             };
             row.Children.Add(preferences);
         }
+    }
+
+    void SizeDock()
+    {
         row.Measure(new Windows.Foundation.Size(double.PositiveInfinity, 80));
         var a = DockWorkArea;
         double dpi = Native.Dpi(this);
@@ -443,8 +460,6 @@ public sealed partial class MainWindow : Window
         Native.Resize(this, (int)(width * dpi), (int)(dockHeight * fitScale * dpi));
         building = false;
         PositionDock();
-        Tick();
-        AnimateWidgetPositions(previousPositions, previousApps);
     }
 
     void AddDivider() =>

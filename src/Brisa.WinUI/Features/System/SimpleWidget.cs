@@ -30,6 +30,13 @@ internal sealed class SimpleWidget(
 
     public string Id => definition.Id;
 
+    public TimeSpan TickInterval =>
+        meter ? TimeSpan.FromSeconds(30)
+        : glyph ? TimeSpan.FromMinutes(1)
+        : clock || Id == WidgetIds.WorldTime
+            ? TimeSpan.FromSeconds(host.Settings.ClockSeconds ? 1 : 2)
+        : TimeSpan.FromSeconds(2);
+
     public FrameworkElement BuildTile()
     {
         previous = null;

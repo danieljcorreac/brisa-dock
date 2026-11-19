@@ -21,7 +21,7 @@ public sealed partial class MainWindow
             || draggingPinned
             || openDockMenus > 0
             || readingApps
-            || !settings.Widgets.Contains(WidgetIds.Apps)
+            || !widgets.IsActive(WidgetIds.Apps)
             || DateTimeOffset.Now - lastAppPoll < TimeSpan.FromSeconds(2)
         )
             return;
@@ -54,12 +54,32 @@ public sealed partial class MainWindow
             bool changed = Signature(next) != Signature(runningApps);
             runningApps = next;
             if (changed)
-                BuildDock();
+                RebuildAppsTile();
         }
         finally
         {
             readingApps = false;
         }
+    }
+
+    void RebuildAppsTile()
+    {
+        var host = row
+            .Children.OfType<Border>()
+            .FirstOrDefault(b => b.Tag as string == WidgetIds.Apps);
+        if (host == null || editingDock || draggingPinned || openDockMenus > 0)
+            return;
+        var previousApps = CaptureAppPositions();
+        StopEditorTransitions();
+        pinnedTargets.Clear();
+        appMotionTargets.Clear();
+        building = true;
+        host.Child = ConfigureDockTile(
+            widgets.BuildTile(Definition(WidgetIds.Apps)),
+            WidgetIds.Apps
+        );
+        SizeDock();
+        AnimateWidgetPositions(new Dictionary<string, double>(), previousApps);
     }
 
     FrameworkElement BuildApps()
