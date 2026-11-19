@@ -68,7 +68,19 @@ internal sealed class WidgetRegistry : IDisposable
     readonly WidgetCadence cadence = new();
     readonly long origin = Stopwatch.GetTimestamp();
 
-    public void Register(string id, Func<IDockWidget> factory) => factories.Add(id, factory);
+    public void Register(string id, Func<IDockWidget> factory)
+    {
+        if (WidgetCatalog.Find(id) == null)
+            throw new InvalidOperationException($"Unknown widget factory '{id}'.");
+        factories.Add(id, factory);
+    }
+
+    public void ValidateRegistration()
+    {
+        foreach (var descriptor in WidgetCatalog.All)
+            if (!factories.ContainsKey(descriptor.Id))
+                throw new InvalidOperationException($"No widget factory for '{descriptor.Id}'.");
+    }
 
     public void BeginRebuild()
     {
@@ -97,6 +109,13 @@ internal sealed class WidgetRegistry : IDisposable
             if (!instances.TryGetValue(id, out var widget))
             {
                 widget = factories[id]();
+                if (!StringComparer.Ordinal.Equals(widget.Id, id))
+                {
+                    widget.Dispose();
+                    throw new InvalidOperationException(
+                        $"Widget factory '{id}' returned '{widget.Id}'."
+                    );
+                }
                 instances.Add(id, widget);
             }
             var tile = widget.BuildTile(() => OpenFromTile(widget));

@@ -96,6 +96,7 @@ public sealed partial class MainWindow : Window
             ShowAppWindows
         );
         RegisterWidgets();
+        widgets.ValidateRegistration();
         RegisterPeriodicWork();
         ApplyPreferences();
         SetReviewQuotas();
