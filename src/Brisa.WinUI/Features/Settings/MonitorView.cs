@@ -144,9 +144,11 @@ public sealed partial class MainWindow
 
     void CheckMonitorTopology()
     {
-        if (DateTimeOffset.Now - lastMonitorCheck < TimeSpan.FromSeconds(8))
+        var now = DateTimeOffset.Now;
+        if (now - lastMonitorCheck < TimeSpan.FromSeconds(10))
             return;
-        lastMonitorCheck = DateTimeOffset.Now;
+        lastMonitorCheck = now;
+        Native.EnsureZOrder(this, settings.AlwaysOnTop);
         string signature = Topology(DockMonitors.Read());
         if (signature == monitorTopology)
             return;

@@ -637,7 +637,6 @@ public sealed partial class MainWindow : Window
         try
         {
             CheckMonitorTopology();
-            Native.EnsureZOrder(this, settings.AlwaysOnTop);
             WindowDiagnostics.Write(this, shell, panel, background.RunningCount);
             periodic.Run(DockTickSlot.Metrics, DockTickSlot.Metrics);
             if (dockBehavior?.TilesVisible != false)

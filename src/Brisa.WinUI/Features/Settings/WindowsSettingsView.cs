@@ -19,6 +19,7 @@ public sealed partial class MainWindow
             bool monitorSettingsOpen =
                 panel?.AppWindow.IsVisible == true && panel.PageId == PageIds.DockSettings;
             BuildDock();
+            Native.EnsureZOrder(this, settings.AlwaysOnTop);
             if (monitorSettingsOpen)
                 ShowDockSettings();
             else
