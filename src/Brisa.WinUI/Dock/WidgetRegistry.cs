@@ -22,30 +22,6 @@ internal interface IDockWidget : IDisposable
     void Deactivate() { }
 }
 
-internal interface IDockHost
-{
-    DockSettings Settings { get; }
-    void Save();
-    void RebuildDock();
-    Button Tile(UIElement content, string name, Action action, double width);
-    void ShowPage(string id, string title, string description, UIElement body, bool wide = false);
-    bool IsPageVisible(string id);
-    bool Notify(string title, string message);
-    void Launch(string target);
-    void ShowMessage(string title, string message);
-    void Refresh();
-    void SetLivePanelUpdate(Action? update);
-    nint WindowHandle { get; }
-    bool IsWidgetActive(string id);
-    bool QuietNow { get; }
-    bool TrayActive { get; }
-    void RunBackground(string key, Func<CancellationToken, Task> work);
-    Task<T?> PickForPanel<T>(object picker, Func<Windows.Foundation.IAsyncOperation<T>> choose)
-        where T : class;
-    CancellationToken Lifetime { get; }
-    bool Closing { get; }
-}
-
 internal sealed class WidgetRegistry : IDisposable
 {
     const int FailureLimit = 3;

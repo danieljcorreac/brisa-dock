@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Brisa.WinUI;
 
-internal sealed class SystemWidget(IDockHost host, SystemStats stats, Action open) : IDockWidget
+internal sealed class SystemWidget(IDockTiles tiles, SystemStats stats, Action open) : IDockWidget
 {
     TextBlock? cpu,
         ram;
@@ -39,7 +39,7 @@ internal sealed class SystemWidget(IDockHost host, SystemStats stats, Action ope
         }
         cpu = Add("CPU", 0);
         ram = Add("RAM", 1);
-        return host.Tile(columns, "Sistema", openPanel, 112);
+        return tiles.Tile(columns, "Sistema", openPanel, 112);
     }
 
     public void OpenPanel() => open();

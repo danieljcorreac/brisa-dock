@@ -7,9 +7,16 @@ using Windows.Media.Control;
 
 namespace Brisa.WinUI;
 
-internal sealed partial class CalendarFeature(IDockHost host, TimeProvider time)
+internal sealed partial class CalendarFeature(
+    IDockSettings preferences,
+    IDockPanels panels,
+    IDockNotifications notifications,
+    IDockWork work,
+    IDockWindow windowServices,
+    TimeProvider time
+)
 {
-    DockSettings settings => host.Settings;
+    DockSettings settings => preferences.Settings;
     DateTime calendarMonth = new(DateTime.Now.Year, DateTime.Now.Month, 1);
     DateTime selectedCalendarDate = DateTime.Today;
 
@@ -138,6 +145,6 @@ internal sealed partial class CalendarFeature(IDockHost host, TimeProvider time)
         foreach (var task in remaining)
             body.Children.Add(Ui.Text("○  " + task.Text, 12));
         AddCalendarEvents(body);
-        host.ShowPage(PageIds.Calendar, "Hoy", "TU DÍA, DE UN VISTAZO", body);
+        panels.ShowPage(PageIds.Calendar, "Hoy", "TU DÍA, DE UN VISTAZO", body);
     }
 }

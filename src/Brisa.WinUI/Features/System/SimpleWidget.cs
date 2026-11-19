@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace Brisa.WinUI;
 
 internal sealed class SimpleWidget(
-    IDockHost host,
+    IDockTiles tiles,
     WidgetDefinition definition,
     Action open,
     Func<DateTimeOffset, SimpleWidget.Face> read,
@@ -71,7 +71,7 @@ internal sealed class SimpleWidget(
         caption.TextTrimming = TextTrimming.CharacterEllipsis;
         stack.Children.Add(face);
         stack.Children.Add(caption);
-        return host.Tile(stack, definition.Name, openPanel, definition.Width);
+        return tiles.Tile(stack, definition.Name, openPanel, definition.Width);
     }
 
     static string Ink => Ui.MetricAccent;

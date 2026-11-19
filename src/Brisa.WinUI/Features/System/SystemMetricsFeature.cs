@@ -20,27 +20,34 @@ namespace Brisa.WinUI;
 
 using static Brisa.WinUI.MetricTiles;
 
-internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
+internal sealed class SystemMetricsFeature(
+    IDockSettings preferences,
+    IDockPanels panels,
+    IDockWork work,
+    IDockWindow windowServices,
+    IDockTiles tiles,
+    SystemStats stats
+)
 {
     readonly LocalMetrics localMetrics = new();
-    DockSettings settings => host.Settings;
+    DockSettings settings => preferences.Settings;
 
     public void RegisterPeriodicWork(PeriodicWork periodic) =>
         periodic.Register(DockTickSlot.Metrics, Read);
 
-    public SystemWidget CreateSystemWidget() => new(host, stats, ShowSystem);
+    public SystemWidget CreateSystemWidget() => new(tiles, stats, ShowSystem);
 
     void Read()
     {
         bool showSystem =
-            host.IsWidgetActive(WidgetIds.System)
-            || host.IsWidgetActive(WidgetIds.Cpu)
-            || host.IsWidgetActive(WidgetIds.Ram)
-            || host.IsPageVisible(PageIds.System);
+            work.IsWidgetActive(WidgetIds.System)
+            || work.IsWidgetActive(WidgetIds.Cpu)
+            || work.IsWidgetActive(WidgetIds.Ram)
+            || panels.IsPageVisible(PageIds.System);
         bool showBattery =
-            host.IsWidgetActive(WidgetIds.Battery) || host.IsPageVisible(PageIds.Battery);
+            work.IsWidgetActive(WidgetIds.Battery) || panels.IsPageVisible(PageIds.Battery);
         stats.Read(showSystem, showBattery);
-        if (host.IsWidgetActive(WidgetIds.Network) || host.IsPageVisible(PageIds.Network))
+        if (work.IsWidgetActive(WidgetIds.Network) || panels.IsPageVisible(PageIds.Network))
             localMetrics.ReadNetwork();
     }
 
@@ -101,7 +108,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
         {
             var reading = ReadStorage();
             if (reading != null)
-                host.Launch(reading.Name);
+                windowServices.Launch(reading.Name);
         });
         void Update()
         {
@@ -128,7 +135,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
             if (select.SelectedItem is string drive)
             {
                 settings.StorageDrive = drive;
-                host.Save();
+                preferences.Save();
                 Update();
             }
         };
@@ -143,8 +150,8 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
             )
         );
         Update();
-        host.ShowPage(PageIds.Storage, "Un poco de espacio", "ALMACENAMIENTO · EN DIRECTO", body);
-        host.SetLivePanelUpdate(Update);
+        panels.ShowPage(PageIds.Storage, "Un poco de espacio", "ALMACENAMIENTO · EN DIRECTO", body);
+        panels.SetLivePanelUpdate(Update);
     }
 
     public void ShowNetwork()
@@ -173,7 +180,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
         );
         body.Children.Add(
             Ui.Button("Ajustes de red", "Abrir ajustes de red", () =>
-                host.Launch("ms-settings:network-status")
+                windowServices.Launch("ms-settings:network-status")
             )
         );
         void Update()
@@ -182,8 +189,8 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
             up.Text = "↑ " + LocalMetrics.Rate(localMetrics.Upload);
         }
         Update();
-        host.ShowPage(PageIds.Network, "En movimiento", "RED · EN DIRECTO", body);
-        host.SetLivePanelUpdate(Update);
+        panels.ShowPage(PageIds.Network, "En movimiento", "RED · EN DIRECTO", body);
+        panels.SetLivePanelUpdate(Update);
     }
 
     public void ShowRecycleBin()
@@ -197,18 +204,18 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
             body.Children.Add(Ui.Text(LocalMetrics.Size(info.Value.Bytes), 14, Ui.MutedColor));
         body.Children.Add(
             Ui.Button("Abrir papelera", "Abrir papelera de Windows", () =>
-                host.Launch("shell:RecycleBinFolder")
+                windowServices.Launch("shell:RecycleBinFolder")
             )
         );
         body.Children.Add(Ui.Button("Vaciar…", "Vaciar papelera con confirmación de Windows", () =>
             {
-                DesktopUtilities.EmptyBin(host.WindowHandle);
+                DesktopUtilities.EmptyBin(windowServices.WindowHandle);
                 ShowRecycleBin();
             }));
         body.Children.Add(
             Ui.Text("Windows pedirá confirmación antes de vaciar la papelera.", 12, Ui.MutedColor)
         );
-        host.ShowPage(PageIds.RecycleBin, "La papelera", "WINDOWS", body);
+        panels.ShowPage(PageIds.RecycleBin, "La papelera", "WINDOWS", body);
     }
 
     public void ShowSystem()
@@ -253,11 +260,11 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
         Update();
         body.Children.Add(
             Ui.Button("Administrador de tareas", "Abrir Administrador de tareas", () =>
-                host.Launch("taskmgr.exe")
+                windowServices.Launch("taskmgr.exe")
             )
         );
-        host.ShowPage(PageIds.System, "El pulso de tu PC", "CPU Y MEMORIA · EN DIRECTO", body);
-        host.SetLivePanelUpdate(Update);
+        panels.ShowPage(PageIds.System, "El pulso de tu PC", "CPU Y MEMORIA · EN DIRECTO", body);
+        panels.SetLivePanelUpdate(Update);
     }
 
     public void ShowBattery()
@@ -307,16 +314,16 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
         Update();
         body.Children.Add(
             Ui.Button("Ajustes de energía", "Abrir ajustes de energía", () =>
-                host.Launch("ms-settings:powersleep")
+                windowServices.Launch("ms-settings:powersleep")
             )
         );
-        host.ShowPage(PageIds.Battery, "Tu energía", "ENERGÍA · EN DIRECTO", body);
-        host.SetLivePanelUpdate(Update);
+        panels.ShowPage(PageIds.Battery, "Tu energía", "ENERGÍA · EN DIRECTO", body);
+        panels.SetLivePanelUpdate(Update);
     }
 
     public (FrameworkElement, Action?) BuildCpuTile(Action open) =>
         BuildMetricTile(
-            host,
+            tiles,
             Definition(WidgetIds.Cpu),
             open,
             MetricShape.Ring,
@@ -329,7 +336,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
 
     public (FrameworkElement, Action?) BuildRamTile(Action open) =>
         BuildMetricTile(
-            host,
+            tiles,
             Definition(WidgetIds.Ram),
             open,
             MetricShape.Ring,
@@ -342,7 +349,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
 
     public (FrameworkElement, Action?) BuildBatteryTile(Action open) =>
         BuildMetricTile(
-            host,
+            tiles,
             Definition(WidgetIds.Battery),
             open,
             MetricShape.Battery,
@@ -369,7 +376,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
 
     public (FrameworkElement, Action?) BuildStorageTile(Action open) =>
         BuildMetricTile(
-            host,
+            tiles,
             Definition(WidgetIds.Storage),
             open,
             MetricShape.Storage,
@@ -393,7 +400,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
 
     public (FrameworkElement, Action?) BuildNetworkTile(Action open) =>
         BuildMetricTile(
-            host,
+            tiles,
             Definition(WidgetIds.Network),
             open,
             MetricShape.Network,
@@ -421,7 +428,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
 
     public (FrameworkElement, Action?) BuildRecycleBinTile(Action open) =>
         BuildMetricTile(
-            host,
+            tiles,
             Definition(WidgetIds.RecycleBin),
             open,
             MetricShape.RecycleBin,

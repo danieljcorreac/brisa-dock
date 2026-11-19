@@ -13,13 +13,15 @@ internal sealed partial class CalendarFeature
         picker.FileTypeFilter.Add(".ics");
         try
         {
-            var file = await host.PickForPanel(picker, () => picker.PickSingleFileAsync());
-            if (file == null || host.Closing)
+            var file = await windowServices.PickForPanel(picker, () =>
+                picker.PickSingleFileAsync()
+            );
+            if (file == null || work.Closing)
                 return;
             if ((await file.GetBasicPropertiesAsync()).Size > ICalendar.MaxBytes)
                 throw new InvalidDataException();
             var import = ICalendar.Parse(await FileIO.ReadTextAsync(file));
-            if (host.Closing)
+            if (work.Closing)
                 return;
             var body = Ui.Stack(12);
             body.Children.Add(Ui.Text(file.Name, 18, bold: true));
@@ -49,15 +51,15 @@ internal sealed partial class CalendarFeature
                     try
                     {
                         var result = ICalendar.Merge(settings.Events, import.Events);
-                        host.Save();
-                        host.ShowMessage(
+                        preferences.Save();
+                        panels.ShowMessage(
                             "Calendario importado",
                             $"{result.Added} eventos añadidos y {result.Updated} actualizados. Los eventos existentes conservan su archivo y preferencias de aviso."
                         );
                     }
                     catch (InvalidDataException e)
                     {
-                        host.ShowMessage("No se pudo importar", e.Message);
+                        panels.ShowMessage("No se pudo importar", e.Message);
                     }
                 },
                 true
@@ -65,7 +67,12 @@ internal sealed partial class CalendarFeature
             apply.IsEnabled = import.Events.Count > 0;
             body.Children.Add(apply);
             body.Children.Add(Ui.Button("Cancelar", "Cancelar importación", ShowCalendar));
-            host.ShowPage(PageIds.CalendarImport, "Revisar calendario", "IMPORTACIÓN LOCAL", body);
+            panels.ShowPage(
+                PageIds.CalendarImport,
+                "Revisar calendario",
+                "IMPORTACIÓN LOCAL",
+                body
+            );
         }
         catch (Exception e)
             when (e
@@ -75,7 +82,7 @@ internal sealed partial class CalendarFeature
                         or System.Runtime.InteropServices.COMException
             )
         {
-            host.ShowMessage(
+            panels.ShowMessage(
                 "Calendario no válido",
                 "Elige un archivo .ics completo de hasta 5 MB. No se modificaron tus eventos."
             );
@@ -92,11 +99,11 @@ internal sealed partial class CalendarFeature
         picker.FileTypeChoices.Add("Calendario iCalendar", new List<string> { ".ics" });
         try
         {
-            var file = await host.PickForPanel(picker, () => picker.PickSaveFileAsync());
-            if (file == null || host.Closing)
+            var file = await windowServices.PickForPanel(picker, () => picker.PickSaveFileAsync());
+            if (file == null || work.Closing)
                 return;
             await FileIO.WriteTextAsync(file, ICalendar.Export(settings.Events));
-            host.ShowMessage(
+            panels.ShowMessage(
                 "Calendario exportado",
                 "Se guardaron los eventos activos en "
                     + file.Name
@@ -110,7 +117,7 @@ internal sealed partial class CalendarFeature
                         or System.Runtime.InteropServices.COMException
             )
         {
-            host.ShowMessage(
+            panels.ShowMessage(
                 "No se pudo exportar",
                 "Elige una carpeta que permita guardar archivos."
             );

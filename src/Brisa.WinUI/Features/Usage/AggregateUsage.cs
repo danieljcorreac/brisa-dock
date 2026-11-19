@@ -83,7 +83,7 @@ internal sealed partial class UsageService
                 }
             }
         }
-        return (host.Tile(grid, "Límites de Claude y Codex", open, 276), Update);
+        return (tiles.Tile(grid, "Límites de Claude y Codex", open, 276), Update);
     }
 
     public void ShowAggregateUsage()
@@ -148,7 +148,7 @@ internal sealed partial class UsageService
                 true
             )
         );
-        host.ShowPage(
+        panels.ShowPage(
             PageIds.AiLimits,
             "Tus límites de IA",
             "DOS PROVEEDORES · DATOS Y FUENTES SEPARADOS",

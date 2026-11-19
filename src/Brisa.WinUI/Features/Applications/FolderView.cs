@@ -21,12 +21,14 @@ internal sealed partial class AppLibraryFeature
         {
             var picker = new FolderPicker();
             picker.FileTypeFilter.Add("*");
-            var folder = await host.PickForPanel(picker, () => picker.PickSingleFolderAsync());
-            if (folder == null || host.Closing)
+            var folder = await windowServices.PickForPanel(picker, () =>
+                picker.PickSingleFolderAsync()
+            );
+            if (folder == null || work.Closing)
                 return;
             if (settings.Apps.Count >= 20)
             {
-                host.ShowMessage(
+                panels.ShowMessage(
                     "Dock completo",
                     "Puedes fijar hasta 20 accesos. Retira uno antes de añadir otra carpeta."
                 );
@@ -35,7 +37,7 @@ internal sealed partial class AppLibraryFeature
             if (PinApplication(folder.DisplayName, folder.Path, true))
                 ShowAppsManager();
             else
-                host.ShowMessage(
+                panels.ShowMessage(
                     "Carpeta ya fijada",
                     "Esta carpeta ya está en tus accesos. Puedes verla y organizarla en Aplicaciones y carpetas."
                 );
@@ -47,8 +49,8 @@ internal sealed partial class AppLibraryFeature
                         or UnauthorizedAccessException
             )
         {
-            if (!host.Closing)
-                host.ShowMessage(
+            if (!work.Closing)
+                panels.ShowMessage(
                     "No se pudo elegir la carpeta",
                     "Vuelve a intentarlo desde Aplicaciones y grupos."
                 );
@@ -65,19 +67,19 @@ internal sealed partial class AppLibraryFeature
         string title = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         if (string.IsNullOrWhiteSpace(title))
             title = "Carpeta";
-        host.ShowPage(page, title, "VISTA RÁPIDA DE CARPETA", Ui.Text("Leyendo la carpeta…", 13));
-        bool Current() => !host.Closing && host.IsPageVisible(page);
+        panels.ShowPage(page, title, "VISTA RÁPIDA DE CARPETA", Ui.Text("Leyendo la carpeta…", 13));
+        bool Current() => !work.Closing && panels.IsPageVisible(page);
         try
         {
-            var listing = await Task.Run(() => FolderBrowser.Read(path), host.Lifetime)
-                .WaitAsync(TimeSpan.FromSeconds(5), host.Lifetime);
+            var listing = await Task.Run(() => FolderBrowser.Read(path), work.Lifetime)
+                .WaitAsync(TimeSpan.FromSeconds(5), work.Lifetime);
             if (!Current())
                 return;
             var body = Ui.Stack(12);
             body.Children.Add(Ui.Text(listing.Path, 11, Ui.MutedColor));
             body.Children.Add(
                 Ui.Button("Abrir en el Explorador", "Abrir esta carpeta en el Explorador", () =>
-                    host.Launch(listing.Path)
+                    windowServices.Launch(listing.Path)
                 )
             );
             string? parent = Directory.GetParent(listing.Path)?.FullName;
@@ -146,7 +148,7 @@ internal sealed partial class AppLibraryFeature
                         if (entry.Directory)
                             ShowFolderStack(entry.Path);
                         else
-                            host.Launch(entry.Path);
+                            windowServices.Launch(entry.Path);
                     });
                     button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                     return (FrameworkElement)button;
@@ -163,7 +165,7 @@ internal sealed partial class AppLibraryFeature
                         Ui.MutedColor
                     )
                 );
-            host.ShowPage(page, title, "VISTA RÁPIDA DE CARPETA", body);
+            panels.ShowPage(page, title, "VISTA RÁPIDA DE CARPETA", body);
         }
         catch (OperationCanceledException) { }
         catch (Exception e)
@@ -175,7 +177,7 @@ internal sealed partial class AppLibraryFeature
             )
         {
             if (Current())
-                host.ShowMessage(
+                panels.ShowMessage(
                     "Carpeta no disponible",
                     "La carpeta ha cambiado, no tienes acceso o la lectura está tardando demasiado. Puedes volver a intentarlo desde su acceso."
                 );

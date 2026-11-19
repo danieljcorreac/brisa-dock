@@ -4,7 +4,10 @@ using Microsoft.UI.Xaml.Controls;
 namespace Brisa.WinUI;
 
 internal sealed partial class AppLibraryFeature(
-    IDockHost host,
+    IDockSettings preferences,
+    IDockPanels panels,
+    IDockWork work,
+    IDockWindow windowServices,
     Action ShowAppsManager,
     Func<Grid, string, double?, Task> LoadIconAsync,
     Func<IReadOnlyList<RunningApp>> getRunningApps,
@@ -13,7 +16,7 @@ internal sealed partial class AppLibraryFeature(
     Action<RunningApp, string?> ShowAppWindows
 )
 {
-    DockSettings settings => host.Settings;
+    DockSettings settings => preferences.Settings;
     public bool PickingShortcut
     {
         get => pickingShortcut;

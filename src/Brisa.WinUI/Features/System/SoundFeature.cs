@@ -5,7 +5,8 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Brisa.WinUI;
 
-internal sealed class SoundFeature(IDockHost host) : IDockWidget
+internal sealed class SoundFeature(IDockPanels panels, IDockWindow windowServices, IDockTiles tiles)
+    : IDockWidget
 {
     string? soundOutput;
 
@@ -14,7 +15,7 @@ internal sealed class SoundFeature(IDockHost host) : IDockWidget
     public FrameworkElement BuildTile(Action openPanel) =>
         MetricTiles
             .BuildMetricTile(
-                host,
+                tiles,
                 MetricTiles.Definition(Id),
                 openPanel,
                 MetricTiles.MetricShape.Sound,
@@ -282,16 +283,16 @@ internal sealed class SoundFeature(IDockHost host) : IDockWidget
                     Ui.Button(
                         "Salida predeterminada y ajustes ↗",
                         "Abrir ajustes de sonido de Windows",
-                        () => host.Launch("ms-settings:sound")
+                        () => windowServices.Launch("ms-settings:sound")
                     )
                 );
-                host.ShowPage(
+                panels.ShowPage(
                     PageIds.Sound,
                     "A tu volumen",
                     "SALIDAS · MEZCLADOR · EN DIRECTO",
                     body
                 );
-                host.SetLivePanelUpdate(Update);
+                panels.SetLivePanelUpdate(Update);
                 return;
             }
         }
@@ -304,9 +305,9 @@ internal sealed class SoundFeature(IDockHost host) : IDockWidget
         body.Children.Add(Ui.Button("Actualizar", "Actualizar audio", RenderSoundMixer));
         body.Children.Add(
             Ui.Button("Ajustes de sonido ↗", "Abrir ajustes de sonido", () =>
-                host.Launch("ms-settings:sound")
+                windowServices.Launch("ms-settings:sound")
             )
         );
-        host.ShowPage(PageIds.Sound, "A tu volumen", "SONIDO", body);
+        panels.ShowPage(PageIds.Sound, "A tu volumen", "SONIDO", body);
     }
 }

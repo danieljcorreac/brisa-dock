@@ -4,7 +4,13 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Brisa.WinUI;
 
-public sealed partial class MainWindow : IDockHost
+public sealed partial class MainWindow
+    : IDockSettings,
+        IDockPanels,
+        IDockNotifications,
+        IDockWork,
+        IDockWindow,
+        IDockTiles
 {
     readonly PeriodicWork periodic = new();
 
@@ -27,49 +33,49 @@ public sealed partial class MainWindow : IDockHost
             livePanelUpdate?.Invoke();
     }
 
-    nint IDockHost.WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(this);
+    nint IDockWindow.WindowHandle => WinRT.Interop.WindowNative.GetWindowHandle(this);
 
-    Task<T?> IDockHost.PickForPanel<T>(
+    Task<T?> IDockWindow.PickForPanel<T>(
         object picker,
         Func<Windows.Foundation.IAsyncOperation<T>> choose
     )
         where T : class => PickForPanel(picker, choose);
 
-    void IDockHost.Launch(string target) => Launch(target);
+    void IDockWindow.Launch(string target) => Launch(target);
 
-    void IDockHost.ShowMessage(string title, string message) => ShowMessage(title, message);
+    void IDockPanels.ShowMessage(string title, string message) => ShowMessage(title, message);
 
-    void IDockHost.Refresh() => Tick();
+    void IDockWork.Refresh() => Tick();
 
-    void IDockHost.SetLivePanelUpdate(Action? update) => livePanelUpdate = update;
+    void IDockPanels.SetLivePanelUpdate(Action? update) => livePanelUpdate = update;
 
-    bool IDockHost.IsWidgetActive(string id) => widgets.IsActive(id);
+    bool IDockWork.IsWidgetActive(string id) => widgets.IsActive(id);
 
-    bool IDockHost.QuietNow => QuietNow;
-    bool IDockHost.TrayActive => windowsIntegration?.TrayActive == true;
+    bool IDockNotifications.QuietNow => QuietNow;
+    bool IDockNotifications.TrayActive => windowsIntegration?.TrayActive == true;
 
     SystemMetricsFeature CreateSystemMetrics()
     {
-        var feature = new SystemMetricsFeature(this, new SystemStats());
+        var feature = new SystemMetricsFeature(this, this, this, this, this, new SystemStats());
         feature.RegisterPeriodicWork(periodic);
         return feature;
     }
 
-    void IDockHost.RunBackground(string key, Func<CancellationToken, Task> work) =>
+    void IDockWork.RunBackground(string key, Func<CancellationToken, Task> work) =>
         _ = background.RunAsync(key, work, lifetime.Token);
 
-    DockSettings IDockHost.Settings => settings;
-    CancellationToken IDockHost.Lifetime => lifetime.Token;
-    bool IDockHost.Closing => closing;
+    DockSettings IDockSettings.Settings => settings;
+    CancellationToken IDockWork.Lifetime => lifetime.Token;
+    bool IDockWork.Closing => closing;
 
-    void IDockHost.Save() => Save();
+    void IDockSettings.Save() => Save();
 
-    void IDockHost.RebuildDock() => BuildDock();
+    void IDockWork.RebuildDock() => BuildDock();
 
-    Button IDockHost.Tile(UIElement content, string name, Action action, double width) =>
+    Button IDockTiles.Tile(UIElement content, string name, Action action, double width) =>
         Tile(content, name, action, width);
 
-    void IDockHost.ShowPage(
+    void IDockPanels.ShowPage(
         string id,
         string title,
         string description,
@@ -77,8 +83,8 @@ public sealed partial class MainWindow : IDockHost
         bool wide
     ) => ShowPage(id, title, description, body, wide);
 
-    bool IDockHost.IsPageVisible(string id) => panel?.PageId == id && panel.AppWindow.IsVisible;
+    bool IDockPanels.IsPageVisible(string id) => panel?.PageId == id && panel.AppWindow.IsVisible;
 
-    bool IDockHost.Notify(string title, string message) =>
+    bool IDockNotifications.Notify(string title, string message) =>
         windowsIntegration?.Notify(title, message) == true;
 }

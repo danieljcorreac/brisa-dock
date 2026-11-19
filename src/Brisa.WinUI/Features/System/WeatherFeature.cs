@@ -8,14 +8,28 @@ namespace Brisa.WinUI;
 
 internal sealed class WeatherFeature : IDockWidget
 {
-    readonly IDockHost host;
+    readonly IDockSettings preferences;
+    readonly IDockPanels panels;
+    readonly IDockWork work;
+    readonly IDockWindow windowServices;
+    readonly IDockTiles tiles;
     Action? updateTile;
-    DockSettings settings => host.Settings;
+    DockSettings settings => preferences.Settings;
     WeatherReading? weather;
 
-    public WeatherFeature(IDockHost host)
+    public WeatherFeature(
+        IDockSettings preferences,
+        IDockPanels panels,
+        IDockWork work,
+        IDockWindow windowServices,
+        IDockTiles tiles
+    )
     {
-        this.host = host;
+        this.preferences = preferences;
+        this.panels = panels;
+        this.work = work;
+        this.windowServices = windowServices;
+        this.tiles = tiles;
         RestoreCache();
     }
 
@@ -34,10 +48,10 @@ internal sealed class WeatherFeature : IDockWidget
     public void Poll()
     {
         if (
-            host.IsWidgetActive(Id)
+            work.IsWidgetActive(Id)
             && DateTimeOffset.Now - lastWeatherPoll > TimeSpan.FromMinutes(15)
         )
-            host.RunBackground(Id, _ => RefreshWeatherAsync());
+            work.RunBackground(Id, _ => RefreshWeatherAsync());
     }
 
     public void Tick(DateTimeOffset now) => updateTile?.Invoke();
@@ -88,29 +102,29 @@ internal sealed class WeatherFeature : IDockWidget
                     : "ELIGE CIUDAD";
         }
         updateTile = Update;
-        return host.Tile(stack, d.Name, openPanel, d.Width);
+        return tiles.Tile(stack, d.Name, openPanel, d.Width);
     }
 
     async Task RefreshWeatherAsync()
     {
         if (LaunchOptions.Current.ReviewFixtures)
             return;
-        if (host.Closing || weatherBusy || settings.WeatherLocation == null)
+        if (work.Closing || weatherBusy || settings.WeatherLocation == null)
             return;
         var requestedPlace = settings.WeatherLocation;
         weatherBusy = true;
         lastWeatherPoll = DateTimeOffset.Now;
         try
         {
-            var reading = await new OpenMeteoWeather().FetchAsync(requestedPlace, host.Lifetime);
-            if (host.Closing)
+            var reading = await new OpenMeteoWeather().FetchAsync(requestedPlace, work.Lifetime);
+            if (work.Closing)
                 return;
             if (settings.WeatherLocation == requestedPlace)
             {
                 weather = reading;
                 weatherError = null;
                 settings.WeatherCache = new(requestedPlace, reading);
-                host.Save();
+                preferences.Save();
             }
             else
                 lastWeatherPoll = DateTimeOffset.MinValue;
@@ -131,10 +145,10 @@ internal sealed class WeatherFeature : IDockWidget
         {
             weatherBusy = false;
         }
-        if (host.Lifetime.IsCancellationRequested)
+        if (work.Lifetime.IsCancellationRequested)
             return;
-        host.Refresh();
-        if (host.IsPageVisible(PageIds.Weather))
+        work.Refresh();
+        if (panels.IsPageVisible(PageIds.Weather))
             OpenPanel();
     }
 
@@ -196,8 +210,8 @@ internal sealed class WeatherFeature : IDockWidget
                     settings.WeatherCache = null;
                     weather = null;
                     weatherError = null;
-                    host.Save();
-                    host.Refresh();
+                    preferences.Save();
+                    work.Refresh();
                     OpenPanel();
                 }));
         }
@@ -234,7 +248,7 @@ internal sealed class WeatherFeature : IDockWidget
                     {
                         var places = await new OpenMeteoWeather().SearchAsync(
                             city.Text,
-                            host.Lifetime
+                            work.Lifetime
                         );
                         status.Text =
                             places.Count == 0 ? "No se encontraron ciudades." : "Elige la ciudad:";
@@ -249,7 +263,7 @@ internal sealed class WeatherFeature : IDockWidget
                                         weather = null;
                                         weatherError = null;
                                         lastWeatherPoll = DateTimeOffset.MinValue;
-                                        host.Save();
+                                        preferences.Save();
                                         _ = RefreshWeatherAsync();
                                         OpenPanel();
                                     }
@@ -288,9 +302,9 @@ internal sealed class WeatherFeature : IDockWidget
             body.Children.Add(searchPanel);
         body.Children.Add(
             Ui.Button("Datos de Open-Meteo ↗", "Abrir Open-Meteo", () =>
-                host.Launch("https://open-meteo.com/")
+                windowServices.Launch("https://open-meteo.com/")
             )
         );
-        host.ShowPage(PageIds.Weather, "El tiempo", "TU CIUDAD · OPEN-METEO", body);
+        panels.ShowPage(PageIds.Weather, "El tiempo", "TU CIUDAD · OPEN-METEO", body);
     }
 }

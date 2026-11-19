@@ -85,7 +85,7 @@ internal sealed partial class CalendarFeature
                         {
                             Archived = true,
                         };
-                        host.Save();
+                        preferences.Save();
                         ShowCalendar();
                     }
                 )
@@ -372,7 +372,7 @@ internal sealed partial class CalendarFeature
                         selectedCalendarDate = startDate.Date;
                         calendarMonth = new(startDate.Year, startDate.Month, 1);
                         lastCalendarReminderCheck = DateTimeOffset.MinValue;
-                        host.Save();
+                        preferences.Save();
                         ShowCalendar();
                     }
                     catch (ArgumentOutOfRangeException)
@@ -395,7 +395,7 @@ internal sealed partial class CalendarFeature
             )
         );
         body.Children.Add(Ui.Button("Cancelar", "Cancelar evento", ShowCalendar));
-        host.ShowPage(
+        panels.ShowPage(
             PageIds.EventEditor,
             occurrence != null ? "Editar esta cita"
                 : existing == null ? "Nuevo evento"
@@ -415,7 +415,7 @@ internal sealed partial class CalendarFeature
                 return;
             settings.Events[at] = updated;
             lastCalendarReminderCheck = DateTimeOffset.MinValue;
-            host.Save();
+            preferences.Save();
             ShowCalendar();
         }
         catch (Exception e)
@@ -426,7 +426,7 @@ internal sealed partial class CalendarFeature
                         or ArgumentException
             )
         {
-            host.ShowMessage(
+            panels.ShowMessage(
                 "Calendario",
                 "No se pudo aplicar el cambio a la serie. Los datos anteriores se conservan."
             );
@@ -451,7 +451,7 @@ internal sealed partial class CalendarFeature
                 )
             );
         body.Children.Add(Ui.Button("Volver", "Volver al calendario", ShowCalendar));
-        host.ShowPage(PageIds.CalendarSeries, "Series recurrentes", "CALENDARIO LOCAL", body);
+        panels.ShowPage(PageIds.CalendarSeries, "Series recurrentes", "CALENDARIO LOCAL", body);
     }
 
     public void ShowOccurrenceChanges(string id)
@@ -499,7 +499,7 @@ internal sealed partial class CalendarFeature
             )
         );
         body.Children.Add(Ui.Button("Volver", "Volver al calendario", ShowCalendar));
-        host.ShowPage(PageIds.CalendarExceptions, series.Title, "CAMBIOS INDIVIDUALES", body);
+        panels.ShowPage(PageIds.CalendarExceptions, series.Title, "CAMBIOS INDIVIDUALES", body);
     }
 
     public void ShowArchivedEvents()
@@ -515,12 +515,12 @@ internal sealed partial class CalendarFeature
                     {
                         Archived = false,
                     };
-                    host.Save();
+                    preferences.Save();
                     ShowArchivedEvents();
                 })
             );
         body.Children.Add(Ui.Button("Volver al calendario", "Volver al calendario", ShowCalendar));
-        host.ShowPage(PageIds.EventArchive, "Eventos archivados", "RECUPERAR EVENTOS", body);
+        panels.ShowPage(PageIds.EventArchive, "Eventos archivados", "RECUPERAR EVENTOS", body);
     }
 
     public void RegisterPeriodicWork(PeriodicWork periodic) =>
@@ -528,7 +528,7 @@ internal sealed partial class CalendarFeature
 
     void TickCalendarReminders()
     {
-        if (host.QuietNow || !host.TrayActive)
+        if (notifications.QuietNow || !notifications.TrayActive)
             return;
         var now = time.GetLocalNow();
         if (now - lastCalendarReminderCheck < TimeSpan.FromSeconds(15))
@@ -544,7 +544,7 @@ internal sealed partial class CalendarFeature
         )
         {
             var item = occurrence.Series;
-            if (!host.Notify("Evento próximo", occurrence.Title))
+            if (!notifications.Notify("Evento próximo", occurrence.Title))
                 continue;
             settings.CalendarReminderKeys.Add(occurrence.Key);
             if (item.RecurrenceIcs == null)
@@ -560,6 +560,6 @@ internal sealed partial class CalendarFeature
                 settings.CalendarReminderKeys.Count - 2000
             );
         if (changed)
-            host.Save();
+            preferences.Save();
     }
 }

@@ -37,7 +37,7 @@ internal static class MetricTiles
     }
 
     internal static (FrameworkElement Tile, Action? Update) BuildMetricTile(
-        IDockHost host,
+        IDockTiles tiles,
         WidgetDefinition d,
         Action action,
         MetricShape shape,
@@ -132,7 +132,7 @@ internal static class MetricTiles
         var bin = shape == MetricShape.RecycleBin ? DesktopUtilities.RecycleBin()?.Items : null;
         if (shape is MetricShape.Sound or MetricShape.Tasks or MetricShape.CaptionSpacing)
             caption.CharacterSpacing = 100;
-        var tile = host.Tile(stack, d.Name, action, d.Width);
+        var tile = tiles.Tile(stack, d.Name, action, d.Width);
         if (shape == MetricShape.Ring)
             tile.Padding = new Thickness(3);
         return (

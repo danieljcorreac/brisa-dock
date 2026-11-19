@@ -4,16 +4,34 @@ namespace Brisa.WinUI;
 
 internal sealed partial class UsageService
 {
-    readonly IDockHost host;
+    readonly IDockSettings preferences;
+    readonly IDockPanels panels;
+    readonly IDockNotifications notifications;
+    readonly IDockWork work;
+    readonly IDockWindow windowServices;
+    readonly IDockTiles tiles;
     readonly string directoryPath;
     readonly Dictionary<string, UsageSnapshot> usage = [];
     readonly SemaphoreSlim usageGate = new(1, 1);
     DateTimeOffset lastAiPoll = DateTimeOffset.MinValue;
-    DockSettings settings => host.Settings;
+    DockSettings settings => preferences.Settings;
 
-    public UsageService(IDockHost host, string directoryPath)
+    public UsageService(
+        IDockSettings preferences,
+        IDockPanels panels,
+        IDockNotifications notifications,
+        IDockWork work,
+        IDockWindow windowServices,
+        IDockTiles tiles,
+        string directoryPath
+    )
     {
-        this.host = host;
+        this.preferences = preferences;
+        this.panels = panels;
+        this.notifications = notifications;
+        this.work = work;
+        this.windowServices = windowServices;
+        this.tiles = tiles;
         this.directoryPath = directoryPath;
         usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "Conecta tu plan");
         usage[WidgetIds.Chatgpt] = UsageSnapshot.Empty(WidgetIds.Chatgpt, "Conecta tu plan");
@@ -30,6 +48,6 @@ internal sealed partial class UsageService
     public void Poll()
     {
         if (DateTimeOffset.Now - lastAiPoll > TimeSpan.FromSeconds(5))
-            host.RunBackground("usage", _ => RefreshUsageAsync());
+            work.RunBackground("usage", _ => RefreshUsageAsync());
     }
 }

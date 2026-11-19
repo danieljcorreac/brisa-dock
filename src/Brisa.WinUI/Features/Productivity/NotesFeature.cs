@@ -7,9 +7,14 @@ namespace Brisa.WinUI;
 
 using static Brisa.WinUI.MetricTiles;
 
-internal sealed class NotesFeature(IDockHost host) : IDockWidget
+internal sealed class NotesFeature(
+    IDockSettings preferences,
+    IDockPanels panels,
+    IDockWork work,
+    IDockTiles tiles
+) : IDockWidget
 {
-    DockSettings settings => host.Settings;
+    DockSettings settings => preferences.Settings;
     string? selectedNoteId;
     bool showArchivedNotes;
     Action? tileUpdate;
@@ -52,7 +57,7 @@ internal sealed class NotesFeature(IDockHost host) : IDockWidget
         content.Children.Add(Ui.Glyph("\uE70B", 22, Ui.Accent));
         content.Children.Add(line);
         tileUpdate = UpdateNotes;
-        return host.Tile(content, "Mis notas", openPanel, 158);
+        return tiles.Tile(content, "Mis notas", openPanel, 158);
     }
 
     public void ShowNotes()
@@ -63,7 +68,7 @@ internal sealed class NotesFeature(IDockHost host) : IDockWidget
         {
             if (settings.Notes.Count >= 100)
             {
-                host.ShowMessage(
+                panels.ShowMessage(
                     "Notas",
                     "Hay un l\u00edmite de 100 notas, incluidas las archivadas."
                 );
@@ -73,7 +78,7 @@ internal sealed class NotesFeature(IDockHost host) : IDockWidget
             settings.Notes.Add(note);
             selectedNoteId = note.Id;
             showArchivedNotes = false;
-            host.Save();
+            preferences.Save();
             ShowNotes();
         });
         top.Children.Add(create);
@@ -143,7 +148,7 @@ internal sealed class NotesFeature(IDockHost host) : IDockWidget
                     UpdatedAt = DateTimeOffset.Now,
                 };
                 settings.Note = NoteText.Normalize(text.Text);
-                host.Save();
+                preferences.Save();
                 tileUpdate?.Invoke();
             };
             body.Children.Add(text);
@@ -160,9 +165,9 @@ internal sealed class NotesFeature(IDockHost host) : IDockWidget
                                 Archived = !selected.Archived,
                             };
                         selectedNoteId = null;
-                        host.Save();
+                        preferences.Save();
                         ShowNotes();
-                        host.Refresh();
+                        work.Refresh();
                     }
                 )
             );
@@ -184,6 +189,6 @@ internal sealed class NotesFeature(IDockHost host) : IDockWidget
                     Ui.MutedColor
                 )
             );
-        host.ShowPage(PageIds.Notes, "Para despu\u00e9s", "TU COLECCI\u00d3N DE NOTAS", body);
+        panels.ShowPage(PageIds.Notes, "Para despu\u00e9s", "TU COLECCI\u00d3N DE NOTAS", body);
     }
 }

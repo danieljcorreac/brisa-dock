@@ -9,7 +9,7 @@ internal sealed partial class AppLibraryFeature
     public async void ShowRecentDocuments(string name, string? shortcut, AppWindowInfo? window)
     {
         int request = ++recentRequest;
-        host.ShowPage(
+        panels.ShowPage(
             PageIds.RecentDocuments,
             name,
             "ARCHIVOS RECIENTES DE WINDOWS",
@@ -21,9 +21,9 @@ internal sealed partial class AppLibraryFeature
             RecentDocuments.Read(window == null ? 0 : (nint)window.Handle, shortcut)
         );
         if (
-            host.Closing
+            work.Closing
             || request != recentRequest
-            || !host.IsPageVisible(PageIds.RecentDocuments)
+            || !panels.IsPageVisible(PageIds.RecentDocuments)
         )
             return;
         var body = Ui.Stack(12);
@@ -60,11 +60,11 @@ internal sealed partial class AppLibraryFeature
                 content.Children.Add(Ui.Text(item.Path, 11, Ui.MutedColor));
                 body.Children.Add(
                     Ui.Button(content, "Abrir documento reciente " + item.Name, () =>
-                        host.Launch(item.Path)
+                        windowServices.Launch(item.Path)
                     )
                 );
             }
         }
-        host.ShowPage(PageIds.RecentDocuments, name, "ARCHIVOS RECIENTES DE WINDOWS", body);
+        panels.ShowPage(PageIds.RecentDocuments, name, "ARCHIVOS RECIENTES DE WINDOWS", body);
     }
 }

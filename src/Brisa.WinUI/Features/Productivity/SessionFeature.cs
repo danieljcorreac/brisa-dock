@@ -9,9 +9,15 @@ namespace Brisa.WinUI;
 
 using static Brisa.WinUI.MetricTiles;
 
-internal sealed class SessionFeature(IDockHost host, Action<bool, bool> persist)
+internal sealed class SessionFeature(
+    IDockSettings preferences,
+    IDockPanels panels,
+    IDockNotifications notifications,
+    IDockTiles tiles,
+    Action<bool, bool> persist
+)
 {
-    DockSettings settings => host.Settings;
+    DockSettings settings => preferences.Settings;
 
     public void Restore()
     {
@@ -48,19 +54,19 @@ internal sealed class SessionFeature(IDockHost host, Action<bool, bool> persist)
         if (focusSession.Tick(now))
         {
             SaveSessionState();
-            if (!host.QuietNow)
+            if (!notifications.QuietNow)
             {
-                host.Notify(
+                notifications.Notify(
                     "Foco",
                     FocusLabel + " \u00b7 " + focusSession.Duration.TotalMinutes + " min"
                 );
                 if (settings.TimerSound)
                     DesktopUtilities.TimerAlert();
             }
-            if (host.IsPageVisible(PageIds.Focus))
+            if (panels.IsPageVisible(PageIds.Focus))
                 ShowFocus();
         }
-        if (host.IsPageVisible(PageIds.Focus))
+        if (panels.IsPageVisible(PageIds.Focus))
         {
             if (focusCounter != null)
                 focusCounter.Text = FormatFocus();
@@ -234,7 +240,12 @@ internal sealed class SessionFeature(IDockHost host, Action<bool, bool> persist)
                 Ui.MutedColor
             )
         );
-        host.ShowPage(PageIds.Focus, "Tiempo para ti", "FOCO \u00b7 DESCANSOS \u00b7 RONDAS", body);
+        panels.ShowPage(
+            PageIds.Focus,
+            "Tiempo para ti",
+            "FOCO \u00b7 DESCANSOS \u00b7 RONDAS",
+            body
+        );
         TickProductivity();
     }
 
@@ -259,10 +270,10 @@ internal sealed class SessionFeature(IDockHost host, Action<bool, bool> persist)
         {
             timerFinished = true;
             SaveSessionState();
-            if (settings.TimerSound && !host.QuietNow)
+            if (settings.TimerSound && !notifications.QuietNow)
                 DesktopUtilities.TimerAlert();
         }
-        if (host.IsPageVisible(PageIds.Timer))
+        if (panels.IsPageVisible(PageIds.Timer))
         {
             if (timerCounter != null)
                 timerCounter.Text = DurationText(countdown.Remaining(DateTimeOffset.Now));
@@ -288,7 +299,7 @@ internal sealed class SessionFeature(IDockHost host, Action<bool, bool> persist)
                     : timerFinished ? "Volver a iniciar"
                     : "Iniciar";
         }
-        if (host.IsPageVisible(PageIds.Stopwatch) && stopwatchCounter != null)
+        if (panels.IsPageVisible(PageIds.Stopwatch) && stopwatchCounter != null)
             stopwatchCounter.Text = DurationText(chronometer.Elapsed);
     }
 
@@ -427,7 +438,7 @@ internal sealed class SessionFeature(IDockHost host, Action<bool, bool> persist)
                     .Append(settings.TimerSeconds)
                     .TakeLast(8)
                     .ToList();
-                host.Save();
+                preferences.Save();
                 ShowTimer();
             })
         );
@@ -435,10 +446,10 @@ internal sealed class SessionFeature(IDockHost host, Action<bool, bool> persist)
         sound.Toggled += (_, _) =>
         {
             settings.TimerSound = sound.IsOn;
-            host.Save();
+            preferences.Save();
         };
         body.Children.Add(sound);
-        host.ShowPage(PageIds.Timer, "A tu ritmo", "TEMPORIZADOR", body);
+        panels.ShowPage(PageIds.Timer, "A tu ritmo", "TEMPORIZADOR", body);
     }
 
     public void ShowStopwatch()
@@ -489,12 +500,12 @@ internal sealed class SessionFeature(IDockHost host, Action<bool, bool> persist)
         body.Children.Add(
             Ui.Text("Las vueltas se conservan durante esta sesión de Brisa.", 11, Ui.MutedColor)
         );
-        host.ShowPage(PageIds.Stopwatch, "Cada segundo", "CRONÓMETRO", body);
+        panels.ShowPage(PageIds.Stopwatch, "Cada segundo", "CRONÓMETRO", body);
     }
 
     public (FrameworkElement, Action?) BuildTimerTile(Action open) =>
         BuildMetricTile(
-            host,
+            tiles,
             Definition(WidgetIds.Timer),
             open,
             MetricShape.Plain,
@@ -509,7 +520,7 @@ internal sealed class SessionFeature(IDockHost host, Action<bool, bool> persist)
 
     public (FrameworkElement, Action?) BuildStopwatchTile(Action open) =>
         BuildMetricTile(
-            host,
+            tiles,
             Definition(WidgetIds.Stopwatch),
             open,
             MetricShape.Plain,
@@ -522,7 +533,7 @@ internal sealed class SessionFeature(IDockHost host, Action<bool, bool> persist)
 
     public (FrameworkElement, Action?) BuildFocusTile(Action open) =>
         BuildMetricTile(
-            host,
+            tiles,
             Definition(WidgetIds.Focus),
             open,
             MetricShape.CaptionSpacing,

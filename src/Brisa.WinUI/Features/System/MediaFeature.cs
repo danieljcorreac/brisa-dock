@@ -25,21 +25,25 @@ internal sealed class MediaFeature : IDockWidget
     BitmapImage? mediaArt;
     DateTimeOffset lastMediaPoll;
 
-    readonly IDockHost host;
+    readonly IDockPanels panels;
+    readonly IDockWork work;
+    readonly IDockTiles tiles;
     Action? tileUpdate;
     public string Id => WidgetIds.Music;
 
     public void ResetPoll() => lastMediaPoll = DateTimeOffset.MinValue;
 
-    public MediaFeature(IDockHost host)
+    public MediaFeature(IDockPanels panels, IDockWork work, IDockTiles tiles)
     {
-        this.host = host;
+        this.panels = panels;
+        this.work = work;
+        this.tiles = tiles;
     }
 
     public void Poll()
     {
-        if (host.IsWidgetActive(Id))
-            host.RunBackground("media", _ => RefreshMediaAsync());
+        if (work.IsWidgetActive(Id))
+            work.RunBackground("media", _ => RefreshMediaAsync());
     }
 
     public void Tick(DateTimeOffset now) => tileUpdate?.Invoke();
@@ -54,12 +58,12 @@ internal sealed class MediaFeature : IDockWidget
     async Task RefreshMediaAsync(bool force = false)
     {
         if (
-            host.Closing
+            work.Closing
             || mediaReading
             || (
                 !force
                 && (
-                    !host.IsWidgetActive(Id)
+                    !work.IsWidgetActive(Id)
                     || DateTimeOffset.Now - lastMediaPoll < TimeSpan.FromSeconds(2)
                 )
             )
@@ -78,7 +82,7 @@ internal sealed class MediaFeature : IDockWidget
         );
         mediaReading = true;
         lastMediaPoll = DateTimeOffset.Now;
-        using var refreshTimeout = CancellationTokenSource.CreateLinkedTokenSource(host.Lifetime);
+        using var refreshTimeout = CancellationTokenSource.CreateLinkedTokenSource(work.Lifetime);
         refreshTimeout.CancelAfter(TimeSpan.FromSeconds(5));
         try
         {
@@ -86,7 +90,7 @@ internal sealed class MediaFeature : IDockWidget
                 .RequestAsync()
                 .AsTask(refreshTimeout.Token)
                 .WaitAsync(TimeSpan.FromSeconds(6), refreshTimeout.Token);
-            if (host.Closing)
+            if (work.Closing)
                 return;
             mediaSessions = mediaManager.GetSessions().ToArray();
             mediaSessionListKey = string.Join(
@@ -115,7 +119,7 @@ internal sealed class MediaFeature : IDockWidget
                     .TryGetMediaPropertiesAsync()
                     .AsTask(refreshTimeout.Token)
                     .WaitAsync(TimeSpan.FromSeconds(6), refreshTimeout.Token);
-                if (host.Closing)
+                if (work.Closing)
                     return;
                 var playback = session.GetPlaybackInfo();
                 string identity =
@@ -175,14 +179,14 @@ internal sealed class MediaFeature : IDockWidget
         {
             mediaReading = false;
         }
-        if (!host.Lifetime.IsCancellationRequested)
+        if (!work.Lifetime.IsCancellationRequested)
         {
-            if (host.IsWidgetActive(Id))
+            if (work.IsWidgetActive(Id))
                 tileUpdate?.Invoke();
         }
         if (
-            !host.Lifetime.IsCancellationRequested
-            && host.IsPageVisible(PageIds.Music)
+            !work.Lifetime.IsCancellationRequested
+            && panels.IsPageVisible(PageIds.Music)
             && before
                 != (
                     mediaTitle,
@@ -217,7 +221,7 @@ internal sealed class MediaFeature : IDockWidget
         var content = Ui.Stack(8, true);
         content.Children.Add(art);
         content.Children.Add(text);
-        var tile = host.Tile(content, "Reproducci\u00f3n actual", openPanel, 158);
+        var tile = tiles.Tile(content, "Reproducci\u00f3n actual", openPanel, 158);
         var pauseGlyph = Ui.Glyph("\uE768", 14);
         var pause = Ui.Button(pauseGlyph, "Pausar o reproducir", () => MediaCommand(0));
         pause.Width = 30;
@@ -289,7 +293,7 @@ internal sealed class MediaFeature : IDockWidget
             };
             if (!accepted)
             {
-                host.ShowMessage(
+                panels.ShowMessage(
                     "Multimedia",
                     "La aplicaci\u00f3n no ha aceptado el control. Puedes seguir usando sus propios controles."
                 );
@@ -299,14 +303,14 @@ internal sealed class MediaFeature : IDockWidget
         }
         catch
         {
-            host.ShowMessage(
+            panels.ShowMessage(
                 "Multimedia",
                 "La sesi\u00f3n ha cambiado o ya no est\u00e1 disponible."
             );
         }
     }
 
-    public void OpenPanel() => host.RunBackground("media-panel", async _ => await OpenPanelAsync());
+    public void OpenPanel() => work.RunBackground("media-panel", async _ => await OpenPanelAsync());
 
     public async ValueTask OpenPanelAsync()
     {
@@ -335,7 +339,7 @@ internal sealed class MediaFeature : IDockWidget
                     return;
                 preferredMediaSession = choices[sources.SelectedIndex];
                 await RefreshMediaAsync(true);
-                if (!host.Closing && host.IsPageVisible(PageIds.Music))
+                if (!work.Closing && panels.IsPageVisible(PageIds.Music))
                     RenderMusic();
             };
             body.Children.Add(sources);
@@ -383,9 +387,9 @@ internal sealed class MediaFeature : IDockWidget
             {
                 seekDelay.Stop();
                 if (
-                    host.Closing
+                    work.Closing
                     || !timelineSession.Equals(mediaSession)
-                    || !host.IsPageVisible(PageIds.Music)
+                    || !panels.IsPageVisible(PageIds.Music)
                 )
                     return;
                 if (seeking.Active)
@@ -486,7 +490,7 @@ internal sealed class MediaFeature : IDockWidget
             {
                 _ = RefreshMediaAsync(true);
             }));
-        host.ShowPage(PageIds.Music, "Lo que suena", "MULTIMEDIA DE WINDOWS", body);
-        host.SetLivePanelUpdate(timelineUpdate);
+        panels.ShowPage(PageIds.Music, "Lo que suena", "MULTIMEDIA DE WINDOWS", body);
+        panels.SetLivePanelUpdate(timelineUpdate);
     }
 }

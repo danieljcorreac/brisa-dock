@@ -7,9 +7,16 @@ namespace Brisa.WinUI;
 
 using static Brisa.WinUI.MetricTiles;
 
-internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWidget
+internal sealed class TasksFeature(
+    IDockSettings preferences,
+    IDockPanels panels,
+    IDockNotifications notifications,
+    IDockWork work,
+    IDockTiles tiles,
+    TimeProvider time
+) : IDockWidget
 {
-    DockSettings settings => host.Settings;
+    DockSettings settings => preferences.Settings;
     Action? tileUpdate;
     public string Id => WidgetIds.Tasks;
 
@@ -33,7 +40,7 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
 
     void Remind()
     {
-        if (host.QuietNow || !host.TrayActive)
+        if (notifications.QuietNow || !notifications.TrayActive)
             return;
         var now = time.GetLocalNow();
         bool changed = false;
@@ -42,14 +49,14 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
             var task = settings.Tasks[i];
             if (!ReminderRules.IsDue(task, now))
                 continue;
-            if (host.Notify("Tarea pendiente", task.Text))
+            if (notifications.Notify("Tarea pendiente", task.Text))
             {
                 settings.Tasks[i] = task with { ReminderSent = true };
                 changed = true;
             }
         }
         if (changed)
-            host.Save();
+            preferences.Save();
     }
 
     public void ShowTasks()
@@ -143,8 +150,8 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
             );
             taskFilter = 0;
             taskSearch = "";
-            host.Save();
-            host.Refresh();
+            preferences.Save();
+            work.Refresh();
             ShowTasks();
         }
         input.KeyDown += (_, e) =>
@@ -249,8 +256,8 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
                     label.Foreground = Ui.Brush(
                         check.IsChecked == true ? Ui.MutedColor : Ui.TextColor
                     );
-                    host.Save();
-                    host.Refresh();
+                    preferences.Save();
+                    work.Refresh();
                     RenderTasks();
                 }
                 check.Checked += (_, _) => Update();
@@ -268,7 +275,7 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
                                 RemindAt = at(),
                                 ReminderSent = false,
                             };
-                        host.Save();
+                        preferences.Save();
                         ShowTasks();
                     };
                     menu.Items.Add(entry);
@@ -285,8 +292,8 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
                             int i = settings.Tasks.FindIndex(t => t.Id == item.Id);
                             if (i >= 0)
                                 settings.Tasks[i] = settings.Tasks[i] with { Archived = false };
-                            host.Save();
-                            host.Refresh();
+                            preferences.Save();
+                            work.Refresh();
                             ShowTasks();
                         }));
                 else
@@ -309,8 +316,8 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
                     () =>
                     {
                         settings.Tasks = TaskEditing.ArchiveCompleted(settings.Tasks);
-                        host.Save();
-                        host.Refresh();
+                        preferences.Save();
+                        work.Refresh();
                         ShowTasks();
                     }
                 )
@@ -322,7 +329,7 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
                 Ui.MutedColor
             )
         );
-        host.ShowPage(
+        panels.ShowPage(
             PageIds.Tasks,
             "Un poco de foco",
             "TAREAS \u00b7 RECORDATORIOS LOCALES",
@@ -428,8 +435,8 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
                             at,
                             DateTimeOffset.Now
                         );
-                        host.Save();
-                        host.Refresh();
+                        preferences.Save();
+                        work.Refresh();
                         ShowTasks();
                     }
                     catch (ArgumentException e)
@@ -441,12 +448,12 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
             )
         );
         body.Children.Add(Ui.Button("Cancelar", "Volver sin guardar", ShowTasks));
-        host.ShowPage(PageIds.TaskEditor, "Editar tarea", "TEXTO · FECHA · HORA", body);
+        panels.ShowPage(PageIds.TaskEditor, "Editar tarea", "TEXTO · FECHA · HORA", body);
     }
 
     (FrameworkElement, Action?) BuildTasksTile(Action open) =>
         BuildMetricTile(
-            host,
+            tiles,
             Definition(WidgetIds.Tasks),
             open,
             MetricShape.Tasks,

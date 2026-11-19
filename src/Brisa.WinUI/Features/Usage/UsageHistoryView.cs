@@ -21,8 +21,8 @@ internal sealed partial class UsageService
             changed |= UsageHistory.Append(settings.QuotaHistory, snapshot, now);
             if (
                 !settings.QuotaAlerts
-                || host.QuietNow
-                || !host.TrayActive
+                || notifications.QuietNow
+                || !notifications.TrayActive
                 || snapshot.WithFreshness(now).State != ConnectionState.Connected
             )
                 continue;
@@ -38,7 +38,7 @@ internal sealed partial class UsageService
                 if (settings.QuotaAlerted.Contains(key))
                     continue;
                 if (
-                    !host.Notify(
+                    !notifications.Notify(
                         "Cuota de "
                             + (snapshot.ProviderId == WidgetIds.Claude ? "Claude" : "Codex"),
                         $"{window.Label}: {window.UsedPercent:0}% utilizado."
@@ -52,7 +52,7 @@ internal sealed partial class UsageService
         if (settings.QuotaAlerted.Count > 100)
             settings.QuotaAlerted.RemoveRange(0, settings.QuotaAlerted.Count - 100);
         if (changed)
-            host.Save();
+            preferences.Save();
     }
 
     public void ShowUsageHistory(string provider)
@@ -70,7 +70,7 @@ internal sealed partial class UsageService
         alerts.Toggled += (_, _) =>
         {
             settings.QuotaAlerts = alerts.IsOn;
-            host.Save();
+            preferences.Save();
         };
         body.Children.Add(alerts);
         var threshold = new NumberBox
@@ -86,7 +86,7 @@ internal sealed partial class UsageService
             if (double.IsFinite(threshold.Value))
             {
                 settings.QuotaAlertPercent = (int)threshold.Value;
-                host.Save();
+                preferences.Save();
             }
         };
         body.Children.Add(threshold);
@@ -209,7 +209,7 @@ internal sealed partial class UsageService
         body.Children.Add(
             Ui.Button("Volver a la conexión", "Volver al proveedor", () => ShowUsage(provider))
         );
-        host.ShowPage(
+        panels.ShowPage(
             "quota-history",
             "Historial y avisos",
             provider == WidgetIds.Claude ? "CLAUDE" : "CHATGPT · CODEX",

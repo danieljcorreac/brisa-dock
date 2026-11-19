@@ -28,20 +28,23 @@ public sealed partial class MainWindow : Window
     WeatherFeature? weather;
     MediaFeature? media;
     SoundFeature? sound;
-    WeatherFeature weatherFeature => weather ??= new(this);
-    MediaFeature mediaFeature => media ??= new(this);
-    SoundFeature soundFeature => sound ??= new(this);
+    WeatherFeature weatherFeature => weather ??= new(this, this, this, this, this);
+    MediaFeature mediaFeature => media ??= new(this, this, this);
+    SoundFeature soundFeature => sound ??= new(this, this, this);
     readonly TasksFeature tasksFeature;
     NotesFeature? notes;
-    NotesFeature notesFeature => notes ??= new(this);
+    NotesFeature notesFeature => notes ??= new(this, this, this, this);
     readonly SessionFeature sessions;
     readonly CalendarFeature calendarFeature;
     readonly UsageService usageFeature;
     LocalUtilitiesFeature? utilities;
-    LocalUtilitiesFeature localUtilities => utilities ??= new(this);
+    LocalUtilitiesFeature localUtilities => utilities ??= new(this, this, this);
     AppLibraryFeature? library;
     AppLibraryFeature appLibrary =>
         library ??= new(
+            this,
+            this,
+            this,
             this,
             ShowAppsManager,
             LoadIconAsync,
@@ -91,11 +94,11 @@ public sealed partial class MainWindow : Window
                     ReportSaveFailure();
             }));
         // Reminders, session checkpoints and quota alerts are resident without tiles.
-        tasksFeature = new(this, TimeProvider.System);
-        sessions = new(this, PersistSessionCheckpoint);
+        tasksFeature = new(this, this, this, this, this, TimeProvider.System);
+        sessions = new(this, this, this, this, PersistSessionCheckpoint);
         sessions.Restore();
-        calendarFeature = new(this, TimeProvider.System);
-        usageFeature = new(this, store.DirectoryPath);
+        calendarFeature = new(this, this, this, this, this, TimeProvider.System);
+        usageFeature = new(this, this, this, this, this, this, store.DirectoryPath);
         RegisterWidgets();
         widgets.ValidateRegistration();
         RegisterPeriodicWork();
