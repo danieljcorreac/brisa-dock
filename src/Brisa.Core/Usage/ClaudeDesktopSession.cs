@@ -15,8 +15,11 @@ public sealed class ClaudeDesktopCredential(string token, string identity)
 
 public sealed class ClaudeDesktopSessionException(string message) : Exception(message);
 
-public static class ClaudeDesktopSession
+public static partial class ClaudeDesktopSession
 {
+    [GeneratedRegex(@"^acct:([^|]+)\|([^:]+):([^:]+):(https://api\.anthropic\.com):(.+)$")]
+    private static partial Regex AccountEntryPattern();
+
     public static JsonDocument DecryptCache(string encoded, byte[] key)
     {
         byte[] data = Convert.FromBase64String(encoded);
@@ -55,10 +58,7 @@ public static class ClaudeDesktopSession
         var candidates = new List<(string Token, string Org, long Expires, bool Inference)>();
         foreach (var (name, value) in entries)
         {
-            var match = Regex.Match(
-                name,
-                @"^acct:([^|]+)\|([^:]+):([^:]+):(https://api\.anthropic\.com):(.+)$"
-            );
+            var match = AccountEntryPattern().Match(name);
             if (
                 !match.Success
                 || !match.Groups[1].Value.Equals(account, StringComparison.OrdinalIgnoreCase)

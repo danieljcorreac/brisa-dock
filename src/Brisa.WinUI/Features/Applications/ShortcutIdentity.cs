@@ -12,8 +12,15 @@ internal record ShortcutDetails(
     string? Icon = null
 );
 
-internal static class ShortcutIdentity
+internal static partial class ShortcutIdentity
 {
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"^\s*-applaunch\s+(\d+)\s*$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase,
+        "en-US"
+    )]
+    private static partial System.Text.RegularExpressions.Regex SteamLaunchPattern();
+
     [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
     class ShellLink { }
 
@@ -165,11 +172,7 @@ internal static class ShortcutIdentity
             && string.Equals(details.Target, steam, StringComparison.OrdinalIgnoreCase)
         )
         {
-            var gameMatch = System.Text.RegularExpressions.Regex.Match(
-                details.Arguments,
-                @"^\s*-applaunch\s+(\d+)\s*$",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase
-            );
+            var gameMatch = SteamLaunchPattern().Match(details.Arguments);
             if (
                 gameMatch.Success
                 && AppTargets.SteamId("steam://rungameid/" + gameMatch.Groups[1].Value)

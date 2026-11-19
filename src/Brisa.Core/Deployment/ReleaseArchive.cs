@@ -12,6 +12,13 @@ public static partial class ReleaseArchive
     [GeneratedRegex("^[0-9a-fA-F]{64}$")]
     private static partial Regex ManifestHashPattern();
 
+    [GeneratedRegex(
+        @"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)",
+        RegexOptions.IgnoreCase,
+        "en-US"
+    )]
+    private static partial Regex ReservedDevicePattern();
+
     const long MaxExpandedBytes = 1024L * 1024 * 1024;
     const long MaxEntryBytes = 256L * 1024 * 1024;
 
@@ -38,11 +45,7 @@ public static partial class ReleaseArchive
                 || p is "." or ".."
                 || p != p.TrimEnd(' ', '.')
                 || p.Any(c => char.IsControl(c) || "<>:\"|?*".Contains(c))
-                || Regex.IsMatch(
-                    p,
-                    @"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)",
-                    RegexOptions.IgnoreCase
-                )
+                || ReservedDevicePattern().IsMatch(p)
             )
         )
             throw new InvalidDataException("El paquete contiene una ruta no válida.");

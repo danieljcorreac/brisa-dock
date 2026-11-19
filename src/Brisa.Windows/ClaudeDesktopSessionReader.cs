@@ -7,8 +7,29 @@ using static Brisa.Core.ClaudeDesktopSession;
 
 namespace Brisa.Platform;
 
-public static class ClaudeDesktopSessionReader
+public static partial class ClaudeDesktopSessionReader
 {
+    const string MovedDirectoryExpression = "^claude(_[a-z0-9]+)?$";
+    const string PackageDirectoryExpression = "^Claude_[a-z0-9]+$";
+
+    [GeneratedRegex(MovedDirectoryExpression, RegexOptions.IgnoreCase, "en-US")]
+    private static partial Regex MovedDirectoryPattern();
+
+    [GeneratedRegex(PackageDirectoryExpression, RegexOptions.IgnoreCase, "en-US")]
+    private static partial Regex PackageDirectoryPattern();
+
+    static bool IsDirectory(string path, bool packaged)
+    {
+        string name = Path.GetFileName(path);
+        return System.Globalization.CultureInfo.CurrentCulture.Name is "en-US" or "es-ES"
+            ? (packaged ? PackageDirectoryPattern() : MovedDirectoryPattern()).IsMatch(name)
+            : Regex.IsMatch(
+                name,
+                packaged ? PackageDirectoryExpression : MovedDirectoryExpression,
+                RegexOptions.IgnoreCase
+            );
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     struct Blob
     {
@@ -38,13 +59,7 @@ public static class ClaudeDesktopSessionReader
             foreach (
                 var dir in Directory
                     .EnumerateDirectories(moved)
-                    .Where(d =>
-                        Regex.IsMatch(
-                            Path.GetFileName(d),
-                            "^claude(_[a-z0-9]+)?$",
-                            RegexOptions.IgnoreCase
-                        )
-                    )
+                    .Where(d => IsDirectory(d, packaged: false))
             )
                 yield return dir;
         yield return Path.Combine(
@@ -56,13 +71,7 @@ public static class ClaudeDesktopSessionReader
             foreach (
                 var dir in Directory
                     .EnumerateDirectories(packages, "Claude_*")
-                    .Where(d =>
-                        Regex.IsMatch(
-                            Path.GetFileName(d),
-                            "^Claude_[a-z0-9]+$",
-                            RegexOptions.IgnoreCase
-                        )
-                    )
+                    .Where(d => IsDirectory(d, packaged: true))
             )
                 yield return Path.Combine(dir, "LocalCache", "Roaming", "Claude");
     }

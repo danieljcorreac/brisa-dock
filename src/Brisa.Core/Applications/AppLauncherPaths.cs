@@ -1,7 +1,22 @@
+using System.Text.RegularExpressions;
+
 namespace Brisa.Core;
 
-public static class AppLauncherPaths
+public static partial class AppLauncherPaths
 {
+    [GeneratedRegex(
+        "^\\s*--processStart(?:\\s+|=)(?:\"([^\"]+)\"|([^\\s\"]+))\\s*$",
+        RegexOptions.IgnoreCase,
+        "en-US"
+    )]
+    private static partial Regex ProcessStartPattern();
+
+    const string VersionFolderExpression =
+        @"^app-[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$";
+
+    [GeneratedRegex(VersionFolderExpression, RegexOptions.IgnoreCase, "en-US")]
+    private static partial Regex VersionFolderPattern();
+
     public const string UpdaterPrefix = "UPDATER|";
 
     public static string? UpdaterApplication(string launcher, string arguments)
@@ -13,11 +28,7 @@ public static class AppLauncherPaths
             || arguments.Length > 1024
         )
             return null;
-        var match = System.Text.RegularExpressions.Regex.Match(
-            arguments,
-            "^\\s*--processStart(?:\\s+|=)(?:\"([^\"]+)\"|([^\\s\"]+))\\s*$",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase
-        );
+        var match = ProcessStartPattern().Match(arguments);
         if (!match.Success)
             return null;
         string name = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
@@ -39,11 +50,9 @@ public static class AppLauncherPaths
         if (parent < 0)
             return null;
         string folder = path[(parent + 1)..file];
-        bool version = System.Text.RegularExpressions.Regex.IsMatch(
-            folder,
-            @"^app-[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase
-        );
+        bool version = System.Globalization.CultureInfo.CurrentCulture.Name is "en-US" or "es-ES"
+            ? VersionFolderPattern().IsMatch(folder)
+            : Regex.IsMatch(folder, VersionFolderExpression, RegexOptions.IgnoreCase);
         return folder.Equals("current", StringComparison.OrdinalIgnoreCase) || version
             ? path[..parent]
             : null;
