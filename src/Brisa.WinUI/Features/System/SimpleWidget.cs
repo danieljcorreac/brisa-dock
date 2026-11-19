@@ -36,7 +36,9 @@ internal sealed class SimpleWidget(
         : clock || Id == WidgetIds.WorldTime ? TimeSpan.FromSeconds(1)
         : TimeSpan.FromSeconds(2);
 
-    public FrameworkElement BuildTile()
+    public void Deactivate() => Dispose();
+
+    public FrameworkElement BuildTile(Action openPanel)
     {
         previous = null;
         var stack = Ui.Stack(2);
@@ -69,7 +71,7 @@ internal sealed class SimpleWidget(
         caption.TextTrimming = TextTrimming.CharacterEllipsis;
         stack.Children.Add(face);
         stack.Children.Add(caption);
-        return host.Tile(stack, definition.Name, OpenPanel, definition.Width);
+        return host.Tile(stack, definition.Name, openPanel, definition.Width);
     }
 
     static string Ink => Ui.Light ? "#467C6C" : "#B8E5D4";

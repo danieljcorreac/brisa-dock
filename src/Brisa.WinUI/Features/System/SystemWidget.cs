@@ -11,7 +11,9 @@ internal sealed class SystemWidget(IDockHost host, SystemStats stats, Action ope
 
     public string Id => WidgetIds.System;
 
-    public FrameworkElement BuildTile()
+    public void Deactivate() => Dispose();
+
+    public FrameworkElement BuildTile(Action openPanel)
     {
         var columns = new Grid { Width = 100, ColumnSpacing = 8 };
         columns.ColumnDefinitions.Add(new());
@@ -37,7 +39,7 @@ internal sealed class SystemWidget(IDockHost host, SystemStats stats, Action ope
         }
         cpu = Add("CPU", 0);
         ram = Add("RAM", 1);
-        return host.Tile(columns, "Sistema", OpenPanel, 112);
+        return host.Tile(columns, "Sistema", openPanel, 112);
     }
 
     public void OpenPanel() => open();

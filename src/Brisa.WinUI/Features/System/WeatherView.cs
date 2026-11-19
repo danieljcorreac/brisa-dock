@@ -49,7 +49,9 @@ internal sealed class WeatherFeature : IDockWidget
     bool weatherBusy;
     DateTimeOffset lastWeatherPoll = DateTimeOffset.MinValue;
 
-    public FrameworkElement BuildTile()
+    public void Deactivate() => Dispose();
+
+    public FrameworkElement BuildTile(Action openPanel)
     {
         var d = Definition(WidgetIds.Weather);
         var stack = Ui.Stack(2);
@@ -87,7 +89,7 @@ internal sealed class WeatherFeature : IDockWidget
                     : "ELIGE CIUDAD";
         }
         updateTile = Update;
-        return host.Tile(stack, d.Name, OpenPanel, d.Width);
+        return host.Tile(stack, d.Name, openPanel, d.Width);
     }
 
     async Task RefreshWeatherAsync()

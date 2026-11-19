@@ -12,9 +12,9 @@ internal sealed class TileWidget(
 
     public string Id => id;
 
-    public FrameworkElement BuildTile()
+    public FrameworkElement BuildTile(Action openPanel)
     {
-        var result = build(OpenPanel);
+        var result = build(openPanel);
         update = result.Update;
         return result.Tile;
     }
@@ -24,4 +24,6 @@ internal sealed class TileWidget(
     public void OpenPanel() => open();
 
     public void Dispose() => update = null;
+
+    public void Deactivate() => update = null;
 }

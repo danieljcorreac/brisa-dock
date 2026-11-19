@@ -19,8 +19,9 @@ public sealed partial class MainWindow
         {
             File.AppendAllText(
                 Path.Combine(AppContext.BaseDirectory, "brisa-endurance.jsonl"),
-                JsonSerializer.Serialize(RuntimeHealth.Capture(background.RunningCount))
-                    + Environment.NewLine
+                JsonSerializer.Serialize(
+                    RuntimeHealth.Capture(background.RunningCount, widgets.CaptureTickHealth())
+                ) + Environment.NewLine
             );
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -45,7 +46,7 @@ public sealed partial class MainWindow
             if (DateTimeOffset.UtcNow - sampled < TimeSpan.FromSeconds(5))
                 return;
             sampled = DateTimeOffset.UtcNow;
-            snapshot = RuntimeHealth.Capture(background.RunningCount);
+            snapshot = RuntimeHealth.Capture(background.RunningCount, widgets.CaptureTickHealth());
             cpu.Text = snapshot.CpuPercent is { } usage
                 ? $"CPU de Brisa · {usage:0.00} %"
                 : "CPU de Brisa · calculando…";
@@ -85,7 +86,10 @@ public sealed partial class MainWindow
                         var report = new
                         {
                             Version = typeof(MainWindow).Assembly.GetName().Version?.ToString(),
-                            Metrics = RuntimeHealth.Capture(background.RunningCount),
+                            Metrics = RuntimeHealth.Capture(
+                                background.RunningCount,
+                                widgets.CaptureTickHealth()
+                            ),
                         };
                         await File.WriteAllTextAsync(
                             file.Path,

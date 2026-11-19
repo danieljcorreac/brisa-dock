@@ -19,9 +19,11 @@ internal sealed class TasksFeature(IDockHost host) : IDockWidget
 
     public void Dispose() => tileUpdate = null;
 
-    public FrameworkElement BuildTile()
+    public void Deactivate() => Dispose();
+
+    public FrameworkElement BuildTile(Action openPanel)
     {
-        var result = BuildTasksTile(OpenPanel);
+        var result = BuildTasksTile(openPanel);
         tileUpdate = result.Item2;
         return result.Item1;
     }

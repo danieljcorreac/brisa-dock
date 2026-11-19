@@ -11,12 +11,12 @@ internal sealed class SoundFeature(IDockHost host) : IDockWidget
 
     public string Id => WidgetIds.Sound;
 
-    public FrameworkElement BuildTile() =>
+    public FrameworkElement BuildTile(Action openPanel) =>
         MetricTiles
             .BuildMetricTile(
                 host,
                 MetricTiles.Definition(Id),
-                OpenPanel,
+                openPanel,
                 MetricTiles.MetricShape.Sound,
                 null
             )

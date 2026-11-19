@@ -348,6 +348,7 @@ public sealed partial class MainWindow : Window
                 tile = WidgetEditor(definition, tile);
             row.Children.Add(new Border { Child = ConfigureDockTile(tile, id), Tag = id });
         }
+        widgets.EndRebuild();
         AddDockControls();
         SizeDock();
         Tick();

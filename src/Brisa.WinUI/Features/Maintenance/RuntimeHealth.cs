@@ -16,7 +16,8 @@ internal record HealthSnapshot(
     long Ticks,
     double MeanTickMs,
     double MaxTickMs,
-    int BackgroundErrors
+    int BackgroundErrors,
+    IReadOnlyDictionary<string, WidgetTickSnapshot> WidgetTicks
 );
 
 internal static class RuntimeHealth
@@ -38,7 +39,10 @@ internal static class RuntimeHealth
         maxMs = Math.Max(maxMs, elapsed);
     }
 
-    public static HealthSnapshot Capture(int jobs)
+    public static HealthSnapshot Capture(
+        int jobs,
+        IReadOnlyDictionary<string, WidgetTickSnapshot> widgetTicks
+    )
     {
         using var process = Process.GetCurrentProcess();
         long now = Stopwatch.GetTimestamp();
@@ -75,7 +79,8 @@ internal static class RuntimeHealth
             ticks,
             ticks == 0 ? 0 : totalMs / ticks,
             maxMs,
-            BackgroundDiagnostics.FailureCount
+            BackgroundDiagnostics.FailureCount,
+            widgetTicks
         );
     }
 }

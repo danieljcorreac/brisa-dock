@@ -198,7 +198,9 @@ internal sealed class MediaFeature : IDockWidget
             RenderMusic();
     }
 
-    public FrameworkElement BuildTile()
+    public void Deactivate() => Dispose();
+
+    public FrameworkElement BuildTile(Action openPanel)
     {
         var art = new Grid { Width = 34, Height = 34 };
         var title = Ui.Text(mediaTitle, 12, bold: true);
@@ -214,7 +216,7 @@ internal sealed class MediaFeature : IDockWidget
         var content = Ui.Stack(8, true);
         content.Children.Add(art);
         content.Children.Add(text);
-        var tile = host.Tile(content, "Reproducci\u00f3n actual", OpenPanel, 158);
+        var tile = host.Tile(content, "Reproducci\u00f3n actual", openPanel, 158);
         var pauseGlyph = Ui.Glyph("\uE768", 14);
         var pause = Ui.Button(pauseGlyph, "Pausar o reproducir", () => MediaCommand(0));
         pause.Width = 30;
@@ -303,7 +305,9 @@ internal sealed class MediaFeature : IDockWidget
         }
     }
 
-    public async void OpenPanel()
+    public void OpenPanel() => host.RunBackground("media-panel", async _ => await OpenPanelAsync());
+
+    public async ValueTask OpenPanelAsync()
     {
         RenderMusic();
         await RefreshMediaAsync(true);

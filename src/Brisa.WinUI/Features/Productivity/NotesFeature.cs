@@ -21,7 +21,9 @@ internal sealed class NotesFeature(IDockHost host) : IDockWidget
 
     public void Dispose() => tileUpdate = null;
 
-    public FrameworkElement BuildTile()
+    public void Deactivate() => Dispose();
+
+    public FrameworkElement BuildTile(Action openPanel)
     {
         var line = Ui.Stack(3);
         var value = Ui.Text("Notas", 12, bold: true);
@@ -50,7 +52,7 @@ internal sealed class NotesFeature(IDockHost host) : IDockWidget
         content.Children.Add(Ui.Glyph("\uE70B", 22, Ui.Accent));
         content.Children.Add(line);
         tileUpdate = UpdateNotes;
-        return host.Tile(content, "Mis notas", ShowNotes, 158);
+        return host.Tile(content, "Mis notas", openPanel, 158);
     }
 
     public void ShowNotes()
