@@ -196,7 +196,7 @@ public sealed partial class MainWindow : Window
         {
             if (closing)
                 return;
-            Tick();
+            Tick(immediate: false);
             PollReleaseUpdates();
             if (widgets.IsActive(WidgetIds.Apps) && !editingDock)
                 _ = background.RunAsync(WidgetIds.Apps, _ => RefreshAppsAsync(), lifetime.Token);
@@ -580,7 +580,7 @@ public sealed partial class MainWindow : Window
             AppWindow.Move(position);
     }
 
-    void Tick()
+    void Tick(bool immediate = true)
     {
         if (closing)
             return;
@@ -595,7 +595,7 @@ public sealed partial class MainWindow : Window
             foreach (var update in appIndicators)
                 update(foreground);
             TickLocalWidgets();
-            widgets.Tick(DateTimeOffset.Now);
+            widgets.Tick(DateTimeOffset.Now, immediate);
             TickProductivity();
             if (panel?.AppWindow.IsVisible == true)
                 livePanelUpdate?.Invoke();

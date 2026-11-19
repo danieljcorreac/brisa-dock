@@ -32,7 +32,8 @@ internal sealed class WidgetRegistry : IDisposable
     readonly Dictionary<string, IDockWidget> instances = new(StringComparer.Ordinal);
     readonly List<IDockWidget> active = [];
     readonly HashSet<string> activeIds = new(StringComparer.Ordinal);
-    readonly Dictionary<string, long> lastTick = new(StringComparer.Ordinal);
+    readonly WidgetCadence cadence = new();
+    readonly long origin = System.Diagnostics.Stopwatch.GetTimestamp();
 
     public void Register(string id, Func<IDockWidget> factory) => factories.Add(id, factory);
 
@@ -40,7 +41,7 @@ internal sealed class WidgetRegistry : IDisposable
     {
         active.Clear();
         activeIds.Clear();
-        lastTick.Clear();
+        cadence.Reset();
     }
 
     public bool IsActive(string id) => activeIds.Contains(id);
@@ -58,24 +59,20 @@ internal sealed class WidgetRegistry : IDisposable
         }
         if (activeIds.Add(definition.Id))
             active.Add(widget);
-        lastTick.Remove(definition.Id);
+        cadence.Reset(definition.Id);
         return widget.BuildTile();
     }
 
-    public void Tick(DateTimeOffset now)
+    public void Tick(DateTimeOffset now, bool immediate)
     {
-        long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
+        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(origin);
         foreach (var widget in active)
         {
             if (
-                lastTick.TryGetValue(widget.Id, out var previous)
-                && System.Diagnostics.Stopwatch.GetElapsedTime(previous, stamp)
-                    + TimeSpan.FromMilliseconds(20)
-                    < widget.TickInterval
+                widget.TickInterval <= TimeSpan.FromSeconds(1)
+                || cadence.ShouldTick(widget.Id, elapsed, widget.TickInterval, immediate)
             )
-                continue;
-            lastTick[widget.Id] = stamp;
-            widget.Tick(now);
+                widget.Tick(now);
         }
     }
 
