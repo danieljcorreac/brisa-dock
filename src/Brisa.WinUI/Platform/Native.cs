@@ -212,7 +212,20 @@ internal sealed class SystemStats
         }
     }
 
-    public void Read()
+    public void Read(bool system, bool battery)
+    {
+        if (system)
+            ReadSystem();
+        else
+        {
+            previousTotal = 0;
+            lastCpuSample = 0;
+        }
+        if (battery)
+            ReadBattery();
+    }
+
+    public void ReadSystem()
     {
         var m = new Memory { Length = (uint)Marshal.SizeOf<Memory>() };
         if (GlobalMemoryStatusEx(ref m))
@@ -238,6 +251,10 @@ internal sealed class SystemStats
             previousIdle = idle;
             previousTotal = total;
         }
+    }
+
+    public void ReadBattery()
+    {
         PowerAvailable = GetSystemPowerStatus(out var p);
         if (PowerAvailable)
         {

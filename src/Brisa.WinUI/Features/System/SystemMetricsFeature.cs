@@ -27,7 +27,14 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
 
     public void Read()
     {
-        stats.Read();
+        bool showSystem =
+            host.IsWidgetActive(WidgetIds.System)
+            || host.IsWidgetActive(WidgetIds.Cpu)
+            || host.IsWidgetActive(WidgetIds.Ram)
+            || host.IsPageVisible(PageIds.System);
+        bool showBattery =
+            host.IsWidgetActive(WidgetIds.Battery) || host.IsPageVisible(PageIds.Battery);
+        stats.Read(showSystem, showBattery);
         if (host.IsWidgetActive(WidgetIds.Network) || host.IsPageVisible(PageIds.Network))
             localMetrics.ReadNetwork();
     }
@@ -201,6 +208,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
 
     public void ShowSystem()
     {
+        stats.ReadSystem();
         var body = Ui.Stack(12);
         var info = Ui.Stack(6);
         body.Children.Add(Ui.Text(stats.ProcessorName, 15, bold: true));
@@ -249,6 +257,7 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
 
     public void ShowBattery()
     {
+        stats.ReadBattery();
         var body = Ui.Stack(14);
         var level = Ui.Text("", 42, bold: true);
         var source = Ui.Text("", 14, Ui.MutedColor);
