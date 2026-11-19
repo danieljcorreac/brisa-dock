@@ -149,11 +149,8 @@ public sealed partial class MainWindow
         {
             mediaReading = false;
         }
-        if (
-            !lifetime.IsCancellationRequested
-            && updates.TryGetValue(WidgetIds.Music, out var update)
-        )
-            update();
+        if (!lifetime.IsCancellationRequested)
+            widgets.Refresh(WidgetIds.Music);
         if (
             !lifetime.IsCancellationRequested
             && panel?.PageId == PageIds.Music
@@ -174,7 +171,7 @@ public sealed partial class MainWindow
             RenderMusic();
     }
 
-    FrameworkElement MusicTile()
+    (FrameworkElement, Action?) BuildMusicTile(Action open)
     {
         var art = new Grid { Width = 34, Height = 34 };
         var title = Ui.Text(mediaTitle, 12, bold: true);
@@ -190,7 +187,7 @@ public sealed partial class MainWindow
         var content = Ui.Stack(8, true);
         content.Children.Add(art);
         content.Children.Add(text);
-        var tile = Tile(content, "Reproducci\u00f3n actual", ShowMusic, 158);
+        var tile = Tile(content, "Reproducci\u00f3n actual", open, 158);
         var pauseGlyph = Ui.Glyph("\uE768", 14);
         var pause = Ui.Button(pauseGlyph, "Pausar o reproducir", () => MediaCommand(0));
         pause.Width = 30;
@@ -200,7 +197,7 @@ public sealed partial class MainWindow
         line.VerticalAlignment = VerticalAlignment.Center;
         line.Children.Add(tile);
         line.Children.Add(pause);
-        updates[WidgetIds.Music] = () =>
+        void Update()
         {
             title.Text = mediaTitle;
             artist.Text = mediaArtist;
@@ -236,14 +233,17 @@ public sealed partial class MainWindow
                 mediaTitle
                     + (string.IsNullOrWhiteSpace(mediaArtist) ? "" : " \u00b7 " + mediaArtist)
             );
-        };
-        updates[WidgetIds.Music]();
-        return new Border
-        {
-            Child = line,
-            Background = Ui.Brush(Ui.TileSurface),
-            CornerRadius = new(14),
-        };
+        }
+        Update();
+        return (
+            new Border
+            {
+                Child = line,
+                Background = Ui.Brush(Ui.TileSurface),
+                CornerRadius = new(14),
+            },
+            Update
+        );
     }
 
     async void MediaCommand(int command)

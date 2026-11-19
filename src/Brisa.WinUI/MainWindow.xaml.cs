@@ -508,67 +508,11 @@ public sealed partial class MainWindow : Window
     {
         if (d.Id == WidgetIds.Apps)
             return BuildApps();
-        if (d.Id == WidgetIds.Music)
-            return MusicTile();
         if (d.Id is WidgetIds.Claude or WidgetIds.Chatgpt)
             return UsageTile(d.Id);
         if (d.Id == WidgetIds.AiLimits)
             return AggregateUsageTile();
-        var stack = Ui.Stack(2);
-        stack.Width = d.Width - 12;
-        stack.HorizontalAlignment = HorizontalAlignment.Center;
-        var value = Ui.Text("", 18, bold: true);
-        value.TextAlignment = TextAlignment.Center;
-        value.TextWrapping = TextWrapping.NoWrap;
-        value.HorizontalAlignment = HorizontalAlignment.Center;
-        var caption = Ui.Text(d.Name.ToUpperInvariant(), 10, Ui.MutedColor);
-        caption.CharacterSpacing = 100;
-        caption.Height = 14;
-        caption.TextWrapping = TextWrapping.NoWrap;
-        caption.MaxWidth = d.Width - 12;
-        caption.TextTrimming = TextTrimming.CharacterEllipsis;
-        caption.TextAlignment = TextAlignment.Center;
-        caption.HorizontalAlignment = HorizontalAlignment.Center;
-        var face = new Grid { Height = 34, HorizontalAlignment = HorizontalAlignment.Stretch };
-        FontIcon? weatherIcon = null;
-        if (d.Id == WidgetIds.Weather)
-        {
-            weatherIcon = Ui.Glyph("\uE753", 20, Ui.Light ? "#987122" : "#E8CE8A");
-            var weatherFace = Ui.Stack(5, true);
-            weatherFace.HorizontalAlignment = HorizontalAlignment.Center;
-            weatherFace.Children.Add(weatherIcon);
-            weatherFace.Children.Add(value);
-            face.Children.Add(weatherFace);
-        }
-        else
-            face.Children.Add(value);
-        stack.Children.Add(face);
-        stack.Children.Add(caption);
-        Action action = d.Id switch
-        {
-            WidgetIds.Music => ShowMusic,
-            WidgetIds.Weather => ShowWeather,
-            _ => ShowGallery,
-        };
-        updates[d.Id] = () =>
-        {
-            switch (d.Id)
-            {
-                case WidgetIds.Music:
-                    value.Text = "♫";
-                    caption.Text = "MULTIMEDIA";
-                    break;
-                case WidgetIds.Weather:
-                    value.Text = weather != null ? $"{weather.Temperature:0}\u00b0" : "";
-                    value.Visibility = weather == null ? Visibility.Collapsed : Visibility.Visible;
-                    caption.Text =
-                        weather != null
-                            ? settings.WeatherLocation?.Name.ToUpperInvariant()
-                            : "ELIGE CIUDAD";
-                    break;
-            }
-        };
-        return Tile(stack, d.Name, action, d.Width);
+        throw new InvalidOperationException($"No tile registered for {d.Id}.");
     }
 
     async Task LoadIconAsync(Grid holder, string target, double? size = null)

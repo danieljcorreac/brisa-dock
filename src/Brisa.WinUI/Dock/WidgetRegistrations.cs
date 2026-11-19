@@ -6,6 +6,12 @@ public sealed partial class MainWindow
 {
     void RegisterWidgets()
     {
+        widgets.Register(WidgetIds.Weather, () =>
+            new TileWidget(WidgetIds.Weather, BuildWeatherTile, ShowWeather)
+        );
+        widgets.Register(WidgetIds.Music, () =>
+            new TileWidget(WidgetIds.Music, BuildMusicTile, ShowMusic)
+        );
         widgets.Register(WidgetIds.System, () => new SystemWidget(this, stats, ShowSystem));
 
         widgets.Register(WidgetIds.Cpu, () =>
