@@ -1,5 +1,7 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.System.Threading;
 
 namespace Brisa.WinUI;
 
@@ -22,9 +24,6 @@ internal record HealthSnapshot(
 
 internal static class RuntimeHealth
 {
-    [DllImport("user32.dll")]
-    static extern uint GetGuiResources(nint process, uint flags);
-
     static long ticks;
     static double totalMs,
         maxMs;
@@ -73,8 +72,8 @@ internal static class RuntimeHealth
             process.WorkingSet64,
             GC.GetTotalMemory(false),
             process.HandleCount,
-            GetGuiResources(process.Handle, 0),
-            GetGuiResources(process.Handle, 1),
+            PInvoke.GetGuiResources(new HANDLE(process.Handle), (GET_GUI_RESOURCES_FLAGS)0),
+            PInvoke.GetGuiResources(new HANDLE(process.Handle), (GET_GUI_RESOURCES_FLAGS)1),
             jobs,
             ticks,
             ticks == 0 ? 0 : totalMs / ticks,
