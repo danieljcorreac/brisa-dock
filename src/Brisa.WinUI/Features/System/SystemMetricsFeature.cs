@@ -25,7 +25,10 @@ internal sealed class SystemMetricsFeature(IDockHost host, SystemStats stats)
     readonly LocalMetrics localMetrics = new();
     DockSettings settings => host.Settings;
 
-    public void Read()
+    public void RegisterPeriodicWork(PeriodicWork periodic) =>
+        periodic.Register(DockTickSlot.Metrics, Read);
+
+    void Read()
     {
         bool showSystem =
             host.IsWidgetActive(WidgetIds.System)

@@ -12,6 +12,9 @@ public sealed partial class MainWindow
         preparedUpdateVersion;
     readonly DateTimeOffset updateStartup = DateTimeOffset.UtcNow;
 
+    void RegisterReleaseWork() =>
+        periodic.Register(DockTickSlot.ReleaseUpdates, PollReleaseUpdates);
+
     void PollReleaseUpdates()
     {
         if (

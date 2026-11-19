@@ -36,7 +36,13 @@ internal sealed class SessionFeature(IDockHost host, Action<bool, bool> persist)
 
     string FormatFocus() => DurationText(focusSession.Remaining(DateTimeOffset.Now));
 
-    public void TickProductivity()
+    public void RegisterPeriodicWork(PeriodicWork periodic)
+    {
+        periodic.Register(DockTickSlot.LocalWidgets, TickLocalWidgets);
+        periodic.Register(DockTickSlot.Productivity, TickProductivity);
+    }
+
+    void TickProductivity()
     {
         var now = DateTimeOffset.Now;
         if (focusSession.Tick(now))
@@ -247,7 +253,7 @@ internal sealed class SessionFeature(IDockHost host, Action<bool, bool> persist)
             ? $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}"
             : $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
 
-    public void TickLocalWidgets()
+    void TickLocalWidgets()
     {
         if (countdown.CompleteIfDue(DateTimeOffset.Now))
         {

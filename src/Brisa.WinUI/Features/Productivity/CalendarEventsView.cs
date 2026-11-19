@@ -523,7 +523,10 @@ internal sealed partial class CalendarFeature
         host.ShowPage(PageIds.EventArchive, "Eventos archivados", "RECUPERAR EVENTOS", body);
     }
 
-    public void TickCalendarReminders()
+    public void RegisterPeriodicWork(PeriodicWork periodic) =>
+        periodic.Register(DockTickSlot.CalendarReminders, TickCalendarReminders);
+
+    void TickCalendarReminders()
     {
         if (host.QuietNow || !host.TrayActive)
             return;

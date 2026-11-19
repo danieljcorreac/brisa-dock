@@ -28,7 +28,10 @@ internal sealed class TasksFeature(IDockHost host, TimeProvider time) : IDockWid
         return result.Item1;
     }
 
-    public void Remind()
+    public void RegisterPeriodicWork(PeriodicWork periodic) =>
+        periodic.Register(DockTickSlot.TaskReminders, Remind);
+
+    void Remind()
     {
         if (host.QuietNow || !host.TrayActive)
             return;

@@ -226,8 +226,7 @@ public sealed partial class MainWindow : Window
             if (closing)
                 return;
             Tick(immediate: false);
-            foreach (var work in scheduledTicks)
-                work();
+            periodic.Run(DockTickSlot.ReleaseUpdates, DockTickSlot.ScheduledSources);
         };
         timer.Start();
         Tick();
@@ -632,11 +631,9 @@ public sealed partial class MainWindow : Window
             CheckMonitorTopology();
             Native.EnsureZOrder(this, settings.AlwaysOnTop);
             WindowDiagnostics.Write(this, shell, panel, background.RunningCount);
-            foreach (var work in beforeWidgetTicks)
-                work();
+            periodic.Run(DockTickSlot.Metrics, DockTickSlot.LocalWidgets);
             widgets.Tick(DateTimeOffset.Now, immediate);
-            foreach (var work in afterWidgetTicks)
-                work();
+            periodic.Run(DockTickSlot.Productivity, DockTickSlot.CalendarReminders);
         }
         finally
         {

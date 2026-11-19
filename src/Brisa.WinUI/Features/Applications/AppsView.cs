@@ -14,6 +14,12 @@ public sealed partial class MainWindow
         appCatalogReady;
     DateTimeOffset lastAppPoll;
 
+    void RegisterApplicationWork()
+    {
+        periodic.Register(DockTickSlot.ApplicationIndicators, UpdateAppIndicators);
+        periodic.Register(DockTickSlot.RunningApplications, PollRunningApps);
+    }
+
     void UpdateAppIndicators()
     {
         var foreground = DesktopWindows.Foreground;

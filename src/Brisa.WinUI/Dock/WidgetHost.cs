@@ -6,22 +6,17 @@ namespace Brisa.WinUI;
 
 public sealed partial class MainWindow : IDockHost
 {
-    readonly List<Action> beforeWidgetTicks = [];
-    readonly List<Action> afterWidgetTicks = [];
-    readonly List<Action> scheduledTicks = [];
+    readonly PeriodicWork periodic = new();
 
     void RegisterPeriodicWork()
     {
-        beforeWidgetTicks.Add(metrics.Read);
-        beforeWidgetTicks.Add(UpdateAppIndicators);
-        beforeWidgetTicks.Add(sessions.TickLocalWidgets);
-
-        afterWidgetTicks.Add(sessions.TickProductivity);
-        afterWidgetTicks.Add(tasksFeature.Remind);
-        afterWidgetTicks.Add(UpdateVisiblePanel);
-        afterWidgetTicks.Add(calendarFeature.TickCalendarReminders);
-
-        scheduledTicks.InsertRange(0, [PollReleaseUpdates, PollRunningApps]);
+        metrics.RegisterPeriodicWork(periodic);
+        RegisterApplicationWork();
+        sessions.RegisterPeriodicWork(periodic);
+        tasksFeature.RegisterPeriodicWork(periodic);
+        periodic.Register(DockTickSlot.LivePanel, UpdateVisiblePanel);
+        calendarFeature.RegisterPeriodicWork(periodic);
+        RegisterReleaseWork();
     }
 
     void UpdateVisiblePanel()
@@ -51,7 +46,8 @@ public sealed partial class MainWindow : IDockHost
     bool IDockHost.QuietNow => QuietNow;
     bool IDockHost.TrayActive => windowsIntegration?.TrayActive == true;
 
-    void IDockHost.RegisterTick(Action tick) => scheduledTicks.Add(tick);
+    void IDockHost.RegisterTick(Action tick) =>
+        periodic.Register(DockTickSlot.ScheduledSources, tick);
 
     void IDockHost.RunBackground(string key, Func<CancellationToken, Task> work) =>
         _ = background.RunAsync(key, work, lifetime.Token);
