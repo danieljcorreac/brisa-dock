@@ -30,16 +30,8 @@ internal sealed partial class UsageService
         this.tiles = tiles;
         this.directoryPath = directoryPath;
         data = new(preferences, notifications, work, directoryPath, TimeProvider.System);
-        data.CodexLoading += () =>
-        {
-            work.Refresh();
-        };
-        data.ReadingsChanged += () =>
-        {
-            work.Refresh();
-            if (panels.IsPageVisible(PageIds.AiLimits))
-                ShowAggregateUsage();
-        };
+        data.CodexLoading += work.Refresh;
+        data.ReadingsChanged += work.Refresh;
     }
 
     public UsageSnapshot this[string id]

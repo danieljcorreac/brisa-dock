@@ -89,6 +89,7 @@ internal sealed partial class UsageService
     public void ShowAggregateUsage()
     {
         var body = Ui.Stack(12);
+        var updates = new List<Action>();
         foreach (
             var (id, name) in new[]
             {
@@ -97,44 +98,72 @@ internal sealed partial class UsageService
             }
         )
         {
-            var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
             var content = Ui.Stack(8);
             content.Children.Add(Ui.Text(name, 20, bold: true));
-            content.Children.Add(Ui.Text(snapshot.Message, 12, Ui.MutedColor));
-            foreach (var w in snapshot.Windows)
+            var message = Ui.Text("", 12, Ui.MutedColor);
+            content.Children.Add(message);
+            var reading = Ui.Text("", 10, Ui.MutedColor);
+            content.Children.Add(reading);
+            var rows = new List<(TextBlock Value, QuotaMeter Meter, TextBlock Reset)>();
+            updates.Add(Update);
+            void Update()
             {
-                content.Children.Add(
-                    Ui.Text($"{QuotaShortLabel(w)} · {w.UsedPercent:0}% utilizado", 13)
-                );
-                content.Children.Add(
-                    new QuotaMeter(
-                        w.UsedPercent,
-                        4,
-                        snapshot.IsPreviousReading ? Ui.MutedColor : UsageInk(id, w.UsedPercent)
-                    )
-                );
-                if (w.ResetsAt.HasValue)
-                    content.Children.Add(
-                        Ui.Text(
+                var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
+                SetUsageText(message, snapshot.Message);
+                while (rows.Count > snapshot.Windows.Count)
+                {
+                    int index = 2 + (rows.Count - 1) * 3;
+                    content.Children.RemoveAt(index + 2);
+                    content.Children.RemoveAt(index + 1);
+                    content.Children.RemoveAt(index);
+                    rows.RemoveAt(rows.Count - 1);
+                }
+                for (int i = 0; i < snapshot.Windows.Count; i++)
+                {
+                    var window = snapshot.Windows[i];
+                    string ink = snapshot.IsPreviousReading
+                        ? Ui.MutedColor
+                        : UsageInk(id, window.UsedPercent);
+                    if (i == rows.Count)
+                    {
+                        var value = Ui.Text("", 13);
+                        var meter = new QuotaMeter(window.UsedPercent, 4, ink);
+                        var reset = Ui.Text("", 11, Ui.MutedColor);
+                        int index = 2 + i * 3;
+                        content.Children.Insert(index, value);
+                        content.Children.Insert(index + 1, meter);
+                        content.Children.Insert(index + 2, reset);
+                        rows.Add((value, meter, reset));
+                    }
+                    var row = rows[i];
+                    SetUsageText(
+                        row.Value,
+                        $"{QuotaShortLabel(window)} · {window.UsedPercent:0}% utilizado"
+                    );
+                    row.Meter.Set(window.UsedPercent, ink);
+                    row.Reset.Visibility = window.ResetsAt.HasValue
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+                    if (window.DisplayReset is { } resetAt)
+                        SetUsageText(
+                            row.Reset,
                             "Reinicio: "
-                                + w.DisplayReset!.Value.LocalDateTime.ToString(
+                                + resetAt.LocalDateTime.ToString(
                                     "ddd d MMM HH:mm",
                                     System.Globalization.CultureInfo.GetCultureInfo("es-ES")
-                                ),
-                            11,
-                            Ui.MutedColor
-                        )
+                                )
+                        );
+                }
+                reading.Visibility = snapshot.UpdatedAt.HasValue
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+                if (snapshot.UpdatedAt is { } updated)
+                    SetUsageText(
+                        reading,
+                        $"{snapshot.Source}\nLectura: {updated.LocalDateTime:dd/MM HH:mm}"
+                            + (snapshot.IsPreviousReading ? " · ANTIGUA" : "")
                     );
             }
-            if (snapshot.UpdatedAt.HasValue)
-                content.Children.Add(
-                    Ui.Text(
-                        $"{snapshot.Source}\nLectura: {snapshot.UpdatedAt.Value.LocalDateTime:dd/MM HH:mm}"
-                            + (snapshot.IsPreviousReading ? " · ANTIGUA" : ""),
-                        10,
-                        Ui.MutedColor
-                    )
-                );
             content.Children.Add(
                 Ui.Button("Conexión y detalle", "Configurar " + name, () => ShowUsage(id))
             );
@@ -148,11 +177,18 @@ internal sealed partial class UsageService
                 true
             )
         );
-        panels.ShowPage(
-            PageIds.AiLimits,
-            "Tus límites de IA",
-            "DOS PROVEEDORES · DATOS Y FUENTES SEPARADOS",
-            body
+        panels.ShowLivePage(
+            new(
+                PageIds.AiLimits,
+                "Tus límites de IA",
+                "DOS PROVEEDORES · DATOS Y FUENTES SEPARADOS",
+                body,
+                () =>
+                {
+                    foreach (var update in updates)
+                        update();
+                }
+            )
         );
     }
 }
