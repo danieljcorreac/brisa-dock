@@ -54,8 +54,7 @@ public sealed partial class MainWindow : Window
         Native.SetAppIcon(this);
         store = new(dataDirectory ?? System.IO.Path.Combine(AppContext.BaseDirectory, "data"));
         settings = store.Load();
-        RegisterSimpleWidgets();
-        widgets.Register(WidgetIds.System, () => new SystemWidget(this, stats, ShowSystem));
+        RegisterWidgets();
         ApplyPreferences();
         weather = settings.WeatherCache?.Reading;
         countdown.Set(
