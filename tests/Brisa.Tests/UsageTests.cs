@@ -10,19 +10,36 @@ namespace Brisa.Tests;
 public sealed class UsageTests
 {
     [Fact]
-    public void Enforces_independent_polling_budgets()
+    public void Network_providers_have_independent_initial_budgets()
     {
-        var pollTime = DateTimeOffset.UtcNow;
+        var pollTime = DateTimeOffset.UnixEpoch;
         var poll = new UsagePollSchedule();
         Assert.True(
             poll.TryStart("claude-direct", pollTime, TimeSpan.FromMinutes(5), false)
                 && poll.TryStart("codex", pollTime, TimeSpan.FromMinutes(5), false),
             "Claude and Codex have independent initial polling budgets"
         );
+    }
+
+    [Fact]
+    public void In_flight_refresh_cannot_queue_a_duplicate()
+    {
+        var pollTime = DateTimeOffset.UnixEpoch;
+        var poll = new UsagePollSchedule();
+        Assert.True(poll.TryStart("codex", pollTime, TimeSpan.FromMinutes(5), false));
         Assert.True(
             !poll.TryStart("codex", pollTime.AddMinutes(10), TimeSpan.FromMinutes(5), true),
             "In-flight quota refresh cannot queue a duplicate even after its interval"
         );
+    }
+
+    [Fact]
+    public void Manual_and_automatic_network_refreshes_follow_their_own_boundaries()
+    {
+        var pollTime = DateTimeOffset.UnixEpoch;
+        var poll = new UsagePollSchedule();
+        Assert.True(poll.TryStart("claude-direct", pollTime, TimeSpan.FromMinutes(5), false));
+        Assert.True(poll.TryStart("codex", pollTime, TimeSpan.FromMinutes(5), false));
         poll.Complete("codex");
         poll.Complete("claude-direct");
         Assert.True(
@@ -45,6 +62,14 @@ public sealed class UsageTests
             poll.TryStart("claude-direct", pollTime.AddMinutes(5), TimeSpan.FromMinutes(5), false),
             "Automatic quota refresh becomes due at its five-minute boundary"
         );
+    }
+
+    [Fact]
+    public void Rate_limit_backoff_postpones_automatic_refresh()
+    {
+        var pollTime = DateTimeOffset.UnixEpoch;
+        var poll = new UsagePollSchedule();
+        Assert.True(poll.TryStart("claude-direct", pollTime, TimeSpan.FromMinutes(5), false));
         poll.Complete("claude-direct");
         poll.SetAutomaticDue("claude-direct", pollTime.AddMinutes(20));
         Assert.True(
@@ -56,6 +81,13 @@ public sealed class UsageTests
             ),
             "Provider rate-limit backoff also postpones its automatic scheduling"
         );
+    }
+
+    [Fact]
+    public void File_only_polling_waits_thirty_seconds()
+    {
+        var pollTime = DateTimeOffset.UnixEpoch;
+        var poll = new UsagePollSchedule();
         Assert.True(
             poll.TryStart("local-file", pollTime, TimeSpan.FromSeconds(30), false),
             "Local bridge polling uses its own file-only interval"
