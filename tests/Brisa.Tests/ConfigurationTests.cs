@@ -272,7 +272,7 @@ public sealed class ConfigurationTests
     }
 
     [Fact]
-    public void Normalizes_legacy_preferences()
+    public void Legacy_preferences_keep_content_and_receive_safe_defaults()
     {
         var oldPreferences = JsonSerializer.Deserialize<DockSettings>(
             """{"Version":2,"Widgets":["clock"],"Note":"existing"}"""
@@ -285,25 +285,56 @@ public sealed class ConfigurationTests
                 && oldPreferences.TimerSeconds == 300,
             "Older settings retain content and receive safe defaults"
         );
-        var invalidPreferences = new DockSettings
-        {
-            WidgetSpacing = double.NaN,
-            WidthPercent = 42,
-            EdgeDistance = -500,
-            Magnification = double.PositiveInfinity,
-            WorldTimeZone = "not-a-zone",
-            TimerPresets = [0, 300, 300, 400000],
-        };
-        invalidPreferences.Normalize();
-        Assert.True(
-            invalidPreferences.WidgetSpacing == 4
-                && invalidPreferences.WidthPercent == 0
-                && invalidPreferences.EdgeDistance == 0
-                && invalidPreferences.Magnification == 1.18
-                && invalidPreferences.WorldTimeZone == "UTC"
-                && invalidPreferences.TimerPresets.SequenceEqual(new[] { 300 }),
-            "Normalize malformed layout, timezone and timer preferences"
-        );
+    }
+
+    [Theory]
+    [InlineData(double.NaN, 4)]
+    [InlineData(double.PositiveInfinity, 4)]
+    public void Nonfinite_widget_spacing_uses_the_default(double input, double expected)
+    {
+        var settings = new DockSettings { WidgetSpacing = input };
+        settings.Normalize();
+        Assert.Equal(expected, settings.WidgetSpacing);
+    }
+
+    [Fact]
+    public void Unsupported_width_uses_automatic_layout()
+    {
+        var settings = new DockSettings { WidthPercent = 42 };
+        settings.Normalize();
+        Assert.Equal(0, settings.WidthPercent);
+    }
+
+    [Fact]
+    public void Negative_edge_distance_is_clamped_to_zero()
+    {
+        var settings = new DockSettings { EdgeDistance = -500 };
+        settings.Normalize();
+        Assert.Equal(0, settings.EdgeDistance);
+    }
+
+    [Fact]
+    public void Nonfinite_magnification_uses_the_default()
+    {
+        var settings = new DockSettings { Magnification = double.PositiveInfinity };
+        settings.Normalize();
+        Assert.Equal(1.18, settings.Magnification);
+    }
+
+    [Fact]
+    public void Unknown_timezone_uses_utc()
+    {
+        var settings = new DockSettings { WorldTimeZone = "not-a-zone" };
+        settings.Normalize();
+        Assert.Equal("UTC", settings.WorldTimeZone);
+    }
+
+    [Fact]
+    public void Timer_presets_reject_duplicates_and_out_of_range_values()
+    {
+        var settings = new DockSettings { TimerPresets = [0, 300, 300, 400000] };
+        settings.Normalize();
+        Assert.Equal(new[] { 300 }, settings.TimerPresets);
     }
 
     [Fact]
