@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
+using static Brisa.WinUI.SystemStatsNativeMethods;
 using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
@@ -130,40 +131,6 @@ internal static class Native
 
 internal sealed class SystemStats
 {
-    [StructLayout(LayoutKind.Sequential)]
-    struct Memory
-    {
-        public uint Length,
-            Load;
-        public ulong Total,
-            Available,
-            PageTotal,
-            PageAvailable,
-            VirtualTotal,
-            VirtualAvailable,
-            Extended;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct Power
-    {
-        public byte AC,
-            Flags,
-            Percent,
-            Saver;
-        public uint Life,
-            FullLife;
-    }
-
-    [DllImport("kernel32.dll")]
-    static extern bool GlobalMemoryStatusEx(ref Memory memory);
-
-    [DllImport("kernel32.dll")]
-    static extern bool GetSystemPowerStatus(out Power power);
-
-    [DllImport("kernel32.dll")]
-    static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
-
     long previousIdle,
         previousTotal,
         lastCpuSample;
