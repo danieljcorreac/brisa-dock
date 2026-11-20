@@ -28,8 +28,9 @@ public sealed partial class MainWindow : Window
     WeatherFeature? weather;
     MediaFeature? media;
     SoundFeature? sound;
-    WeatherFeature weatherFeature => weather ??= new(this, this, this, this, this);
-    MediaFeature mediaFeature => media ??= new(this, this, this);
+    WeatherFeature weatherFeature =>
+        weather ??= new(this, this, this, this, this, TimeProvider.System);
+    MediaFeature mediaFeature => media ??= new(this, this, this, TimeProvider.System);
     SoundFeature soundFeature => sound ??= new(this, this, this);
     readonly TasksFeature tasksFeature;
     NotesFeature? notes;

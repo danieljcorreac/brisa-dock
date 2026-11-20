@@ -28,16 +28,18 @@ internal sealed class MediaFeature : IDockWidget
     readonly IDockPanels panels;
     readonly IDockWork work;
     readonly IDockTiles tiles;
+    readonly TimeProvider time;
     Action? tileUpdate;
     public string Id => WidgetIds.Music;
 
     public void ResetPoll() => lastMediaPoll = DateTimeOffset.MinValue;
 
-    public MediaFeature(IDockPanels panels, IDockWork work, IDockTiles tiles)
+    public MediaFeature(IDockPanels panels, IDockWork work, IDockTiles tiles, TimeProvider time)
     {
         this.panels = panels;
         this.work = work;
         this.tiles = tiles;
+        this.time = time;
     }
 
     public void Poll()
@@ -64,7 +66,7 @@ internal sealed class MediaFeature : IDockWidget
                 !force
                 && (
                     !work.IsWidgetActive(Id)
-                    || DateTimeOffset.Now - lastMediaPoll < TimeSpan.FromSeconds(2)
+                    || time.GetLocalNow() - lastMediaPoll < TimeSpan.FromSeconds(2)
                 )
             )
         )
@@ -81,7 +83,7 @@ internal sealed class MediaFeature : IDockWidget
             mediaSessionListKey
         );
         mediaReading = true;
-        lastMediaPoll = DateTimeOffset.Now;
+        lastMediaPoll = time.GetLocalNow();
         using var refreshTimeout = CancellationTokenSource.CreateLinkedTokenSource(work.Lifetime);
         refreshTimeout.CancelAfter(TimeSpan.FromSeconds(5));
         try
@@ -448,7 +450,7 @@ internal sealed class MediaFeature : IDockWidget
                     double position = (data.Position - data.StartTime).TotalSeconds;
                     if (mediaPlaying && data.LastUpdatedTime.Year > 1970)
                         position +=
-                            Math.Max(0, (DateTimeOffset.Now - data.LastUpdatedTime).TotalSeconds)
+                            Math.Max(0, (time.GetLocalNow() - data.LastUpdatedTime).TotalSeconds)
                             * (playback.PlaybackRate ?? 1);
                     position = Math.Clamp(position, 0, length);
                     timeline.Text =

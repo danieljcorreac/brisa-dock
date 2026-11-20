@@ -13,6 +13,7 @@ internal sealed class WeatherFeature : IDockWidget
     readonly IDockWork work;
     readonly IDockWindow windowServices;
     readonly IDockTiles tiles;
+    readonly TimeProvider time;
     Action? updateTile;
     DockSettings settings => preferences.Settings;
     WeatherReading? weather;
@@ -22,7 +23,8 @@ internal sealed class WeatherFeature : IDockWidget
         IDockPanels panels,
         IDockWork work,
         IDockWindow windowServices,
-        IDockTiles tiles
+        IDockTiles tiles,
+        TimeProvider time
     )
     {
         this.preferences = preferences;
@@ -30,6 +32,7 @@ internal sealed class WeatherFeature : IDockWidget
         this.work = work;
         this.windowServices = windowServices;
         this.tiles = tiles;
+        this.time = time;
         RestoreCache();
     }
 
@@ -49,7 +52,7 @@ internal sealed class WeatherFeature : IDockWidget
     {
         if (
             work.IsWidgetActive(Id)
-            && DateTimeOffset.Now - lastWeatherPoll > TimeSpan.FromMinutes(15)
+            && time.GetLocalNow() - lastWeatherPoll > TimeSpan.FromMinutes(15)
         )
             work.RunBackground(Id, _ => RefreshWeatherAsync());
     }
@@ -98,7 +101,7 @@ internal sealed class WeatherFeature : IDockWidget
             return;
         var requestedPlace = settings.WeatherLocation;
         weatherBusy = true;
-        lastWeatherPoll = DateTimeOffset.Now;
+        lastWeatherPoll = time.GetLocalNow();
         try
         {
             var reading = await new OpenMeteoWeather().FetchAsync(requestedPlace, work.Lifetime);
@@ -293,7 +296,7 @@ internal sealed class WeatherFeature : IDockWidget
                     reading,
                     $"{place.Name}\nLectura: {snapshot.UpdatedAt.LocalDateTime:dd/MM HH:mm}"
                         + (
-                            DateTimeOffset.Now - snapshot.UpdatedAt > TimeSpan.FromMinutes(30)
+                            time.GetLocalNow() - snapshot.UpdatedAt > TimeSpan.FromMinutes(30)
                                 ? " · Datos anteriores"
                                 : ""
                         )
