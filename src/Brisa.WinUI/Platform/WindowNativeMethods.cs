@@ -8,6 +8,43 @@ namespace Brisa.WinUI;
 internal static partial class WindowNativeMethods
 {
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate void WinEventCallback(
+        nint hook,
+        uint kind,
+        nint hwnd,
+        int objectId,
+        int childId,
+        uint thread,
+        uint time
+    );
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    internal static partial nint SetWinEventHook(
+        uint first,
+        uint last,
+        nint module,
+        WinEventCallback callback,
+        uint process,
+        uint thread,
+        uint flags
+    );
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool UnhookWinEvent(nint hook);
+
+    [LibraryImport(
+        "user32.dll",
+        EntryPoint = "FindWindowW",
+        StringMarshalling = StringMarshalling.Utf16
+    )]
+    internal static partial nint FindWindow(string name, string? caption);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool MessageBeep(uint type);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal delegate bool MonitorProc(nint monitor, nint dc, nint rect, nint data);
 

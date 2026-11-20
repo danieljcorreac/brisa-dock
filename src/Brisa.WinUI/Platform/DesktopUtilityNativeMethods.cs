@@ -66,15 +66,4 @@ internal static partial class DesktopUtilityNativeMethods
         StringMarshalling = StringMarshalling.Utf16
     )]
     internal static partial int SHEmptyRecycleBin(nint hwnd, string? root, uint flags);
-
-    [LibraryImport(
-        "user32.dll",
-        EntryPoint = "FindWindowW",
-        StringMarshalling = StringMarshalling.Utf16
-    )]
-    internal static partial nint FindWindow(string name, string? caption);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static partial bool MessageBeep(uint type);
 }

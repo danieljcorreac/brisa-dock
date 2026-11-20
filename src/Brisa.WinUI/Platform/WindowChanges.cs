@@ -1,36 +1,10 @@
-using System.Runtime.InteropServices;
+using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
 
-internal sealed partial class WindowChanges : IDisposable
+internal sealed class WindowChanges : IDisposable
 {
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-    delegate void Callback(
-        nint hook,
-        uint kind,
-        nint hwnd,
-        int objectId,
-        int childId,
-        uint thread,
-        uint time
-    );
-
-    [LibraryImport("user32.dll", SetLastError = true)]
-    private static partial nint SetWinEventHook(
-        uint first,
-        uint last,
-        nint module,
-        Callback callback,
-        uint process,
-        uint thread,
-        uint flags
-    );
-
-    [LibraryImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool UnhookWinEvent(nint hook);
-
-    readonly Callback callback;
+    readonly WinEventCallback callback;
     readonly nint[] hooks;
 
     public WindowChanges(Action<uint, nint> changed, uint process = 0)
