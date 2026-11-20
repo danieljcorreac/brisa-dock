@@ -63,6 +63,7 @@ public sealed partial class MainWindow
             return;
         ShowPage(page.Id, page.Title, page.Description, page.Body, page.Wide);
         livePanelUpdate = page.Refresh;
+        releaseLivePanel = page.Release;
         page.Refresh();
     }
 

@@ -76,6 +76,16 @@ public sealed partial class MainWindow : Window
     FrameworkElement? activeAnchor;
     bool openingPanelFromDock;
     Action? livePanelUpdate;
+    Action? releaseLivePanel;
+
+    void ReleaseLivePanel()
+    {
+        livePanelUpdate = null;
+        var release = releaseLivePanel;
+        releaseLivePanel = null;
+        release?.Invoke();
+    }
+
     bool building,
         closing,
         dockActive;
@@ -709,19 +719,19 @@ public sealed partial class MainWindow : Window
         if (closing)
             return;
         title = PageIds.DisplayTitle(id, title);
-        livePanelUpdate = null;
+        ReleaseLivePanel();
         if (panel == null)
         {
             panel = new PanelWindow(ConfigureKeyboard);
             panel.Dismissed += restoreFocus =>
             {
-                livePanelUpdate = null;
+                ReleaseLivePanel();
                 if (restoreFocus)
                     RestoreDockFocus();
             };
             panel.Closed += (_, _) =>
             {
-                livePanelUpdate = null;
+                ReleaseLivePanel();
                 panel = null;
             };
         }

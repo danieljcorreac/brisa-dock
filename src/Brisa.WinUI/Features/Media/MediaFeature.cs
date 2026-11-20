@@ -336,29 +336,26 @@ internal sealed class MediaFeature : IDockWidget
     void RenderMusic()
     {
         var body = Ui.Stack(14);
-        var renderedSession = mediaSession;
-        var renderedSessionList = mediaSessionListKey;
-        if (mediaSessions.Count > 1)
+        GlobalSystemMediaTransportControlsSession? renderedSession = null;
+        GlobalSystemMediaTransportControlsSession[] choices = [];
+        bool updatingSources = false;
+        var sources = new ComboBox
         {
-            var choices = mediaSessions.ToArray();
-            var sources = new ComboBox
-            {
-                Header = "Aplicación multimedia",
-                ItemsSource = choices
-                    .Select(s => s.SourceAppUserModelId.Split('!')[0].Split('_')[0])
-                    .ToArray(),
-                SelectedIndex = Math.Max(0, Array.FindIndex(choices, s => s.Equals(mediaSession))),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-            };
-            sources.SelectionChanged += async (_, _) =>
-            {
-                if (sources.SelectedIndex < 0 || sources.SelectedIndex >= choices.Length)
-                    return;
-                preferredMediaSession = choices[sources.SelectedIndex];
-                await RefreshMediaAsync(true);
-            };
-            body.Children.Add(sources);
-        }
+            Header = "Aplicación multimedia",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        sources.SelectionChanged += async (_, _) =>
+        {
+            if (
+                updatingSources
+                || sources.SelectedIndex < 0
+                || sources.SelectedIndex >= choices.Length
+            )
+                return;
+            preferredMediaSession = choices[sources.SelectedIndex];
+            await RefreshMediaAsync(true);
+        };
+        body.Children.Add(sources);
         var art = new Grid
         {
             Width = 112,
@@ -379,11 +376,19 @@ internal sealed class MediaFeature : IDockWidget
         var artist = Ui.Text(mediaArtist, 13, Ui.MutedColor);
         body.Children.Add(title);
         body.Children.Add(artist);
-        Action? updateTransport = null;
-        if (mediaSession != null)
+        var transport = Ui.Stack(14);
+        body.Children.Add(transport);
+        var noSession = Ui.Text(
+            "Abre una aplicaci\u00f3n que publique su sesi\u00f3n multimedia en Windows.",
+            12,
+            Ui.MutedColor
+        );
+        body.Children.Add(noSession);
+        var seekDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        Action BuildTransport()
         {
             var timeline = Ui.Text("", 12, Ui.MutedColor);
-            body.Children.Add(timeline);
+            transport.Children.Add(timeline);
             var seek = new Slider
             {
                 Minimum = 0,
@@ -392,16 +397,16 @@ internal sealed class MediaFeature : IDockWidget
                 StepFrequency = 1,
                 Header = "Posición de reproducción",
             };
-            body.Children.Add(seek);
+            transport.Children.Add(seek);
             var seeking = new ControlInteraction(seek);
             bool updatingSeek = false;
-            var seekDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
-            var timelineSession = mediaSession;
             seekDelay.Tick += async (_, _) =>
             {
                 seekDelay.Stop();
+                var timelineSession = renderedSession;
                 if (
                     work.Closing
+                    || timelineSession == null
                     || !timelineSession.Equals(mediaSession)
                     || !panels.IsPageVisible(PageIds.Music)
                 )
@@ -436,6 +441,8 @@ internal sealed class MediaFeature : IDockWidget
             };
             void UpdateTimeline()
             {
+                if (renderedSession is not { } timelineSession)
+                    return;
                 try
                 {
                     var data = timelineSession.GetTimelineProperties();
@@ -492,8 +499,8 @@ internal sealed class MediaFeature : IDockWidget
             );
             next.IsEnabled = mediaCanNext;
             buttons.Children.Add(next);
-            body.Children.Add(buttons);
-            updateTransport = () =>
+            transport.Children.Add(buttons);
+            return () =>
             {
                 previous.IsEnabled = mediaCanPrevious;
                 toggle.IsEnabled = mediaCanToggle;
@@ -507,32 +514,56 @@ internal sealed class MediaFeature : IDockWidget
                 UpdateTimeline();
             };
         }
-        else
-            body.Children.Add(
-                Ui.Text(
-                    "Abre una aplicaci\u00f3n que publique su sesi\u00f3n multimedia en Windows.",
-                    12,
-                    Ui.MutedColor
-                )
-            );
+        var updateTransport = BuildTransport();
         body.Children.Add(Ui.Button("Actualizar", "Actualizar reproducci\u00f3n", () =>
             {
                 _ = RefreshMediaAsync(true);
             }));
         panels.ShowLivePage(
-            new(PageIds.Music, "Lo que suena", "MULTIMEDIA DE WINDOWS", body, Update)
+            new(
+                PageIds.Music,
+                "Lo que suena",
+                "MULTIMEDIA DE WINDOWS",
+                body,
+                Update,
+                Release: seekDelay.Stop
+            )
         );
 
         void Update()
         {
-            if (
-                !Equals(renderedSession, mediaSession)
-                || renderedSessionList != mediaSessionListKey
-            )
+            bool sessionChanged = !Equals(renderedSession, mediaSession);
+            bool sourcesChanged = !choices.SequenceEqual(mediaSessions);
+            if (sessionChanged || sourcesChanged)
             {
-                RenderMusic();
-                return;
+                if (sessionChanged)
+                    seekDelay.Stop();
+                renderedSession = mediaSession;
+                updatingSources = true;
+                try
+                {
+                    if (sourcesChanged)
+                    {
+                        choices = mediaSessions.ToArray();
+                        sources.ItemsSource = choices
+                            .Select(s => s.SourceAppUserModelId.Split('!')[0].Split('_')[0])
+                            .ToArray();
+                    }
+                    sources.SelectedIndex = Math.Max(
+                        0,
+                        Array.FindIndex(choices, s => s.Equals(renderedSession))
+                    );
+                }
+                finally
+                {
+                    updatingSources = false;
+                }
             }
+            sources.Visibility = choices.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
+            transport.Visibility =
+                renderedSession == null ? Visibility.Collapsed : Visibility.Visible;
+            noSession.Visibility =
+                renderedSession == null ? Visibility.Visible : Visibility.Collapsed;
             if (title.Text != mediaTitle)
                 title.Text = mediaTitle;
             if (artist.Text != mediaArtist)
@@ -541,7 +572,8 @@ internal sealed class MediaFeature : IDockWidget
                 image.Source = mediaArt;
             image.Visibility = mediaArt == null ? Visibility.Collapsed : Visibility.Visible;
             placeholder.Visibility = mediaArt == null ? Visibility.Visible : Visibility.Collapsed;
-            updateTransport?.Invoke();
+            if (renderedSession != null)
+                updateTransport();
         }
     }
 }

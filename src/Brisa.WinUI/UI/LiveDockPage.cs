@@ -8,5 +8,6 @@ internal sealed record LiveDockPage(
     string Description,
     UIElement Body,
     Action Refresh,
-    bool Wide = false
+    bool Wide = false,
+    Action? Release = null
 );
