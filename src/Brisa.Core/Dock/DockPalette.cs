@@ -31,5 +31,8 @@ public readonly record struct DockPalette(bool Light, bool Midnight, bool Transl
     public string ProcessorReading => Light ? "#426D62" : "#B9E9D6";
     public string HistoryGrid => Light ? "#D1DDD8" : "#3B4C48";
     public string HistoryTrace => Light ? "#34705D" : "#B8E5D4";
+    public string QuotaWarning => Light ? "#966019" : "#E9B16C";
+    public string ClaudeQuota => Light ? "#A35D3E" : "#EAB494";
+    public string CodexQuota => Light ? "#326E62" : "#A8DECE";
     public string ApplicationBadge => Light ? "#367669" : "#B9E9D6";
 }

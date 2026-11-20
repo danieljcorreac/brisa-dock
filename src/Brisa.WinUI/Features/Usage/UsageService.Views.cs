@@ -11,14 +11,9 @@ internal sealed partial class UsageService
 {
     internal static string UsageInk(string id, double percent) =>
         Ui.HighContrast ? Ui.Accent
-        : percent >= 85
-            ? Ui.Light ? "#966019"
-                : "#E9B16C"
-        : Ui.Light
-            ? id == WidgetIds.Claude ? "#A35D3E"
-                : "#326E62"
-        : id == WidgetIds.Claude ? "#EAB494"
-        : "#A8DECE";
+        : percent >= 85 ? Ui.Palette.QuotaWarning
+        : id == WidgetIds.Claude ? Ui.Palette.ClaudeQuota
+        : Ui.Palette.CodexQuota;
 
     static string QuotaShortLabel(QuotaWindow window) =>
         window.DurationMinutes == 300 ? QuotaWindows.ShortSession

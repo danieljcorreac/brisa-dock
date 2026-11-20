@@ -6,6 +6,23 @@ namespace Brisa.Tests;
 public sealed class DockPaletteTests
 {
     [Theory]
+    [InlineData(true, "#966019", "#A35D3E", "#326E62")]
+    [InlineData(false, "#E9B16C", "#EAB494", "#A8DECE")]
+    public void Quota_tokens_preserve_the_existing_palette(
+        bool light,
+        string warning,
+        string claude,
+        string codex
+    )
+    {
+        var palette = new DockPalette(light, Midnight: false, Translucent: !light);
+        Assert.Equal(
+            (warning, claude, codex),
+            (palette.QuotaWarning, palette.ClaudeQuota, palette.CodexQuota)
+        );
+    }
+
+    [Theory]
     [InlineData(true, "#987122", "#49796A", "#52766E", "#467C6C", "#477F6E", "#34705D")]
     [InlineData(false, "#E8CE8A", "#B9E9D6", "#B9E9D6", "#B9E9D6", "#B9E9D6", "#B8E5D4")]
     public void Weather_media_productivity_and_history_keep_their_original_inks(
