@@ -20,9 +20,7 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsagePr
         {
             string path = historyPath ?? DefaultPath;
             if (!File.Exists(path))
-                return Empty(
-                    "Abre Claude Desktop e inicia sesión. Todavía no se encuentra su historial local de cuotas."
-                );
+                return Empty(UsageNotice.DesktopHistoryMissing);
             await using var input = new FileStream(
                 path,
                 FileMode.Open,
@@ -32,14 +30,14 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsagePr
                 true
             );
             if (input.Length > MaxBytes)
-                return Empty("El historial de Claude Desktop supera el tamaño admitido.");
+                return Empty(UsageNotice.DesktopHistoryTooLarge);
             using var output = new MemoryStream();
             var buffer = new byte[8192];
             int read;
             while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
             {
                 if (output.Length + read > MaxBytes)
-                    return Empty("El historial de Claude Desktop supera el tamaño admitido.");
+                    return Empty(UsageNotice.DesktopHistoryTooLarge);
                 output.Write(buffer, 0, read);
             }
             using var doc = JsonDocument.Parse(output.ToArray());
@@ -50,23 +48,29 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsagePr
             return new(
                 WidgetIds.Claude,
                 ConnectionState.Error,
-                "No se pudo leer el historial de Claude Desktop. Puede estar actualizándose; vuelve a comprobarlo.",
+                "",
                 "Claude Desktop · historial local",
                 null,
                 []
-            );
+            )
+            {
+                Notice = UsageNotice.DesktopHistoryUnreadable,
+            };
         }
     }
 
-    static UsageSnapshot Empty(string message) =>
+    static UsageSnapshot Empty(UsageNotice notice) =>
         new(
             WidgetIds.Claude,
             ConnectionState.Unavailable,
-            message,
+            "",
             "Claude Desktop · historial local",
             null,
             []
-        );
+        )
+        {
+            Notice = notice,
+        };
 
     public static UsageSnapshot Parse(JsonElement root, DateTimeOffset now)
     {
@@ -79,11 +83,9 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsagePr
             || !root.TryGetProperty("samples", out var samples)
             || samples.ValueKind != JsonValueKind.Array
         )
-            return Empty(
-                "El formato del historial de Claude Desktop no es compatible con esta versión de Brisa."
-            );
+            return Empty(UsageNotice.DesktopHistoryUnsupported);
         if (samples.GetArrayLength() > 20000)
-            return Empty("El historial de Claude Desktop tiene demasiadas muestras.");
+            return Empty(UsageNotice.DesktopHistoryTooManySamples);
         string? organization = null;
         JsonElement latest = default;
         DateTimeOffset? latestAt = null;
@@ -98,9 +100,7 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsagePr
                 continue;
             string identity = org.GetString()!;
             if (organization != null && organization != identity)
-                return Empty(
-                    "El historial contiene varias cuentas u organizaciones. Usa Claude Code para evitar mezclar sus cuotas."
-                );
+                return Empty(UsageNotice.DesktopHistoryMultipleAccounts);
             organization = identity;
             if (
                 !sample.TryGetProperty("t", out var time)
@@ -127,7 +127,7 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsagePr
             || !latest.TryGetProperty("u", out var usage)
             || usage.ValueKind != JsonValueKind.Object
         )
-            return Empty("Claude Desktop todavía no ha guardado una lectura de cuotas válida.");
+            return Empty(UsageNotice.DesktopHistoryNoReading);
         List<QuotaWindow> windows = [];
         foreach (
             var (key, label, minutes) in new[]
@@ -147,12 +147,16 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsagePr
         return new UsageSnapshot(
             WidgetIds.Claude,
             windows.Count > 0 ? ConnectionState.Connected : ConnectionState.Unavailable,
-            windows.Count > 0
-                ? "Cuota guardada por Claude Desktop. Las fechas de reinicio no están disponibles en este historial."
-                : "La última lectura de Claude Desktop no contiene porcentajes válidos.",
+            "",
             "Claude Desktop · historial local",
             latestAt,
             windows
-        ).WithFreshness(now);
+        )
+        {
+            Notice =
+                windows.Count > 0
+                    ? UsageNotice.DesktopHistoryAvailable
+                    : UsageNotice.DesktopHistoryNoPercentages,
+        }.WithFreshness(now);
     }
 }

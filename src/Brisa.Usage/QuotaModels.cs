@@ -30,6 +30,21 @@ public enum ConnectionState
     Error,
 }
 
+public enum UsageNotice
+{
+    None,
+    DesktopHistoryMissing,
+    DesktopHistoryTooLarge,
+    DesktopHistoryUnreadable,
+    DesktopHistoryUnsupported,
+    DesktopHistoryTooManySamples,
+    DesktopHistoryMultipleAccounts,
+    DesktopHistoryNoReading,
+    DesktopHistoryAvailable,
+    DesktopHistoryNoPercentages,
+    PreviousReading,
+}
+
 public record UsageSnapshot(
     string ProviderId,
     ConnectionState State,
@@ -39,6 +54,8 @@ public record UsageSnapshot(
     IReadOnlyList<QuotaWindow> Windows
 )
 {
+    public UsageNotice Notice { get; init; }
+
     public bool IsPreviousReading =>
         Windows.Count > 0 && State is ConnectionState.Stale or ConnectionState.Error;
 
@@ -57,7 +74,8 @@ public record UsageSnapshot(
             return this with
             {
                 State = ConnectionState.Stale,
-                Message = "Última lectura · pendiente de actualizar",
+                Message = "",
+                Notice = UsageNotice.PreviousReading,
             };
         return this;
     }

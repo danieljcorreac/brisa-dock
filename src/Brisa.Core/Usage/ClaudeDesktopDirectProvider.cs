@@ -141,6 +141,7 @@ public sealed class ClaudeDesktopDirectProvider : IUsageProvider
             {
                 State = ConnectionState.Error,
                 Message = message + " Se conserva la última lectura, sin actualizar.",
+                Notice = UsageNotice.None,
             }
             : new(
                 WidgetIds.Claude,

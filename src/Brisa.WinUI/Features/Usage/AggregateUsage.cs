@@ -109,7 +109,7 @@ internal sealed partial class UsageService
             void Update()
             {
                 var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
-                SetUsageText(message, snapshot.Message);
+                SetUsageText(message, UsageNoticeText.Describe(snapshot));
                 while (rows.Count > snapshot.Windows.Count)
                 {
                     int index = 2 + (rows.Count - 1) * 3;

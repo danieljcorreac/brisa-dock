@@ -488,7 +488,7 @@ internal sealed partial class UsageService
             var now = DateTimeOffset.Now;
             var current = data[id].WithFreshness(now);
             SetUsageText(stateLabel, Status(current.State));
-            SetUsageText(message, current.Message);
+            SetUsageText(message, UsageNoticeText.Describe(current));
             message.Visibility =
                 current.State == ConnectionState.Connected
                     ? Visibility.Collapsed

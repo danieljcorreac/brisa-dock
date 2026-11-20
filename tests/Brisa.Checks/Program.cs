@@ -35,7 +35,7 @@ if (args.Contains("desktop-direct-probe"))
             new
             {
                 direct.State,
-                direct.Message,
+                Message = Brisa.WinUI.UsageNoticeText.Describe(direct),
                 direct.Source,
                 direct.UpdatedAt,
                 direct.Windows,
