@@ -2,7 +2,9 @@ using System.IO;
 using System.Text.Json;
 using Brisa.Core;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace Brisa.WinUI;
@@ -436,6 +438,7 @@ internal sealed partial class UsageService
         body.Children.Add(actionsHost);
         (bool Enabled, ClaudeSource Source, bool Direct)? renderedOptions = null;
         Button? refresh = null;
+        Button? history = null;
         void BuildActions(bool enabled)
         {
             var actions = new List<FrameworkElement>();
@@ -455,11 +458,10 @@ internal sealed partial class UsageService
                 );
                 actions.Add(refresh);
             }
-            actions.Add(
-                Ui.Button("Historial y avisos", "Historial y avisos de cuota", () =>
-                    ShowUsageHistory(id)
-                )
+            history = Ui.Button("Historial y avisos", "Historial y avisos de cuota", () =>
+                ShowUsageHistory(id)
             );
+            actions.Add(history);
             actionsHost.Children.Clear();
             actionsHost.Children.Add(ChoiceUi.Group(actions.Count, actions));
         }
@@ -496,9 +498,29 @@ internal sealed partial class UsageService
             );
             if (renderedOptions != mode)
             {
+                var previousFocus = body.XamlRoot is { } root
+                    ? FocusManager.GetFocusedElement(root) as Button
+                    : null;
+                bool focusInOptions =
+                    previousFocus != null && options.Children.Contains(previousFocus);
+                bool focusInActions =
+                    previousFocus != null && (previousFocus == refresh || previousFocus == history);
+                var focusName = focusInOptions
+                    ? AutomationProperties.GetName(previousFocus!)
+                    : null;
                 renderedOptions = mode;
                 BuildOptions();
                 BuildActions(currentlyEnabled);
+                if (focusInOptions)
+                {
+                    var buttons = options.Children.OfType<Button>();
+                    var next = buttons.FirstOrDefault(b =>
+                        AutomationProperties.GetName(b) == focusName
+                    ) ?? buttons.FirstOrDefault();
+                    (next ?? history)?.Focus(FocusState.Programmatic);
+                }
+                else if (focusInActions)
+                    history?.Focus(FocusState.Programmatic);
             }
             var now = DateTimeOffset.Now;
             var current = data[id].WithFreshness(now);
