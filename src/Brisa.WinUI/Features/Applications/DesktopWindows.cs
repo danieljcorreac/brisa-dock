@@ -8,8 +8,6 @@ namespace Brisa.WinUI;
 
 internal static partial class DesktopWindows
 {
-    delegate bool EnumWindow(nint hwnd, nint state);
-
     static string? ProcessAppId(uint pid)
     {
         nint process = OpenProcess(0x1000, false, pid);

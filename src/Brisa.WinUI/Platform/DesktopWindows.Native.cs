@@ -5,12 +5,6 @@ namespace Brisa.WinUI;
 
 internal static partial class DesktopWindows
 {
-    [DllImport("user32.dll")]
-    static extern bool EnumWindows(EnumWindow callback, nint state);
-
-    [DllImport("user32.dll")]
-    static extern bool EnumChildWindows(nint parent, EnumWindow callback, nint state);
-
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetWindowText(nint hwnd, StringBuilder text, int count);
 
