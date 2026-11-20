@@ -347,8 +347,6 @@ public sealed class ProductivityTests
     [Fact]
     public void Edits_and_restores_occurrences_in_recurring_calendars()
     {
-        var calendarDate = new DateTimeOffset(DateTime.Today);
-        var icsEvent = ExportCalendarFixture();
         var weeklyImport = ICalendar.Parse(
             MadridCalendarFixture.Replace(
                 "SUMMARY:Zone",
@@ -359,36 +357,6 @@ public sealed class ProductivityTests
             weeklyImport.Events,
             DateTimeOffset.Parse("2026-11-15T00:00:00Z"),
             DateTimeOffset.Parse("2026-12-10T00:00:00Z")
-        );
-        var recurringDay = CalendarSchedule.WithRule(
-            icsEvent with
-            {
-                Start = new DateTimeOffset(DateTime.Today),
-                End = new DateTimeOffset(DateTime.Today.AddDays(1)),
-                AllDay = true,
-            },
-            "FREQ=DAILY;COUNT=2"
-        );
-        Assert.True(
-            CalendarSchedule
-                .Between(
-                    [recurringDay],
-                    new DateTimeOffset(DateTime.Today.AddDays(1)),
-                    new DateTimeOffset(DateTime.Today.AddDays(2))
-                )
-                .Count == 1,
-            "All-day recurring events retain exclusive local midnight boundaries"
-        );
-        var invalidSeries = recurringDay with
-        {
-            RecurrenceIcs =
-                "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:bad\r\nDTSTART;TZID=Invalid/Zone:20261117T090000\r\nRRULE:FREQ=DAILY\r\nEND:VEVENT\r\nEND:VCALENDAR",
-        };
-        Assert.True(
-            CalendarSchedule
-                .Between([invalidSeries], DateTimeOffset.Now, DateTimeOffset.Now.AddDays(1))
-                .Count == 0,
-            "A damaged stored recurrence cannot crash the calendar view"
         );
         var selectedOccurrence = weeklyOccurrences[1];
         var singleReplacement = selectedOccurrence.Series with
@@ -487,6 +455,56 @@ public sealed class ProductivityTests
                     .Count == 2,
             "Restoring one exception preserves the master rule and all other exceptions"
         );
+    }
+
+    static CalendarEvent AllDayRecurringFixture(DateTime day) =>
+        CalendarSchedule.WithRule(
+            ExportCalendarFixture() with
+            {
+                Start = new DateTimeOffset(day),
+                End = new DateTimeOffset(day.AddDays(1)),
+                AllDay = true,
+            },
+            "FREQ=DAILY;COUNT=2"
+        );
+
+    [Fact]
+    public void All_day_recurrence_keeps_exclusive_local_midnight_boundaries()
+    {
+        var day = new DateTime(2026, 11, 17);
+        Assert.Single(
+            CalendarSchedule.Between(
+                [AllDayRecurringFixture(day)],
+                new DateTimeOffset(day.AddDays(1)),
+                new DateTimeOffset(day.AddDays(2))
+            )
+        );
+    }
+
+    [Fact]
+    public void Damaged_stored_recurrence_produces_no_occurrences()
+    {
+        var day = new DateTime(2026, 11, 17);
+        var invalidSeries = AllDayRecurringFixture(day) with
+        {
+            RecurrenceIcs =
+                "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:bad\r\nDTSTART;TZID=Invalid/Zone:20261117T090000\r\nRRULE:FREQ=DAILY\r\nEND:VEVENT\r\nEND:VCALENDAR",
+        };
+        Assert.Empty(
+            CalendarSchedule.Between(
+                [invalidSeries],
+                new DateTimeOffset(day),
+                new DateTimeOffset(day.AddDays(1))
+            )
+        );
+    }
+
+    [Fact]
+    public void Omitting_an_all_day_occurrence_uses_its_original_date()
+    {
+        var day = new DateTime(2026, 11, 17);
+        var calendarDate = new DateTimeOffset(day);
+        var recurringDay = AllDayRecurringFixture(day);
         var dayOccurrence = CalendarSchedule
             .Between([recurringDay], calendarDate.AddDays(-1), calendarDate.AddDays(3))
             .First();
