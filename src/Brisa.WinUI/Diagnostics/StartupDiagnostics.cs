@@ -39,6 +39,29 @@ internal sealed partial class StartupDiagnostics(Action exit)
         await Task.Delay(250);
         probe.Title = "Brisa window event fixture updated";
         await Task.Delay(250);
+        bool titleMatches = WindowNativeMethods.ReadWindowTitle(hwnd) == probe.Title;
+        bool classFound = WindowNativeMethods.ReadWindowClass(hwnd).Length != 0;
+        var process = SystemStatsNativeMethods.OpenProcess(
+            0x1000,
+            false,
+            (uint)Environment.ProcessId
+        );
+        bool pathMatches = false;
+        if (process != 0)
+        {
+            try
+            {
+                pathMatches = string.Equals(
+                    SystemStatsNativeMethods.ReadProcessPath(process),
+                    Environment.ProcessPath,
+                    StringComparison.OrdinalIgnoreCase
+                );
+            }
+            finally
+            {
+                SystemStatsNativeMethods.CloseHandle(process);
+            }
+        }
         probe.AppWindow.Hide();
         await Task.Delay(250);
         probe.Close();
@@ -51,7 +74,13 @@ internal sealed partial class StartupDiagnostics(Action exit)
                     Registered = changes.Active,
                     Events = observed.Order().ToArray(),
                     ForegroundObserved = observed.Contains(3),
+                    TitleMatches = titleMatches,
+                    ClassFound = classFound,
+                    ProcessPathMatches = pathMatches,
                     Passed = changes.Active
+                        && titleMatches
+                        && classFound
+                        && pathMatches
                         && observed.Contains(3)
                         && observed.Contains(0x8001)
                         && observed.Contains(0x8002)
