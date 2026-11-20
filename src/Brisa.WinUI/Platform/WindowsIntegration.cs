@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Brisa.Core;
+using static Brisa.WinUI.DesktopUtilityNativeMethods;
 using static Brisa.WinUI.WindowNativeMethods;
 using static Brisa.WinUI.WindowSubclassNativeMethods;
 
@@ -12,7 +13,7 @@ internal sealed class WindowsIntegration : IDisposable
         TasksHotkey = 0xB502;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    struct NotifyData
+    internal unsafe struct NotifyData
     {
         public uint Size;
         public nint Window;
@@ -21,17 +22,14 @@ internal sealed class WindowsIntegration : IDisposable
             Callback;
         public nint Icon;
 
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
-        public string Tip;
+        public fixed char Tip[128];
         public uint State,
             StateMask;
 
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
-        public string Info;
+        public fixed char Info[256];
         public uint Timeout;
 
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
-        public string Title;
+        public fixed char Title[64];
         public uint InfoFlags;
         public Guid Guid;
         public nint BalloonIcon;
@@ -54,9 +52,6 @@ internal sealed class WindowsIntegration : IDisposable
         public uint Id;
         public Guid Guid;
     }
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    static extern bool Shell_NotifyIcon(uint message, ref NotifyData data);
 
     readonly nint hwnd,
         icon;
@@ -155,8 +150,9 @@ internal sealed class WindowsIntegration : IDisposable
         };
     }
 
-    NotifyData Data() =>
-        new()
+    unsafe NotifyData Data()
+    {
+        var data = new NotifyData
         {
             Size = (uint)Marshal.SizeOf<NotifyData>(),
             Window = hwnd,
@@ -164,10 +160,10 @@ internal sealed class WindowsIntegration : IDisposable
             Flags = 1 | 2 | 4 | 0x80,
             Callback = CallbackMessage,
             Icon = icon,
-            Tip = "Brisa Dock · Tu espacio",
-            Info = "",
-            Title = "",
         };
+        "Brisa Dock · Tu espacio".AsSpan().CopyTo(new Span<char>(data.Tip, 128));
+        return data;
+    }
 
     public bool SetTray(bool enabled)
     {
@@ -238,13 +234,24 @@ internal sealed class WindowsIntegration : IDisposable
             return false;
         var data = Data();
         data.Flags = 0x10;
-        data.Title = title[..Math.Min(title.Length, 63)];
-        data.Info = text[..Math.Min(text.Length, 255)];
+        WriteNotificationText(ref data, title, text);
         data.InfoFlags = silent ? 0x11u : 1u;
         bool accepted = Shell_NotifyIcon(1, ref data);
         if (accepted)
             LastNotificationAccepted = DateTimeOffset.Now;
         return accepted;
+    }
+
+    static unsafe void WriteNotificationText(ref NotifyData data, string title, string text)
+    {
+        fixed (
+            char* titleBuffer = data.Title,
+                infoBuffer = data.Info
+        )
+        {
+            title.AsSpan(0, Math.Min(title.Length, 63)).CopyTo(new Span<char>(titleBuffer, 64));
+            text.AsSpan(0, Math.Min(text.Length, 255)).CopyTo(new Span<char>(infoBuffer, 256));
+        }
     }
 
     public PreviewRect QuickMenuAnchor(bool fromTray)

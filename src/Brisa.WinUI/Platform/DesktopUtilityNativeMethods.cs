@@ -7,6 +7,13 @@ internal static partial class DesktopUtilityNativeMethods
     [LibraryImport("shell32.dll")]
     internal static partial nuint SHAppBarMessage(uint message, ref DesktopReservation.Data data);
 
+    [LibraryImport("shell32.dll", EntryPoint = "Shell_NotifyIconW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool Shell_NotifyIcon(
+        uint message,
+        ref WindowsIntegration.NotifyData data
+    );
+
     [LibraryImport("shell32.dll")]
     internal static partial int Shell_NotifyIconGetRect(
         ref WindowsIntegration.IconIdentifier identifier,
