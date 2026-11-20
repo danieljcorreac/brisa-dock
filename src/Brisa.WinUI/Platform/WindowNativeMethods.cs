@@ -30,6 +30,23 @@ internal static partial class WindowNativeMethods
     [LibraryImport("user32.dll")]
     internal static partial nint MonitorFromPoint(ScreenPoint point, uint flags);
 
+    [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetMonitorInfo(nint monitor, ref DockMonitors.Info info);
+
+    [LibraryImport(
+        "user32.dll",
+        EntryPoint = "EnumDisplayDevicesW",
+        StringMarshalling = StringMarshalling.Utf16
+    )]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool EnumDisplayDevices(
+        string device,
+        uint index,
+        ref DockMonitors.Device info,
+        uint flags
+    );
+
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
     private static unsafe partial int GetClassName(nint hwnd, char* name, int capacity);
 

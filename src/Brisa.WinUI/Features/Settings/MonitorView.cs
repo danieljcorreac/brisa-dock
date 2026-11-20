@@ -22,7 +22,7 @@ internal sealed record DockMonitor(
 internal static partial class DockMonitors
 {
     [StructLayout(LayoutKind.Sequential)]
-    struct Rect
+    internal struct Rect
     {
         public int Left,
             Top,
@@ -32,34 +32,60 @@ internal static partial class DockMonitors
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    struct Info
+    internal unsafe struct Info
     {
         public uint Size;
         public Rect Monitor,
             Work;
         public uint Flags;
 
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
-        public string Device;
+        public fixed char Device[32];
+
+        public string DeviceName
+        {
+            get
+            {
+                fixed (char* name = Device)
+                    return ReadFixedName(name, 32);
+            }
+        }
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    struct Device
+    internal unsafe struct Device
     {
         public uint Size;
 
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
-        public string Name;
-
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
-        public string Description;
+        public fixed char Name[32];
+        public fixed char Description[128];
         public uint Flags;
+        public fixed char Id[128];
+        public fixed char Key[128];
 
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
-        public string Id;
+        public string Identifier
+        {
+            get
+            {
+                fixed (char* id = Id)
+                    return ReadFixedName(id, 128);
+            }
+        }
 
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
-        public string Key;
+        public string DisplayName
+        {
+            get
+            {
+                fixed (char* name = Description)
+                    return ReadFixedName(name, 128);
+            }
+        }
+    }
+
+    static unsafe string ReadFixedName(char* text, int capacity)
+    {
+        var buffer = new ReadOnlySpan<char>(text, capacity);
+        int terminator = buffer.IndexOf('\0');
+        return new string(terminator < 0 ? buffer : buffer[..terminator]);
     }
 
     public static RectInt32 WorkAreaAt(int x, int y)
@@ -86,13 +112,12 @@ internal static partial class DockMonitors
                 )
                     return true;
                 var device = new Device { Size = (uint)Marshal.SizeOf<Device>() };
-                bool found = EnumDisplayDevices(info.Device, 0, ref device, 1);
-                string id =
-                    found && !string.IsNullOrWhiteSpace(device.Id) ? device.Id : info.Device;
-                string name =
-                    found && !string.IsNullOrWhiteSpace(device.Description)
-                        ? device.Description
-                        : info.Device;
+                var nameFromMonitor = info.DeviceName;
+                bool found = EnumDisplayDevices(nameFromMonitor, 0, ref device, 1);
+                var deviceId = found ? device.Identifier : "";
+                var deviceName = found ? device.DisplayName : "";
+                string id = !string.IsNullOrWhiteSpace(deviceId) ? deviceId : nameFromMonitor;
+                string name = !string.IsNullOrWhiteSpace(deviceName) ? deviceName : nameFromMonitor;
                 result.Add(
                     new(id, name, (info.Flags & 1) != 0, info.Monitor.Value, info.Work.Value)
                 );
