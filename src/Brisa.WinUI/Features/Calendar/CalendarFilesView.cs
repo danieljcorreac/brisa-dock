@@ -7,7 +7,7 @@ namespace Brisa.WinUI;
 
 internal sealed partial class CalendarFeature
 {
-    async void ImportCalendar()
+    async Task ImportCalendar()
     {
         var picker = new FileOpenPicker();
         picker.FileTypeFilter.Add(".ics");
@@ -89,7 +89,7 @@ internal sealed partial class CalendarFeature
         }
     }
 
-    async void ExportCalendar()
+    async Task ExportCalendar()
     {
         var picker = new FileSavePicker
         {

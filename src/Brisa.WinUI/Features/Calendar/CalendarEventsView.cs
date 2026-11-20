@@ -119,14 +119,18 @@ internal sealed partial class CalendarFeature
                 )
             );
         body.Children.Add(
-            Ui.Button(
+            Ui.ButtonAsync(
                 "Importar calendario (.ics)…",
                 "Importar eventos de un archivo iCalendar",
                 ImportCalendar
             )
         );
         body.Children.Add(
-            Ui.Button("Exportar calendario (.ics)…", "Exportar eventos a iCalendar", ExportCalendar)
+            Ui.ButtonAsync(
+                "Exportar calendario (.ics)…",
+                "Exportar eventos a iCalendar",
+                ExportCalendar
+            )
         );
         body.Children.Add(
             Ui.Text(
