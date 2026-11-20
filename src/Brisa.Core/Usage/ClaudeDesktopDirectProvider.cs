@@ -68,15 +68,12 @@ public sealed class ClaudeDesktopDirectProvider : IUsageProvider
                 );
                 if (!response.IsSuccessStatusCode)
                 {
-                    string message = response.StatusCode switch
+                    var notice = response.StatusCode switch
                     {
-                        HttpStatusCode.Unauthorized =>
-                            "La sesión de Desktop ha caducado. Abre Claude para renovarla.",
-                        HttpStatusCode.Forbidden =>
-                            "Claude no permite consultar las cuotas con esta sesión de Desktop.",
-                        HttpStatusCode.TooManyRequests =>
-                            "Claude ha limitado las consultas. Se reintentará más tarde.",
-                        _ => "No se pudo consultar la cuota de Claude. Se reintentará más tarde.",
+                        HttpStatusCode.Unauthorized => UsageNotice.DesktopSessionExpired,
+                        HttpStatusCode.Forbidden => UsageNotice.DesktopSessionForbidden,
+                        HttpStatusCode.TooManyRequests => UsageNotice.DesktopRateLimited,
+                        _ => UsageNotice.DesktopRequestFailed,
                     };
                     if (response.StatusCode == HttpStatusCode.TooManyRequests)
                     {
@@ -92,7 +89,7 @@ public sealed class ClaudeDesktopDirectProvider : IUsageProvider
                                 : utcNow.Add(wait);
                     }
                     return previous = Failure(
-                        message,
+                        notice,
                         response.StatusCode
                             is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                     );
@@ -112,21 +109,15 @@ public sealed class ClaudeDesktopDirectProvider : IUsageProvider
             }
             catch (ClaudeDesktopSessionException e)
             {
-                return previous = Failure(e.Message);
+                return previous = Failure(e.Notice);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                return previous = Failure(
-                    "Claude no respondió a tiempo. Se reintentará más tarde.",
-                    true
-                );
+                return previous = Failure(UsageNotice.DesktopRequestTimedOut, true);
             }
             catch (Exception e) when (e is IOException or JsonException or HttpRequestException)
             {
-                return previous = Failure(
-                    "No se pudo consultar la cuota de Claude. Comprueba la conexión y vuelve a intentarlo.",
-                    true
-                );
+                return previous = Failure(UsageNotice.DesktopConnectionFailed, true);
             }
         }
         finally
@@ -135,20 +126,24 @@ public sealed class ClaudeDesktopDirectProvider : IUsageProvider
         }
     }
 
-    UsageSnapshot Failure(string message, bool retainReading = false) =>
+    UsageSnapshot Failure(UsageNotice notice, bool retainReading = false) =>
         retainReading && previous is { Windows.Count: > 0 } reading
             ? reading with
             {
                 State = ConnectionState.Error,
-                Message = message + " Se conserva la última lectura, sin actualizar.",
-                Notice = UsageNotice.None,
+                Message = "",
+                Notice = notice,
+                RetainedAfterFailure = true,
             }
             : new(
                 WidgetIds.Claude,
                 ConnectionState.Error,
-                message,
+                "",
                 "Claude Desktop · consulta directa",
                 null,
                 []
-            );
+            )
+            {
+                Notice = notice,
+            };
 }

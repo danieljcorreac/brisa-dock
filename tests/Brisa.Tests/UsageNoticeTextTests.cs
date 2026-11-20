@@ -8,6 +8,79 @@ public sealed class UsageNoticeTextTests
 {
     [Theory]
     [InlineData(
+        UsageNotice.DesktopSessionExpired,
+        "La sesión de Desktop ha caducado. Abre Claude para renovarla."
+    )]
+    [InlineData(
+        UsageNotice.DesktopSessionForbidden,
+        "Claude no permite consultar las cuotas con esta sesión de Desktop."
+    )]
+    [InlineData(
+        UsageNotice.DesktopRateLimited,
+        "Claude ha limitado las consultas. Se reintentará más tarde."
+    )]
+    [InlineData(
+        UsageNotice.DesktopRequestFailed,
+        "No se pudo consultar la cuota de Claude. Se reintentará más tarde."
+    )]
+    [InlineData(
+        UsageNotice.DesktopRequestTimedOut,
+        "Claude no respondió a tiempo. Se reintentará más tarde."
+    )]
+    [InlineData(
+        UsageNotice.DesktopConnectionFailed,
+        "No se pudo consultar la cuota de Claude. Comprueba la conexión y vuelve a intentarlo."
+    )]
+    [InlineData(
+        UsageNotice.DesktopSessionWindowsOnly,
+        "La consulta de la sesión Desktop sólo está disponible en Windows."
+    )]
+    [InlineData(
+        UsageNotice.DesktopSessionUnreadable,
+        "No se pudo acceder a la sesión cifrada de Desktop. Abre Claude e inténtalo de nuevo."
+    )]
+    [InlineData(
+        UsageNotice.DesktopSessionMissing,
+        "No se encontró una sesión compatible de Claude Desktop."
+    )]
+    [InlineData(
+        UsageNotice.DesktopSessionNeedsRenewal,
+        "Abre Claude Desktop para renovar su sesión de cuenta y vuelve a actualizar."
+    )]
+    [InlineData(
+        UsageNotice.DesktopSessionAmbiguous,
+        "Desktop tiene sesiones de varias organizaciones. No se consultará una cuenta ambigua."
+    )]
+    public void Direct_desktop_failures_keep_the_original_Spanish_text(
+        UsageNotice notice,
+        string expected
+    ) =>
+        Assert.Equal(
+            expected,
+            UsageNoticeText.Describe(
+                UsageSnapshot.Empty(WidgetIds.Claude, "") with
+                {
+                    Notice = notice,
+                }
+            )
+        );
+
+    [Fact]
+    public void Retained_readings_keep_the_original_failure_suffix()
+    {
+        var snapshot = UsageSnapshot.Empty(WidgetIds.Claude, "") with
+        {
+            Notice = UsageNotice.DesktopRateLimited,
+            RetainedAfterFailure = true,
+        };
+        Assert.Equal(
+            "Claude ha limitado las consultas. Se reintentará más tarde. Se conserva la última lectura, sin actualizar.",
+            UsageNoticeText.Describe(snapshot)
+        );
+    }
+
+    [Theory]
+    [InlineData(
         UsageNotice.DesktopHistoryMissing,
         "Abre Claude Desktop e inicia sesión. Todavía no se encuentra su historial local de cuotas."
     )]

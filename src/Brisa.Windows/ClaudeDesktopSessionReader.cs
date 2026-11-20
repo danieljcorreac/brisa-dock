@@ -97,9 +97,7 @@ public static partial class ClaudeDesktopSessionReader
     static byte[] Unprotect(byte[] encrypted)
     {
         if (!OperatingSystem.IsWindows())
-            throw new ClaudeDesktopSessionException(
-                "La consulta de la sesión Desktop sólo está disponible en Windows."
-            );
+            throw new ClaudeDesktopSessionException(UsageNotice.DesktopSessionWindowsOnly);
         nint memory = Marshal.AllocHGlobal(encrypted.Length);
         var output = new Blob();
         try
@@ -197,12 +195,8 @@ public static partial class ClaudeDesktopSessionReader
                         or InvalidOperationException
             )
         {
-            throw new ClaudeDesktopSessionException(
-                "No se pudo acceder a la sesión cifrada de Desktop. Abre Claude e inténtalo de nuevo."
-            );
+            throw new ClaudeDesktopSessionException(UsageNotice.DesktopSessionUnreadable);
         }
-        throw new ClaudeDesktopSessionException(
-            "No se encontró una sesión compatible de Claude Desktop."
-        );
+        throw new ClaudeDesktopSessionException(UsageNotice.DesktopSessionMissing);
     }
 }

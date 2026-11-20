@@ -43,6 +43,17 @@ public enum UsageNotice
     DesktopHistoryAvailable,
     DesktopHistoryNoPercentages,
     PreviousReading,
+    DesktopSessionExpired,
+    DesktopSessionForbidden,
+    DesktopRateLimited,
+    DesktopRequestFailed,
+    DesktopRequestTimedOut,
+    DesktopConnectionFailed,
+    DesktopSessionWindowsOnly,
+    DesktopSessionUnreadable,
+    DesktopSessionMissing,
+    DesktopSessionNeedsRenewal,
+    DesktopSessionAmbiguous,
 }
 
 public record UsageSnapshot(
@@ -55,6 +66,8 @@ public record UsageSnapshot(
 )
 {
     public UsageNotice Notice { get; init; }
+
+    public bool RetainedAfterFailure { get; init; }
 
     public bool IsPreviousReading =>
         Windows.Count > 0 && State is ConnectionState.Stale or ConnectionState.Error;

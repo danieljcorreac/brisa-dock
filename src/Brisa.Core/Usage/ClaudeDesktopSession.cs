@@ -13,7 +13,10 @@ public sealed class ClaudeDesktopCredential(string token, string identity)
     public override string ToString() => "Claude Desktop session (redacted)";
 }
 
-public sealed class ClaudeDesktopSessionException(string message) : Exception(message);
+public sealed class ClaudeDesktopSessionException(UsageNotice notice) : Exception(notice.ToString())
+{
+    public UsageNotice Notice { get; } = notice;
+}
 
 public static partial class ClaudeDesktopSession
 {
@@ -86,13 +89,9 @@ public static partial class ClaudeDesktopSession
             );
         }
         if (candidates.Count == 0)
-            throw new ClaudeDesktopSessionException(
-                "Abre Claude Desktop para renovar su sesión de cuenta y vuelve a actualizar."
-            );
+            throw new ClaudeDesktopSessionException(UsageNotice.DesktopSessionNeedsRenewal);
         if (candidates.Select(c => c.Org).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
-            throw new ClaudeDesktopSessionException(
-                "Desktop tiene sesiones de varias organizaciones. No se consultará una cuenta ambigua."
-            );
+            throw new ClaudeDesktopSessionException(UsageNotice.DesktopSessionAmbiguous);
         var selected = candidates
             .OrderByDescending(c => c.Inference)
             .ThenByDescending(c => c.Expires)

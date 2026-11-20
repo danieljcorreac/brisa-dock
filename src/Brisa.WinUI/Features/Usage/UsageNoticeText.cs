@@ -5,6 +5,10 @@ namespace Brisa.WinUI;
 internal static class UsageNoticeText
 {
     public static string Describe(UsageSnapshot snapshot) =>
+        DescribeNotice(snapshot)
+        + (snapshot.RetainedAfterFailure ? " Se conserva la última lectura, sin actualizar." : "");
+
+    static string DescribeNotice(UsageSnapshot snapshot) =>
         snapshot.Notice switch
         {
             UsageNotice.None => snapshot.Message,
@@ -27,6 +31,28 @@ internal static class UsageNoticeText
             UsageNotice.DesktopHistoryNoPercentages =>
                 "La última lectura de Claude Desktop no contiene porcentajes válidos.",
             UsageNotice.PreviousReading => "Última lectura · pendiente de actualizar",
+            UsageNotice.DesktopSessionExpired =>
+                "La sesión de Desktop ha caducado. Abre Claude para renovarla.",
+            UsageNotice.DesktopSessionForbidden =>
+                "Claude no permite consultar las cuotas con esta sesión de Desktop.",
+            UsageNotice.DesktopRateLimited =>
+                "Claude ha limitado las consultas. Se reintentará más tarde.",
+            UsageNotice.DesktopRequestFailed =>
+                "No se pudo consultar la cuota de Claude. Se reintentará más tarde.",
+            UsageNotice.DesktopRequestTimedOut =>
+                "Claude no respondió a tiempo. Se reintentará más tarde.",
+            UsageNotice.DesktopConnectionFailed =>
+                "No se pudo consultar la cuota de Claude. Comprueba la conexión y vuelve a intentarlo.",
+            UsageNotice.DesktopSessionWindowsOnly =>
+                "La consulta de la sesión Desktop sólo está disponible en Windows.",
+            UsageNotice.DesktopSessionUnreadable =>
+                "No se pudo acceder a la sesión cifrada de Desktop. Abre Claude e inténtalo de nuevo.",
+            UsageNotice.DesktopSessionMissing =>
+                "No se encontró una sesión compatible de Claude Desktop.",
+            UsageNotice.DesktopSessionNeedsRenewal =>
+                "Abre Claude Desktop para renovar su sesión de cuenta y vuelve a actualizar.",
+            UsageNotice.DesktopSessionAmbiguous =>
+                "Desktop tiene sesiones de varias organizaciones. No se consultará una cuenta ambigua.",
             _ => throw new ArgumentOutOfRangeException(
                 nameof(snapshot),
                 snapshot.Notice,
