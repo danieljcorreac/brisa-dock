@@ -6,7 +6,12 @@ internal sealed partial class AppLibraryFeature
 {
     int recentRequest;
 
-    public async void ShowRecentDocuments(string name, string? shortcut, AppWindowInfo? window)
+    public void ShowRecentDocuments(string name, string? shortcut, AppWindowInfo? window) =>
+        _ = ((App)Microsoft.UI.Xaml.Application.Current).RunUiActionAsync(() =>
+            ShowRecentDocumentsAsync(name, shortcut, window)
+        );
+
+    async Task ShowRecentDocumentsAsync(string name, string? shortcut, AppWindowInfo? window)
     {
         int request = ++recentRequest;
         panels.ShowPage(

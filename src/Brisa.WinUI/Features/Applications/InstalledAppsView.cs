@@ -13,9 +13,10 @@ internal sealed partial class AppLibraryFeature
         installedRequest,
         shortcutRequest;
 
-    public void ShowInstalledApps() => OpenInstalledApps(false);
+    public void ShowInstalledApps() =>
+        _ = ((App)Application.Current).RunUiActionAsync(() => OpenInstalledAppsAsync(false));
 
-    public async void OpenInstalledApps(bool force)
+    async Task OpenInstalledAppsAsync(bool force)
     {
         int request = ++installedRequest;
         var body = Ui.Stack(12);
@@ -68,7 +69,8 @@ internal sealed partial class AppLibraryFeature
         var refresh = Ui.Button(
             Ui.Glyph("\uE72C", 16),
             "Actualizar aplicaciones conservando la búsqueda",
-            () => OpenInstalledApps(true)
+            () =>
+                _ = ((App)Application.Current).RunUiActionAsync(() => OpenInstalledAppsAsync(true))
         );
         Grid.SetColumn(refresh, 1);
         tools.Children.Add(refresh);
@@ -248,7 +250,10 @@ internal sealed partial class AppLibraryFeature
         return true;
     }
 
-    public async void ShowShortcutEditor(string id)
+    public void ShowShortcutEditor(string id) =>
+        _ = ((App)Application.Current).RunUiActionAsync(() => ShowShortcutEditorAsync(id));
+
+    async Task ShowShortcutEditorAsync(string id)
     {
         var app = settings.Apps.FirstOrDefault(a => a.Id == id);
         if (app == null)
