@@ -6,6 +6,33 @@ namespace Brisa.Tests;
 public sealed class DockPaletteTests
 {
     [Theory]
+    [InlineData(true, "#987122", "#49796A", "#52766E", "#467C6C", "#477F6E", "#34705D")]
+    [InlineData(false, "#E8CE8A", "#B9E9D6", "#B9E9D6", "#B9E9D6", "#B9E9D6", "#B8E5D4")]
+    public void Weather_media_productivity_and_history_keep_their_original_inks(
+        bool light,
+        string weather,
+        string mediaTile,
+        string mediaPanel,
+        string productivity,
+        string focus,
+        string history
+    )
+    {
+        var palette = new DockPalette(light, Midnight: false, Translucent: !light);
+        Assert.Equal(
+            (weather, mediaTile, mediaPanel, productivity, focus, history),
+            (
+                palette.WeatherIcon,
+                palette.MediaTilePlaceholder,
+                palette.MediaPanelPlaceholder,
+                palette.ProductivityProgress,
+                palette.FocusRing,
+                palette.HistoryTrace
+            )
+        );
+    }
+
+    [Theory]
     [InlineData(
         true,
         false,
