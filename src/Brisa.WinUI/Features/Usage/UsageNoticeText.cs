@@ -53,6 +53,23 @@ internal static class UsageNoticeText
                 "Abre Claude Desktop para renovar su sesión de cuenta y vuelve a actualizar.",
             UsageNotice.DesktopSessionAmbiguous =>
                 "Desktop tiene sesiones de varias organizaciones. No se consultará una cuenta ambigua.",
+            UsageNotice.CodeBridgeMissing => "Conecta Claude Code para ver tu cuota.",
+            UsageNotice.CodeBridgeUnreadable => "No se pudo leer la última lectura de Claude.",
+            UsageNotice.CodeQuotaAvailable => "Cuota del plan de Claude",
+            UsageNotice.CodeQuotaUnavailable => "Claude Code aún no ha facilitado límites.",
+            UsageNotice.DesktopDirectQuotaAvailable =>
+                "Cuotas de tu cuenta de Claude · consulta directa",
+            UsageNotice.DesktopDirectQuotaUnavailable =>
+                "Claude no ha facilitado porcentajes de cuota.",
+            UsageNotice.CodexExecutableMissing => "Selecciona codex.exe o instala Codex CLI.",
+            UsageNotice.CodexTimedOut => "Codex no respondió a tiempo. Vuelve a intentarlo.",
+            UsageNotice.CodexRequestFailed =>
+                "No se pudo consultar la cuota. Comprueba que Codex CLI tenga sesión iniciada.",
+            UsageNotice.CodexResponseUnavailable => "Respuesta de cuota no disponible.",
+            UsageNotice.CodexPlanWithoutLimits =>
+                "El servicio no ha devuelto límites para este plan.",
+            UsageNotice.CodexQuotaAvailable => "Límites del plan · Codex",
+            UsageNotice.CodexQuotaWithoutWindows => "Sin ventanas de cuota disponibles",
             _ => throw new ArgumentOutOfRangeException(
                 nameof(snapshot),
                 snapshot.Notice,

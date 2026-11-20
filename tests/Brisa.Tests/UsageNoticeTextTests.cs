@@ -7,6 +7,41 @@ namespace Brisa.Tests;
 public sealed class UsageNoticeTextTests
 {
     [Theory]
+    [InlineData(UsageNotice.CodeBridgeMissing, "Conecta Claude Code para ver tu cuota.")]
+    [InlineData(UsageNotice.CodeBridgeUnreadable, "No se pudo leer la última lectura de Claude.")]
+    [InlineData(UsageNotice.CodeQuotaAvailable, "Cuota del plan de Claude")]
+    [InlineData(UsageNotice.CodeQuotaUnavailable, "Claude Code aún no ha facilitado límites.")]
+    [InlineData(
+        UsageNotice.DesktopDirectQuotaAvailable,
+        "Cuotas de tu cuenta de Claude · consulta directa"
+    )]
+    [InlineData(
+        UsageNotice.DesktopDirectQuotaUnavailable,
+        "Claude no ha facilitado porcentajes de cuota."
+    )]
+    [InlineData(UsageNotice.CodexExecutableMissing, "Selecciona codex.exe o instala Codex CLI.")]
+    [InlineData(UsageNotice.CodexTimedOut, "Codex no respondió a tiempo. Vuelve a intentarlo.")]
+    [InlineData(
+        UsageNotice.CodexRequestFailed,
+        "No se pudo consultar la cuota. Comprueba que Codex CLI tenga sesión iniciada."
+    )]
+    [InlineData(UsageNotice.CodexResponseUnavailable, "Respuesta de cuota no disponible.")]
+    [InlineData(
+        UsageNotice.CodexPlanWithoutLimits,
+        "El servicio no ha devuelto límites para este plan."
+    )]
+    [InlineData(UsageNotice.CodexQuotaAvailable, "Límites del plan · Codex")]
+    [InlineData(UsageNotice.CodexQuotaWithoutWindows, "Sin ventanas de cuota disponibles")]
+    public void Parser_and_provider_statuses_keep_the_original_Spanish_text(
+        UsageNotice notice,
+        string expected
+    ) =>
+        Assert.Equal(
+            expected,
+            UsageNoticeText.Describe(UsageSnapshot.Empty(WidgetIds.Claude, notice))
+        );
+
+    [Theory]
     [InlineData(
         UsageNotice.DesktopSessionExpired,
         "La sesión de Desktop ha caducado. Abre Claude para renovarla."

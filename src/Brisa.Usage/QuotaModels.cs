@@ -54,6 +54,19 @@ public enum UsageNotice
     DesktopSessionMissing,
     DesktopSessionNeedsRenewal,
     DesktopSessionAmbiguous,
+    CodeBridgeMissing,
+    CodeBridgeUnreadable,
+    CodeQuotaAvailable,
+    CodeQuotaUnavailable,
+    DesktopDirectQuotaAvailable,
+    DesktopDirectQuotaUnavailable,
+    CodexExecutableMissing,
+    CodexTimedOut,
+    CodexRequestFailed,
+    CodexResponseUnavailable,
+    CodexPlanWithoutLimits,
+    CodexQuotaAvailable,
+    CodexQuotaWithoutWindows,
 }
 
 public record UsageSnapshot(
@@ -74,6 +87,12 @@ public record UsageSnapshot(
 
     public static UsageSnapshot Empty(string id, string message) =>
         new(id, ConnectionState.Disconnected, message, "", null, []);
+
+    public static UsageSnapshot Empty(string id, UsageNotice notice) =>
+        Empty(id, "") with
+        {
+            Notice = notice,
+        };
 
     public UsageSnapshot WithFreshness(DateTimeOffset now)
     {

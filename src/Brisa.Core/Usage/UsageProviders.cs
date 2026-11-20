@@ -14,9 +14,7 @@ public sealed class ClaudeFileProvider(string directory) : IUsageProvider
         try
         {
             if (!File.Exists(path))
-                return Task.FromResult(
-                    UsageSnapshot.Empty(Id, "Conecta Claude Code para ver tu cuota.")
-                );
+                return Task.FromResult(UsageSnapshot.Empty(Id, UsageNotice.CodeBridgeMissing));
             using var input = JsonDocument.Parse(File.ReadAllText(path));
             var root = input.RootElement;
             if (
@@ -33,14 +31,10 @@ public sealed class ClaudeFileProvider(string directory) : IUsageProvider
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
             return Task.FromResult(
-                new UsageSnapshot(
-                    Id,
-                    ConnectionState.Error,
-                    "No se pudo leer la última lectura de Claude.",
-                    "Puente local",
-                    null,
-                    []
-                )
+                new UsageSnapshot(Id, ConnectionState.Error, "", "Puente local", null, [])
+                {
+                    Notice = UsageNotice.CodeBridgeUnreadable,
+                }
             );
         }
     }
@@ -84,7 +78,7 @@ public sealed class CodexUsageProvider(string? configuredExecutable = null) : IU
     {
         var executable = FindExecutable(configuredExecutable);
         if (executable == null)
-            return UsageSnapshot.Empty(Id, "Selecciona codex.exe o instala Codex CLI.");
+            return UsageSnapshot.Empty(Id, UsageNotice.CodexExecutableMissing);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(25));
         using var process = new Process
@@ -167,14 +161,10 @@ public sealed class CodexUsageProvider(string? configuredExecutable = null) : IU
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new(
-                Id,
-                ConnectionState.Error,
-                "Codex no respondió a tiempo. Vuelve a intentarlo.",
-                "Codex app-server",
-                null,
-                []
-            );
+            return new UsageSnapshot(Id, ConnectionState.Error, "", "Codex app-server", null, [])
+            {
+                Notice = UsageNotice.CodexTimedOut,
+            };
         }
         catch (Exception e)
             when (e
@@ -184,14 +174,10 @@ public sealed class CodexUsageProvider(string? configuredExecutable = null) : IU
                         or System.ComponentModel.Win32Exception
             )
         {
-            return new(
-                Id,
-                ConnectionState.Error,
-                "No se pudo consultar la cuota. Comprueba que Codex CLI tenga sesión iniciada.",
-                "Codex app-server",
-                null,
-                []
-            );
+            return new UsageSnapshot(Id, ConnectionState.Error, "", "Codex app-server", null, [])
+            {
+                Notice = UsageNotice.CodexRequestFailed,
+            };
         }
         finally
         {

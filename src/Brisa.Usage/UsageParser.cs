@@ -78,9 +78,7 @@ public static class UsageParser
         return new UsageSnapshot(
             WidgetIds.Claude,
             windows.Count > 0 ? ConnectionState.Connected : ConnectionState.Unavailable,
-            windows.Count > 0
-                ? "Cuotas de tu cuenta de Claude · consulta directa"
-                : "Claude no ha facilitado porcentajes de cuota.",
+            "",
             "Claude Desktop · consulta directa",
             now,
             windows
@@ -90,7 +88,13 @@ public static class UsageParser
                     : 2
                 )
                 .ToArray()
-        ).WithFreshness(now);
+        )
+        {
+            Notice =
+                windows.Count > 0
+                    ? UsageNotice.DesktopDirectQuotaAvailable
+                    : UsageNotice.DesktopDirectQuotaUnavailable,
+        }.WithFreshness(now);
     }
 
     static DateTimeOffset? Unix(JsonElement e, string name)
@@ -128,14 +132,17 @@ public static class UsageParser
     public static UsageSnapshot Codex(JsonElement result, DateTimeOffset now)
     {
         if (result.ValueKind != JsonValueKind.Object)
-            return new(
+            return new UsageSnapshot(
                 WidgetIds.Chatgpt,
                 ConnectionState.Unavailable,
-                "Respuesta de cuota no disponible.",
+                "",
                 "Codex app-server",
                 now,
                 []
-            );
+            )
+            {
+                Notice = UsageNotice.CodexResponseUnavailable,
+            };
         JsonElement bucket = default;
         if (
             result.TryGetProperty("rateLimitsByLimitId", out var buckets)
@@ -149,14 +156,17 @@ public static class UsageParser
         )
             bucket = single;
         if (bucket.ValueKind != JsonValueKind.Object)
-            return new(
+            return new UsageSnapshot(
                 WidgetIds.Chatgpt,
                 ConnectionState.Unavailable,
-                "El servicio no ha devuelto límites para este plan.",
+                "",
                 "Codex app-server",
                 now,
                 []
-            );
+            )
+            {
+                Notice = UsageNotice.CodexPlanWithoutLimits,
+            };
         List<QuotaWindow> windows = [];
         foreach (var key in new[] { "primary", "secondary" })
         {
@@ -185,11 +195,17 @@ public static class UsageParser
         return new UsageSnapshot(
             WidgetIds.Chatgpt,
             windows.Count > 0 ? ConnectionState.Connected : ConnectionState.Unavailable,
-            windows.Count > 0 ? "Límites del plan · Codex" : "Sin ventanas de cuota disponibles",
+            "",
             "Codex app-server",
             now,
             windows
-        ).WithFreshness(now);
+        )
+        {
+            Notice =
+                windows.Count > 0
+                    ? UsageNotice.CodexQuotaAvailable
+                    : UsageNotice.CodexQuotaWithoutWindows,
+        }.WithFreshness(now);
     }
 
     public static UsageSnapshot ClaudeStatusLine(JsonElement input, DateTimeOffset now)
@@ -234,12 +250,16 @@ public static class UsageParser
         return new UsageSnapshot(
             WidgetIds.Claude,
             windows.Count > 0 ? ConnectionState.Connected : ConnectionState.Unavailable,
-            windows.Count > 0
-                ? "Cuota del plan de Claude"
-                : "Claude Code aún no ha facilitado límites.",
+            "",
             "Claude Code · statusLine",
             now,
             windows
-        ).WithFreshness(now);
+        )
+        {
+            Notice =
+                windows.Count > 0
+                    ? UsageNotice.CodeQuotaAvailable
+                    : UsageNotice.CodeQuotaUnavailable,
+        }.WithFreshness(now);
     }
 }

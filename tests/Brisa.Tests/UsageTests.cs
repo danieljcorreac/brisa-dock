@@ -1010,7 +1010,10 @@ public sealed class UsageTests
                     Assert.True(
                         failedCodex.State == ConnectionState.Error
                             && failedCodex.Windows.Count == 0
-                            && !failedCodex.Message.Contains("fixture"),
+                            && failedCodex.Notice == UsageNotice.CodexRequestFailed
+                            && !Brisa
+                                .WinUI.UsageNoticeText.Describe(failedCodex)
+                                .Contains("fixture"),
                         "Codex protocol failure is bounded, clears unavailable quotas and uses a local message: "
                             + mode
                     );
