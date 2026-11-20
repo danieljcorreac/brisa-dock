@@ -5,9 +5,6 @@ namespace Brisa.WinUI;
 
 internal static partial class DesktopWindows
 {
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern int GetWindowText(nint hwnd, StringBuilder text, int count);
-
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     static extern bool QueryFullProcessImageName(
         nint process,

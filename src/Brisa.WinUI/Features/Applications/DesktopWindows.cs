@@ -117,8 +117,8 @@ internal static partial class DesktopWindows
                     return true;
                 if (DwmGetWindowAttribute(hwnd, 14, out int cloaked, 4) == 0 && cloaked != 0)
                     return true;
-                var title = new StringBuilder(1024);
-                if (GetWindowText(hwnd, title, title.Capacity) == 0)
+                var title = ReadWindowTitle(hwnd);
+                if (title.Length == 0)
                     return true;
                 if (!paths.TryGetValue(pid, out string? path))
                 {
@@ -178,7 +178,7 @@ internal static partial class DesktopWindows
                     return true;
                 if (
                     name.Equals("explorer", StringComparison.OrdinalIgnoreCase)
-                    && title.ToString() == "Program Manager"
+                    && title == "Program Manager"
                 )
                     return true;
                 string friendly = name.ToLowerInvariant() switch
@@ -195,7 +195,7 @@ internal static partial class DesktopWindows
                 windows.Add(
                     new(
                         hwnd.ToInt64(),
-                        title.ToString(),
+                        title,
                         path,
                         friendly,
                         host,

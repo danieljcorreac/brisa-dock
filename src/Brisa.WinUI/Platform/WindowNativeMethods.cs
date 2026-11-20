@@ -33,6 +33,17 @@ internal static partial class WindowNativeMethods
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
     private static unsafe partial int GetClassName(nint hwnd, char* name, int capacity);
 
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowTextW")]
+    private static unsafe partial int GetWindowText(nint hwnd, char* title, int capacity);
+
+    internal static unsafe string ReadWindowTitle(nint hwnd)
+    {
+        const int Capacity = 1024;
+        char* buffer = stackalloc char[Capacity];
+        int length = GetWindowText(hwnd, buffer, Capacity);
+        return new string(buffer, 0, length);
+    }
+
     internal static unsafe string ReadWindowClass(nint hwnd)
     {
         const int Capacity = 128;
