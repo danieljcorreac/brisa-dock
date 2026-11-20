@@ -31,25 +31,32 @@ public static partial class ClaudeDesktopSessionReader
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    struct Blob
+    internal struct Blob
     {
         public int Length;
         public nint Data;
     }
 
-    [DllImport("crypt32.dll", SetLastError = true)]
-    static extern bool CryptUnprotectData(
-        ref Blob input,
-        nint description,
-        nint entropy,
-        nint reserved,
-        nint prompt,
-        uint flags,
-        out Blob output
-    );
+    internal static partial class Crypt32
+    {
+        [LibraryImport("crypt32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static partial bool CryptUnprotectData(
+            ref Blob input,
+            nint description,
+            nint entropy,
+            nint reserved,
+            nint prompt,
+            uint flags,
+            out Blob output
+        );
+    }
 
-    [DllImport("kernel32.dll")]
-    static extern nint LocalFree(nint memory);
+    static partial class Kernel32
+    {
+        [LibraryImport("kernel32.dll")]
+        internal static partial nint LocalFree(nint memory);
+    }
 
     public static IEnumerable<string> Directories()
     {
@@ -104,7 +111,10 @@ public static partial class ClaudeDesktopSessionReader
         {
             Marshal.Copy(encrypted, 0, memory, encrypted.Length);
             var input = new Blob { Data = memory, Length = encrypted.Length };
-            if (!CryptUnprotectData(ref input, 0, 0, 0, 0, 1, out output) || output.Length != 32)
+            if (
+                !Crypt32.CryptUnprotectData(ref input, 0, 0, 0, 0, 1, out output)
+                || output.Length != 32
+            )
                 throw new CryptographicException();
             byte[] key = new byte[output.Length];
             Marshal.Copy(output.Data, key, 0, key.Length);
@@ -120,7 +130,7 @@ public static partial class ClaudeDesktopSessionReader
                     output.Data,
                     Math.Max(0, output.Length)
                 );
-                LocalFree(output.Data);
+                Kernel32.LocalFree(output.Data);
             }
             Marshal.FreeHGlobal(memory);
         }
