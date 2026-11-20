@@ -341,10 +341,10 @@ public sealed partial class MainWindow
             )
         );
         body.Children.Add(
-            Ui.Button(
+            Ui.ButtonAsync(
                 "Añadir carpeta…",
                 "Añadir carpeta con vista rápida",
-                appLibrary.AddFolderShortcut
+                appLibrary.AddFolderShortcutAsync
             )
         );
         body.Children.Add(

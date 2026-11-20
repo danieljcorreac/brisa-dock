@@ -12,7 +12,7 @@ internal sealed partial class AppLibraryFeature
     int folderRequest;
     bool pickingShortcut;
 
-    public async void AddFolderShortcut()
+    public async Task AddFolderShortcutAsync()
     {
         if (pickingShortcut)
             return;
@@ -61,7 +61,10 @@ internal sealed partial class AppLibraryFeature
         }
     }
 
-    public async void ShowFolderStack(string path)
+    public void ShowFolderStack(string path) =>
+        _ = ((App)Application.Current).RunUiActionAsync(() => ShowFolderStackAsync(path));
+
+    async Task ShowFolderStackAsync(string path)
     {
         string page = PageIds.FolderStackPrefix + ++folderRequest;
         string title = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));

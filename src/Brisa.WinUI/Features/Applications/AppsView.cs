@@ -178,7 +178,8 @@ public sealed partial class MainWindow
             Text = "Añadir carpeta…",
             Icon = Ui.Glyph("\uE8B7", 16),
         };
-        folderItem.Click += (_, _) => appLibrary.AddFolderShortcut();
+        folderItem.Click += async (_, _) =>
+            await ((App)Application.Current).RunUiActionAsync(appLibrary.AddFolderShortcutAsync);
         addMenu.Items.Add(folderItem);
         var organize = new MenuFlyoutItem
         {
