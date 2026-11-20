@@ -349,7 +349,6 @@ public sealed class ProductivityTests
     {
         var calendarDate = new DateTimeOffset(DateTime.Today);
         var icsEvent = ExportCalendarFixture();
-        var icsRoundtrip = ICalendar.Parse(ICalendar.Export([icsEvent]));
         var weeklyImport = ICalendar.Parse(
             MadridCalendarFixture.Replace(
                 "SUMMARY:Zone",
@@ -391,15 +390,6 @@ public sealed class ProductivityTests
                 .Count == 0,
             "A damaged stored recurrence cannot crash the calendar view"
         );
-        var mergedEvents = new List<CalendarEvent>
-        {
-            icsRoundtrip.Events[0] with
-            {
-                Archived = true,
-                Reminder = true,
-                ReminderSent = true,
-            },
-        };
         var selectedOccurrence = weeklyOccurrences[1];
         var singleReplacement = selectedOccurrence.Series with
         {
@@ -509,7 +499,22 @@ public sealed class ProductivityTests
                     == dayOccurrence.Start,
             "All-day appointment omission uses the original date rather than a UTC-shifted day"
         );
-        var merged = ICalendar.Merge(mergedEvents, icsRoundtrip.Events);
+    }
+
+    [Fact]
+    public void Reimport_preserves_archive_and_reminder_preferences()
+    {
+        var source = ICalendar.Parse(ICalendar.Export([ExportCalendarFixture()])).Events;
+        var mergedEvents = new List<CalendarEvent>
+        {
+            source[0] with
+            {
+                Archived = true,
+                Reminder = true,
+                ReminderSent = true,
+            },
+        };
+        var merged = ICalendar.Merge(mergedEvents, source);
         Assert.True(
             merged.Added == 0
                 && merged.Updated == 1
@@ -519,31 +524,24 @@ public sealed class ProductivityTests
                 && mergedEvents[0].ReminderSent,
             "Repeated calendar imports update by UID while preserving archive and reminder preferences"
         );
-        try
-        {
-            ICalendar.Parse("BEGIN:VCALENDAR\r\nBEGIN:VEVENT");
-            Assert.Fail("Truncated calendar must fail");
-        }
-        catch (InvalidDataException)
-        {
-            Assert.True(true, "Truncated iCalendar input is rejected before applying events");
-        }
+    }
+
+    [Fact]
+    public void Rejects_truncated_icalendar_input() =>
+        Assert.Throws<InvalidDataException>(() =>
+            ICalendar.Parse("BEGIN:VCALENDAR\r\nBEGIN:VEVENT")
+        );
+
+    [Fact]
+    public void Capacity_rejection_keeps_the_existing_events()
+    {
+        var icsEvent = ExportCalendarFixture();
         var fullCalendar = Enumerable
             .Range(0, 1000)
             .Select(i => icsEvent with { Id = "existing-" + i })
             .ToList();
-        try
-        {
-            ICalendar.Merge(fullCalendar, [icsEvent]);
-            Assert.Fail("Full calendar must reject additions");
-        }
-        catch (InvalidDataException)
-        {
-            Assert.True(
-                fullCalendar.Count == 1000,
-                "Calendar capacity rejection leaves existing events untouched"
-            );
-        }
+        Assert.Throws<InvalidDataException>(() => ICalendar.Merge(fullCalendar, [icsEvent]));
+        Assert.Equal(1000, fullCalendar.Count);
     }
 
     [Fact]
