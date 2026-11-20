@@ -25,6 +25,61 @@ internal static partial class WindowNativeMethods
     [LibraryImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
     internal static partial nint SetWindowLongPtr(nint hwnd, int index, nint value);
 
+    [LibraryImport(
+        "user32.dll",
+        EntryPoint = "LoadImageW",
+        StringMarshalling = StringMarshalling.Utf16
+    )]
+    internal static partial nint LoadImage(
+        nint instance,
+        string name,
+        uint type,
+        int width,
+        int height,
+        uint flags
+    );
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool DestroyIcon(nint icon);
+
+    [LibraryImport("user32.dll", EntryPoint = "LoadIconA")]
+    internal static partial nint LoadIcon(nint instance, nint resource);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool RegisterHotKey(nint hwnd, int id, uint modifiers, uint key);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool UnregisterHotKey(nint hwnd, int id);
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint CreatePopupMenu();
+
+    [LibraryImport(
+        "user32.dll",
+        EntryPoint = "AppendMenuW",
+        StringMarshalling = StringMarshalling.Utf16
+    )]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool AppendMenu(nint menu, uint flags, nuint id, string text);
+
+    [LibraryImport("user32.dll")]
+    internal static partial uint TrackPopupMenu(
+        nint menu,
+        uint flags,
+        int x,
+        int y,
+        int reserved,
+        nint owner,
+        nint rect
+    );
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool DestroyMenu(nint menu);
+
     public static unsafe bool GetCursorPos(out Windows.Graphics.PointInt32 point)
     {
         System.Drawing.Point position = default;

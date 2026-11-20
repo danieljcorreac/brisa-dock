@@ -61,48 +61,6 @@ internal sealed class WindowsIntegration : IDisposable
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     static extern bool Shell_NotifyIcon(uint message, ref NotifyData data);
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern nint LoadImage(
-        nint instance,
-        string name,
-        uint type,
-        int width,
-        int height,
-        uint flags
-    );
-
-    [DllImport("user32.dll")]
-    static extern bool DestroyIcon(nint icon);
-
-    [DllImport("user32.dll")]
-    static extern nint LoadIcon(nint instance, nint resource);
-
-    [DllImport("user32.dll")]
-    static extern bool RegisterHotKey(nint hwnd, int id, uint modifiers, uint key);
-
-    [DllImport("user32.dll")]
-    static extern bool UnregisterHotKey(nint hwnd, int id);
-
-    [DllImport("user32.dll")]
-    static extern nint CreatePopupMenu();
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern bool AppendMenu(nint menu, uint flags, nuint id, string text);
-
-    [DllImport("user32.dll")]
-    static extern uint TrackPopupMenu(
-        nint menu,
-        uint flags,
-        int x,
-        int y,
-        int reserved,
-        nint owner,
-        nint rect
-    );
-
-    [DllImport("user32.dll")]
-    static extern bool DestroyMenu(nint menu);
-
     readonly nint hwnd,
         icon;
     readonly bool ownedIcon;
