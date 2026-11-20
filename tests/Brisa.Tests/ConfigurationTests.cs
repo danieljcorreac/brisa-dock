@@ -63,74 +63,73 @@ public sealed class ConfigurationTests
         Assert.Contains("retry", File.ReadAllText(path));
     }
 
-    [Fact]
-    public void Preserves_legacy_setting_tokens_and_alert_keys()
+    [Theory]
+    [InlineData("Edge", "bottom")]
+    [InlineData("Edge", "top")]
+    [InlineData("Theme", "glass")]
+    [InlineData("Theme", "midnight")]
+    [InlineData("Theme", "light")]
+    [InlineData("Material", "auto")]
+    [InlineData("Material", "solid")]
+    [InlineData("Material", "translucent")]
+    [InlineData("ClaudeSource", "code")]
+    [InlineData("ClaudeSource", "desktop")]
+    [InlineData("ClaudeSource", "off")]
+    public void Persisted_preference_tokens_round_trip_byte_for_byte(
+        string property,
+        string literal
+    )
     {
-        foreach (
-            var (property, values) in new (string, string[])[]
-            {
-                ("Edge", ["bottom", "top"]),
-                ("Theme", ["glass", "midnight", "light"]),
-                ("Material", ["auto", "solid", "translucent"]),
-                ("ClaudeSource", ["code", "desktop", "off"]),
-            }
-        )
-        {
-            foreach (var literal in values)
-            {
-                var fixture = $"{{\"{property}\":\"{literal}\"}}";
-                var roundTrip = JsonSerializer.SerializeToUtf8Bytes(
-                    JsonSerializer.Deserialize<DockSettings>(fixture)
-                );
-                Assert.True(
-                    roundTrip.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(fixture[1..^1]))
-                        >= 0,
-                    $"Persisted {property} token {literal} survives JSON round trip byte for byte"
-                );
-            }
-        }
-        foreach (
-            var token in new[]
-            {
-                "\"unknown\"",
-                "null",
-                "\"Top\"",
-                "\"MIDNIGHT\"",
-                "\"SOLID\"",
-                "\"Desktop\"",
-            }
-        )
-        {
-            var fixture = JsonSerializer.Deserialize<DockSettings>(
-                $$"""{"Edge":{{token}},"Theme":{{token}},"Material":{{token}},"ClaudeSource":{{token}},"Note":"keep"}"""
-            )!;
-            fixture.Normalize();
-            Assert.True(
-                fixture.Edge == Edge.Bottom
-                    && fixture.Theme == Theme.Glass
-                    && fixture.Material == Material.Translucent
-                    && fixture.ClaudeSource == ClaudeSource.Code
-                    && fixture.Note == "keep",
-                $"Unknown, null and noncanonical preference token {token} preserves other settings"
-            );
-        }
+        var fixture = $"{{\"{property}\":\"{literal}\"}}";
+        var roundTrip = JsonSerializer.SerializeToUtf8Bytes(
+            JsonSerializer.Deserialize<DockSettings>(fixture)
+        );
+        Assert.True(
+            roundTrip.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(fixture[1..^1])) >= 0
+        );
+    }
+
+    [Theory]
+    [InlineData("\"unknown\"")]
+    [InlineData("null")]
+    [InlineData("\"Top\"")]
+    [InlineData("\"MIDNIGHT\"")]
+    [InlineData("\"SOLID\"")]
+    [InlineData("\"Desktop\"")]
+    public void Invalid_preference_tokens_keep_other_settings(string token)
+    {
+        var fixture = JsonSerializer.Deserialize<DockSettings>(
+            $$"""{"Edge":{{token}},"Theme":{{token}},"Material":{{token}},"ClaudeSource":{{token}},"Note":"keep"}"""
+        )!;
+        fixture.Normalize();
+        Assert.True(
+            fixture.Edge == Edge.Bottom
+                && fixture.Theme == Theme.Glass
+                && fixture.Material == Material.Translucent
+                && fixture.ClaudeSource == ClaudeSource.Code
+                && fixture.Note == "keep",
+            $"Unknown, null and noncanonical preference token {token} preserves other settings"
+        );
+    }
+
+    [Theory]
+    [InlineData("Sesión", QuotaWindowKind.Session)]
+    [InlineData("Semana", QuotaWindowKind.Week)]
+    [InlineData("Fable", QuotaWindowKind.Fable)]
+    public void Typed_quota_windows_keep_their_legacy_alert_keys(string label, QuotaWindowKind kind)
+    {
         var resetFixture = DateTimeOffset.FromUnixTimeSeconds(1800000000);
-        foreach (
-            var (label, kind) in new[]
-            {
-                ("Sesión", QuotaWindowKind.Session),
-                ("Semana", QuotaWindowKind.Week),
-                ("Fable", QuotaWindowKind.Fable),
-            }
-        )
-        {
-            Assert.True(
-                QuotaWindows.KindOf(label) == kind
-                    && UsageHistory.AlertKey("claude", new(label, 90, resetFixture))
-                        == $"claude:{label}:1800000000",
-                $"Typing the quota window {label} keeps its legacy alert key"
-            );
-        }
+        Assert.True(
+            QuotaWindows.KindOf(label) == kind
+                && UsageHistory.AlertKey("claude", new(label, 90, resetFixture))
+                    == $"claude:{label}:1800000000",
+            $"Typing the quota window {label} keeps its legacy alert key"
+        );
+    }
+
+    [Fact]
+    public void Legacy_themes_keep_their_material_without_a_separate_preference()
+    {
         var oldMidnightMaterial = JsonSerializer.Deserialize<DockSettings>(
             "{\"Theme\":\"midnight\"}"
         )!;
@@ -142,6 +141,11 @@ public sealed class ConfigurationTests
                 && oldGlassMaterial.Material == Material.Translucent,
             "Legacy themes preserve their material when the separate appearance preference is absent"
         );
+    }
+
+    [Fact]
+    public void Explicit_material_and_tint_survive_portable_backup()
+    {
         var independentAppearance = new DockSettings
         {
             Theme = Theme.Midnight,
@@ -161,6 +165,11 @@ public sealed class ConfigurationTests
             materialBackup.Material == Material.Translucent && materialBackup.TintStrength == .45,
             "Portable copies preserve material and tint strength"
         );
+    }
+
+    [Fact]
+    public void Invalid_appearance_data_uses_safe_defaults()
+    {
         var invalidAppearance = new DockSettings
         {
             Theme = Theme.Light,
@@ -175,10 +184,20 @@ public sealed class ConfigurationTests
                 && invalidAppearance.TintStrength == .3,
             "Invalid appearance data falls back to safe values"
         );
-        independentAppearance.TintStrength = 5;
-        independentAppearance.Normalize();
+    }
+
+    [Fact]
+    public void Excessive_tint_strength_is_clamped()
+    {
+        var appearance = new DockSettings
+        {
+            Theme = Theme.Midnight,
+            Material = Material.Translucent,
+            TintStrength = 5,
+        };
+        appearance.Normalize();
         Assert.True(
-            independentAppearance.TintStrength == .8,
+            appearance.TintStrength == .8,
             "Tint strength remains within the readable customization range"
         );
     }
