@@ -211,11 +211,8 @@ public sealed class ProductivityTests
     }
 
     [Fact]
-    public void Round_trips_and_edits_recurring_calendars()
+    public void Weekly_recurrence_stays_one_series_with_distinct_occurrences()
     {
-        var calendarDate = new DateTimeOffset(DateTime.Today);
-        var icsEvent = ExportCalendarFixture();
-        var icsRoundtrip = ICalendar.Parse(ICalendar.Export([icsEvent]));
         var tzIcs = MadridCalendarFixture;
         var weeklyImport = ICalendar.Parse(
             tzIcs.Replace("SUMMARY:Zone", "RRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Zone")
@@ -232,6 +229,26 @@ public sealed class ProductivityTests
                 && weeklyOccurrences[1].Start == weeklyOccurrences[0].Start.AddDays(7),
             "Weekly recurrence remains one stored series and expands only the requested interval"
         );
+        Assert.True(
+            weeklyOccurrences.Select(o => o.Key).Distinct().Count() == 3,
+            "Calendar reminder identity is distinct for each occurrence of a series"
+        );
+        Assert.True(
+            CalendarSchedule
+                .Between(
+                    ICalendar.Parse(ICalendar.Export(weeklyImport.Events)).Events,
+                    DateTimeOffset.Parse("2026-11-15T00:00:00Z"),
+                    DateTimeOffset.Parse("2026-12-10T00:00:00Z")
+                )
+                .Count == 3,
+            "Recurring series survive iCalendar export and reimport"
+        );
+    }
+
+    [Fact]
+    public void Recurring_imports_skip_excluded_dates()
+    {
+        var tzIcs = MadridCalendarFixture;
         var exceptionIcs = tzIcs.Replace(
             "SUMMARY:Zone",
             "RRULE:FREQ=WEEKLY;COUNT=3\r\nEXDATE;TZID=Europe/Madrid:20261123T090000\r\nSUMMARY:Zone"
@@ -246,6 +263,12 @@ public sealed class ProductivityTests
                 .Count == 2,
             "Recurring imports honor excluded dates"
         );
+    }
+
+    [Fact]
+    public void Recurring_wall_time_survives_the_daylight_saving_transition()
+    {
+        var tzIcs = MadridCalendarFixture;
         var dstIcs = tzIcs
             .Replace("20261116", "20261019")
             .Replace("SUMMARY:Zone", "RRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Zone");
@@ -260,6 +283,12 @@ public sealed class ProductivityTests
                 && dstOccurrences[1].Start.UtcDateTime.Hour == 8,
             "Recurring wall time survives the Madrid daylight-saving transition"
         );
+    }
+
+    [Fact]
+    public void Monthly_recurrence_skips_nonexistent_month_days()
+    {
+        var icsEvent = ExportCalendarFixture();
         var monthly = CalendarSchedule.WithRule(
             icsEvent with
             {
@@ -279,20 +308,12 @@ public sealed class ProductivityTests
                 && monthlyOccurrences[2].Start.Month == 5,
             "Monthly series omit nonexistent month days without shifting appointments"
         );
-        Assert.True(
-            CalendarSchedule
-                .Between(
-                    ICalendar.Parse(ICalendar.Export(weeklyImport.Events)).Events,
-                    DateTimeOffset.Parse("2026-11-15T00:00:00Z"),
-                    DateTimeOffset.Parse("2026-12-10T00:00:00Z")
-                )
-                .Count == 3,
-            "Recurring series survive iCalendar export and reimport"
-        );
-        Assert.True(
-            weeklyOccurrences.Select(o => o.Key).Distinct().Count() == 3,
-            "Calendar reminder identity is distinct for each occurrence of a series"
-        );
+    }
+
+    [Fact]
+    public void Imported_recurrence_overrides_replace_or_cancel_the_original_occurrence()
+    {
+        var tzIcs = MadridCalendarFixture;
         var overrideIcs = tzIcs
             .Replace("SUMMARY:Zone", "RRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Zone")
             .Replace(
@@ -320,6 +341,25 @@ public sealed class ProductivityTests
                 )
                 .Count == 2,
             "Cancelled recurrence overrides do not appear in the calendar"
+        );
+    }
+
+    [Fact]
+    public void Edits_and_restores_occurrences_in_recurring_calendars()
+    {
+        var calendarDate = new DateTimeOffset(DateTime.Today);
+        var icsEvent = ExportCalendarFixture();
+        var icsRoundtrip = ICalendar.Parse(ICalendar.Export([icsEvent]));
+        var weeklyImport = ICalendar.Parse(
+            MadridCalendarFixture.Replace(
+                "SUMMARY:Zone",
+                "RRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Zone"
+            )
+        );
+        var weeklyOccurrences = CalendarSchedule.Between(
+            weeklyImport.Events,
+            DateTimeOffset.Parse("2026-11-15T00:00:00Z"),
+            DateTimeOffset.Parse("2026-12-10T00:00:00Z")
         );
         var recurringDay = CalendarSchedule.WithRule(
             icsEvent with
