@@ -160,15 +160,20 @@ internal sealed class MediaFeature : IDockWidget
                                 .WaitAsync(TimeSpan.FromSeconds(6), refreshTimeout.Token);
                             mediaArt = bitmap;
                         }
-                        catch
-                        { /* Artwork is optional; keep the native icon. */
+                        catch (Exception error)
+                            when (IsSessionFailure(error)
+                                || error is IOException or ArgumentException
+                            )
+                        {
+                            BackgroundDiagnostics.Record("media-artwork", error);
                         }
                     }
                 }
             }
         }
-        catch
+        catch (Exception error) when (IsSessionFailure(error))
         {
+            BackgroundDiagnostics.Record("media-session", error);
             mediaSession = null;
             mediaTitle = "Multimedia no disponible";
             mediaArtist = "Windows no ha facilitado la sesi\u00f3n";
@@ -204,6 +209,13 @@ internal sealed class MediaFeature : IDockWidget
     }
 
     public void Deactivate() => Dispose();
+
+    static bool IsSessionFailure(Exception error) =>
+        error
+            is InvalidOperationException
+                or System.Runtime.InteropServices.COMException
+                or OperationCanceledException
+                or TimeoutException;
 
     public FrameworkElement BuildTile(Action openPanel)
     {
@@ -406,8 +418,9 @@ internal sealed class MediaFeature : IDockWidget
                     if (!accepted)
                         timeline.Text = "La aplicación no aceptó el cambio de posición.";
                 }
-                catch
+                catch (Exception error) when (IsSessionFailure(error))
                 {
+                    BackgroundDiagnostics.Record("media-seek", error);
                     timeline.Text = "La sesión ya no está disponible.";
                 }
             };
@@ -451,8 +464,9 @@ internal sealed class MediaFeature : IDockWidget
                         updatingSeek = false;
                     }
                 }
-                catch
+                catch (Exception error) when (IsSessionFailure(error))
                 {
+                    BackgroundDiagnostics.Record("media-timeline", error);
                     seek.IsEnabled = false;
                     timeline.Text = "La sesión ha terminado.";
                 }
