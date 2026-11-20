@@ -211,23 +211,8 @@ public sealed class UsageTests
     }
 
     [Fact]
-    public async Task Parses_desktop_usage_and_handles_quota_service_failures()
+    public async Task Validates_desktop_sessions_and_direct_quota_requests()
     {
-        var desktopNow = DateTimeOffset.FromUnixTimeMilliseconds(1794823200000);
-        string DesktopFixture(object[] samples, object? version = null) =>
-            JsonSerializer.Serialize(new { version = version ?? (object)2, samples });
-        UsageSnapshot DesktopParse(string text)
-        {
-            using var json = JsonDocument.Parse(text);
-            return ClaudeDesktopProvider.Parse(json.RootElement, desktopNow);
-        }
-        var desktopSample = new
-        {
-            t = desktopNow.AddMinutes(-2).ToUnixTimeMilliseconds(),
-            org = "fixture-org",
-            u = new { fh = 0, sd = 60 },
-        };
-        var desktopReading = DesktopParse(DesktopFixture([desktopSample]));
         var directNow = DateTimeOffset.UtcNow;
         var directPayload = DirectQuotaFixture(directNow);
         string CredentialKey(
@@ -412,12 +397,44 @@ public sealed class UsageTests
                 .Count == 0,
             "Expired Desktop authorization shows no cached quotas as current"
         );
+    }
+
+    [Fact]
+    public void Restoring_a_backup_does_not_grant_desktop_session_access()
+    {
         var preservedConsent = new DockSettings { ClaudeDesktopDirect = false };
         SettingsBackup.Apply(preservedConsent, new DockSettings { ClaudeDesktopDirect = true });
         Assert.True(
             !preservedConsent.ClaudeDesktopDirect,
             "Portable backup restoration cannot silently grant Desktop session access"
         );
+    }
+
+    static readonly DateTimeOffset desktopNow = DateTimeOffset.FromUnixTimeMilliseconds(
+        1794823200000
+    );
+
+    sealed record DesktopSample(long t, string org, object u);
+
+    static DesktopSample CurrentDesktopSample() =>
+        new(
+            desktopNow.AddMinutes(-2).ToUnixTimeMilliseconds(),
+            "fixture-org",
+            new { fh = 0, sd = 60 }
+        );
+
+    static UsageSnapshot DesktopParse(object[] samples, object? version = null)
+    {
+        using var json = JsonDocument.Parse(
+            JsonSerializer.Serialize(new { version = version ?? (object)2, samples })
+        );
+        return ClaudeDesktopProvider.Parse(json.RootElement, desktopNow);
+    }
+
+    [Fact]
+    public void Desktop_history_keeps_real_zero_and_does_not_invent_resets()
+    {
+        var desktopReading = DesktopParse([CurrentDesktopSample()]);
         Assert.True(
             desktopReading.State == ConnectionState.Connected
                 && desktopReading.Windows.Count == 2
@@ -426,69 +443,79 @@ public sealed class UsageTests
                 && desktopReading.Windows.All(w => w.ResetsAt == null),
             "Desktop quota reads real zero and weekly percentages without inventing reset dates"
         );
+    }
+
+    [Fact]
+    public void Desktop_history_preserves_age_and_selects_the_latest_timestamp()
+    {
+        var desktopSample = CurrentDesktopSample();
         var oldDesktop = desktopSample with
         {
             t = desktopNow.AddMinutes(-16).ToUnixTimeMilliseconds(),
         };
         Assert.True(
-            DesktopParse(DesktopFixture([oldDesktop])).State == ConnectionState.Stale,
+            DesktopParse([oldDesktop]).State == ConnectionState.Stale,
             "Old Desktop quota remains visibly stale instead of becoming a fresh reading"
         );
         Assert.True(
-            DesktopParse(DesktopFixture([desktopSample, oldDesktop])).UpdatedAt
-                == desktopReading.UpdatedAt,
+            DesktopParse([desktopSample, oldDesktop]).UpdatedAt
+                == DesktopParse([desktopSample]).UpdatedAt,
             "Desktop selects the latest sample by timestamp rather than file order"
         );
+    }
+
+    [Fact]
+    public void Desktop_history_rejects_multiple_organizations()
+    {
+        var desktopSample = CurrentDesktopSample();
         Assert.True(
-            DesktopParse(
-                DesktopFixture([desktopSample, desktopSample with { org = "other-org" }])
-            ).State == ConnectionState.Unavailable,
+            DesktopParse([desktopSample, desktopSample with { org = "other-org" }]).State
+                == ConnectionState.Unavailable,
             "Desktop refuses ambiguous histories from multiple organizations"
         );
-        Assert.True(
-            DesktopParse(DesktopFixture([desktopSample], "2")).State == ConnectionState.Unavailable
-                && DesktopParse(DesktopFixture([desktopSample], 3)).State
-                    == ConnectionState.Unavailable,
-            "Desktop rejects unsupported or malformed schema versions without crashing"
+    }
+
+    [Theory]
+    [InlineData("2")]
+    [InlineData(3)]
+    public void Desktop_history_rejects_unsupported_versions(object version) =>
+        Assert.Equal(
+            ConnectionState.Unavailable,
+            DesktopParse([CurrentDesktopSample()], version).State
         );
+
+    [Fact]
+    public void Desktop_history_rejects_invalid_percentages_and_omits_missing_windows()
+    {
+        var desktopSample = CurrentDesktopSample();
         Assert.True(
-            DesktopParse(
-                DesktopFixture([
-                    new
-                    {
-                        t = desktopSample.t,
-                        org = "fixture-org",
-                        u = new { fh = -1, sd = 101 },
-                    },
-                ])
-            ).Windows.Count == 0,
+            DesktopParse([desktopSample with { u = new { fh = -1, sd = 101 } }]).Windows.Count == 0,
             "Desktop rejects percentages outside the valid range"
         );
         Assert.True(
-            DesktopParse(
-                DesktopFixture([
-                    new
-                    {
-                        t = desktopSample.t,
-                        org = "fixture-org",
-                        u = new { sd = 42 },
-                    },
-                ])
-            ).Windows.Count == 1
-                && DesktopParse(DesktopFixture([])).Windows.Count == 0,
+            DesktopParse([desktopSample with { u = new { sd = 42 } }]).Windows.Count == 1
+                && DesktopParse([]).Windows.Count == 0,
             "Missing Desktop windows remain missing rather than appearing as zero"
         );
+    }
+
+    [Fact]
+    public void Desktop_history_ignores_future_samples()
+    {
         Assert.True(
-            DesktopParse(
-                DesktopFixture([
-                    desktopSample with
-                    {
-                        t = desktopNow.AddHours(1).ToUnixTimeMilliseconds(),
-                    },
-                ])
-            ).Windows.Count == 0,
+            DesktopParse([
+                CurrentDesktopSample() with
+                {
+                    t = desktopNow.AddHours(1).ToUnixTimeMilliseconds(),
+                },
+            ]).Windows.Count == 0,
             "Desktop ignores implausible future timestamps"
         );
+    }
+
+    [Fact]
+    public void Claude_source_selection_round_trips_and_backup_keeps_local_selection()
+    {
         var sourceSettings = new DockSettings { ClaudeSource = ClaudeSource.Desktop };
         sourceSettings.Normalize();
         Assert.True(
@@ -514,6 +541,12 @@ public sealed class UsageTests
             restoreConnection.ClaudeSource == ClaudeSource.Off,
             "Restoring a backup cannot silently enable the Desktop quota reader"
         );
+    }
+
+    [Fact]
+    public void Desktop_history_retains_source_without_duplicate_samples()
+    {
+        var desktopReading = DesktopParse([CurrentDesktopSample()]);
         var sourceHistory = new List<QuotaSample>();
         UsageHistory.Append(sourceHistory, desktopReading, desktopNow);
         UsageHistory.Append(sourceHistory, desktopReading, desktopNow.AddMinutes(1));
@@ -521,6 +554,11 @@ public sealed class UsageTests
             sourceHistory.Count == 2 && sourceHistory.All(s => s.Source == desktopReading.Source),
             "Repeated Desktop polls retain source attribution without duplicating unchanged samples"
         );
+    }
+
+    [Fact]
+    public void Quota_trends_keep_claude_sources_separate()
+    {
         var sourceTrend = UsageHistory.Trend(
             [
                 new("claude", "Sesión", 20, desktopNow, null, "Code"),
