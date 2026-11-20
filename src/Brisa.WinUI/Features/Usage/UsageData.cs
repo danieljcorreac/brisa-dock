@@ -67,14 +67,7 @@ internal sealed class UsageData
         {
             lastAiPoll = time.GetLocalNow();
             bool changed = false;
-            if (
-                (provider == null || provider == WidgetIds.Claude)
-                && (
-                    work.IsWidgetActive(WidgetIds.Claude)
-                    || work.IsWidgetActive(WidgetIds.AiLimits)
-                    || force
-                )
-            )
+            if (IncludesProvider(WidgetIds.Claude, provider, force))
             {
                 ClaudeSource source = settings.ClaudeSource;
                 bool direct = settings.ClaudeDesktopDirect;
@@ -134,13 +127,8 @@ internal sealed class UsageData
             }
             string codexKey = "chatgpt:" + settings.CodexExecutable;
             if (
-                (provider == null || provider == WidgetIds.Chatgpt)
-                && settings.CodexEnabled
-                && (
-                    work.IsWidgetActive(WidgetIds.Chatgpt)
-                    || work.IsWidgetActive(WidgetIds.AiLimits)
-                    || force
-                )
+                settings.CodexEnabled
+                && IncludesProvider(WidgetIds.Chatgpt, provider, force)
                 && usageSchedule.TryStart(
                     codexKey,
                     time.GetLocalNow(),
@@ -183,6 +171,15 @@ internal sealed class UsageData
             usageGate.Release();
         }
     }
+
+    bool IncludesProvider(string id, string? requested, bool manual) =>
+        UsageRefreshPolicy.IncludesProvider(
+            id,
+            requested,
+            work.IsWidgetActive(id),
+            work.IsWidgetActive(WidgetIds.AiLimits),
+            manual
+        );
 
     void RecordUsage()
     {
