@@ -1,6 +1,7 @@
 using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 namespace Brisa.WinUI;
@@ -192,6 +193,12 @@ internal sealed class TasksFeature(
         var list = Ui.Stack(8);
         body.Children.Add(list);
         TodoItem[] displayed = [];
+        var rows =
+            new Dictionary<
+                (string? Id, int Occurrence),
+                (TodoItem Item, FrameworkElement Card, CheckBox Check)
+            >();
+        TextBlock? empty = null;
         int displayedFilter = -1;
         TodoItem[]? lastRenderedTasks = null;
         int lastFilter = -1;
@@ -236,19 +243,65 @@ internal sealed class TasksFeature(
                 return;
             displayed = visible;
             displayedFilter = taskFilter;
-            list.Children.Clear();
-            if (visible.Length == 0)
-                list.Children.Add(
-                    Ui.Text(
-                        taskFilter == 3
-                            ? "No hay tareas archivadas que coincidan."
-                            : "No hay tareas que coincidan con este filtro.",
-                        12,
-                        Ui.MutedColor
-                    )
-                );
-            foreach (var item in visible)
+            var root = body.XamlRoot;
+            var focused =
+                root == null ? null : FocusManager.GetFocusedElement(root) as DependencyObject;
+            int focusedIndex = -1;
+            CheckBox? restoreFocus = null;
+            foreach (var row in rows.Values)
+                for (
+                    var element = focused;
+                    element != null;
+                    element = VisualTreeHelper.GetParent(element)
+                )
+                    if (ReferenceEquals(element, row.Card))
+                    {
+                        focusedIndex = list.Children.IndexOf(row.Card);
+                        restoreFocus = ReferenceEquals(focused, row.Check) ? row.Check : null;
+                        break;
+                    }
+            if (empty != null)
+                list.Children.Remove(empty);
+            var occurrences = new Dictionary<ValueTuple<string?>, int>();
+            var keys = visible
+                .Select(item =>
+                {
+                    var id = ValueTuple.Create(item.Id);
+                    int occurrence = occurrences.GetValueOrDefault(id);
+                    occurrences[id] = occurrence + 1;
+                    return (Id: (string?)item.Id, Occurrence: occurrence);
+                })
+                .ToArray();
+            var remaining = keys.ToHashSet();
+            foreach (var id in rows.Keys.Where(id => !remaining.Contains(id)).ToArray())
             {
+                list.Children.Remove(rows[id].Card);
+                rows.Remove(id);
+            }
+            if (visible.Length == 0)
+            {
+                empty ??= Ui.Text("", 12, Ui.MutedColor);
+                empty.Text =
+                    taskFilter == 3
+                        ? "No hay tareas archivadas que coincidan."
+                        : "No hay tareas que coincidan con este filtro.";
+                list.Children.Add(empty);
+            }
+            for (int index = 0; index < visible.Length; index++)
+            {
+                var item = visible[index];
+                var key = keys[index];
+                if (rows.TryGetValue(key, out var existing) && existing.Item == item)
+                {
+                    if (list.Children.IndexOf(existing.Card) != index)
+                    {
+                        list.Children.Remove(existing.Card);
+                        list.Children.Insert(index, existing.Card);
+                    }
+                    continue;
+                }
+                if (existing.Card != null)
+                    list.Children.Remove(existing.Card);
                 var content = Ui.Stack(4);
                 var label = Ui.Text(item.Text, 13, item.Done ? Ui.MutedColor : Ui.TextColor);
                 label.MaxWidth = 265;
@@ -321,7 +374,36 @@ internal sealed class TasksFeature(
                             ShowTaskEditor(item.Id)
                         )
                     );
-                list.Children.Add(Ui.Card(card, 10));
+                var container = Ui.Card(card, 10);
+                list.Children.Insert(index, container);
+                rows[key] = (item, container, check);
+                if (restoreFocus == existing.Check && restoreFocus != null)
+                    restoreFocus = check;
+            }
+            if (
+                focusedIndex >= 0
+                && !ReferenceEquals(FocusManager.GetFocusedElement(root!), focused)
+            )
+            {
+                if (
+                    focused is Control previous
+                    && previous.IsLoaded
+                    && previous.Focus(FocusState.Programmatic)
+                )
+                    return;
+                if (
+                    restoreFocus?.IsEnabled == true
+                    && rows.Values.Any(row => row.Check == restoreFocus)
+                )
+                    restoreFocus.Focus(FocusState.Programmatic);
+                else if (
+                    visible.Length > 0
+                    && rows[keys[Math.Min(focusedIndex, visible.Length - 1)]].Check
+                        is { IsEnabled: true } next
+                )
+                    next.Focus(FocusState.Programmatic);
+                else
+                    filter.Focus(FocusState.Programmatic);
             }
         }
         search.TextChanged += (_, _) => RenderTasks();
