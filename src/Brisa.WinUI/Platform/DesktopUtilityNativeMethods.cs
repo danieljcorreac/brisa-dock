@@ -1,0 +1,39 @@
+using System.Runtime.InteropServices;
+
+namespace Brisa.WinUI;
+
+internal static partial class DesktopUtilityNativeMethods
+{
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct BinInfo
+    {
+        public uint Size;
+        public long Bytes,
+            Items;
+    }
+
+    [LibraryImport(
+        "shell32.dll",
+        EntryPoint = "SHQueryRecycleBinW",
+        StringMarshalling = StringMarshalling.Utf16
+    )]
+    internal static partial int SHQueryRecycleBin(string? root, ref BinInfo info);
+
+    [LibraryImport(
+        "shell32.dll",
+        EntryPoint = "SHEmptyRecycleBinW",
+        StringMarshalling = StringMarshalling.Utf16
+    )]
+    internal static partial int SHEmptyRecycleBin(nint hwnd, string? root, uint flags);
+
+    [LibraryImport(
+        "user32.dll",
+        EntryPoint = "FindWindowW",
+        StringMarshalling = StringMarshalling.Utf16
+    )]
+    internal static partial nint FindWindow(string name, string? caption);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool MessageBeep(uint type);
+}

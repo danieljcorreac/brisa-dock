@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using Brisa.Core;
+using static Brisa.WinUI.DesktopUtilityNativeMethods;
 using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
@@ -74,26 +75,6 @@ internal sealed class LocalMetrics
 
 internal static class DesktopUtilities
 {
-    [StructLayout(LayoutKind.Sequential)]
-    struct BinInfo
-    {
-        public uint Size;
-        public long Bytes,
-            Items;
-    }
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    static extern int SHQueryRecycleBin(string? root, ref BinInfo info);
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    static extern int SHEmptyRecycleBin(nint hwnd, string? root, uint flags);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern nint FindWindow(string name, string? caption);
-
-    [DllImport("user32.dll")]
-    static extern bool MessageBeep(uint type);
-
     public static (long Items, long Bytes)? RecycleBin()
     {
         var info = new BinInfo { Size = (uint)Marshal.SizeOf<BinInfo>() };
