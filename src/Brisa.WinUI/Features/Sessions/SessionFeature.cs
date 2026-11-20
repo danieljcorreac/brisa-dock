@@ -30,7 +30,7 @@ internal sealed class SessionFeature(
     }
 
     FocusSession focusSession = new(new());
-    DateTimeOffset lastSessionCheckpoint;
+    readonly SessionCheckpointPolicy checkpoints = new(time);
     string FocusLabel =>
         focusSession.Phase switch
         {
@@ -63,14 +63,8 @@ internal sealed class SessionFeature(
                     DesktopUtilities.TimerAlert();
             }
         }
-        if (
-            (focusSession.Running || countdown.Running)
-            && now - lastSessionCheckpoint >= TimeSpan.FromSeconds(30)
-        )
-        {
-            lastSessionCheckpoint = now;
+        if (checkpoints.IsDue(focusSession, countdown, now))
             SaveSessionState();
-        }
     }
 
     void SaveSessionState() => SaveSessionState(flush: false);
@@ -79,10 +73,7 @@ internal sealed class SessionFeature(
 
     public void SaveSessionState(bool flush, bool propagateFailure = false)
     {
-        var now = time.GetLocalNow();
-        lastSessionCheckpoint = now;
-        settings.FocusState = focusSession.Snapshot(now);
-        settings.TimerRemainingSeconds = countdown.Remaining(now).TotalSeconds;
+        checkpoints.Capture(settings, focusSession, countdown);
         persist(flush, propagateFailure);
     }
 
