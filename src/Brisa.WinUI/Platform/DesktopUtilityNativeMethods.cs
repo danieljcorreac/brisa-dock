@@ -4,6 +4,9 @@ namespace Brisa.WinUI;
 
 internal static partial class DesktopUtilityNativeMethods
 {
+    [LibraryImport("shell32.dll")]
+    internal static partial nuint SHAppBarMessage(uint message, ref DesktopReservation.Data data);
+
     [StructLayout(LayoutKind.Sequential)]
     internal struct BinInfo
     {

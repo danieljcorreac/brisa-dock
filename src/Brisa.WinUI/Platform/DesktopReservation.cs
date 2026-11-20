@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Brisa.Core;
 using Windows.Graphics;
+using static Brisa.WinUI.DesktopUtilityNativeMethods;
 using static Brisa.WinUI.WindowNativeMethods;
 using static Brisa.WinUI.WindowSubclassNativeMethods;
 
@@ -11,7 +12,7 @@ internal sealed class DesktopReservation : IDisposable
     const uint Notification = 0x8000 + 91;
 
     [StructLayout(LayoutKind.Sequential)]
-    struct Rect
+    internal struct Rect
     {
         public int Left,
             Top,
@@ -21,7 +22,7 @@ internal sealed class DesktopReservation : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    struct Data
+    internal struct Data
     {
         public uint Size;
         public nint Window;
@@ -30,9 +31,6 @@ internal sealed class DesktopReservation : IDisposable
         public Rect Rect;
         public nint Param;
     }
-
-    [DllImport("shell32.dll")]
-    static extern nuint SHAppBarMessage(uint message, ref Data data);
 
     readonly nint window;
     readonly SubclassProc callback;
