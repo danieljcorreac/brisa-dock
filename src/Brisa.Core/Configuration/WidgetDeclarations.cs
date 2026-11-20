@@ -7,7 +7,7 @@ public sealed partial class MainWindow
 {
     void RegisterWidgets()
     {
-        void Add(WidgetDefinition definition, Func<IDockWidget> factory) =>
+        void Add(int order, WidgetDefinition definition, Func<IDockWidget> factory) =>
             widgets.Register(definition.Id, factory);
 #else
 namespace Brisa.Core;
@@ -16,11 +16,33 @@ internal static class WidgetDeclarations
 {
     internal static IReadOnlyList<WidgetDefinition> BuildCatalog()
     {
-        var definitions = new List<WidgetDefinition>();
-        void Add(WidgetDefinition definition) => definitions.Add(definition);
+        var definitions = new List<(int Order, WidgetDefinition Definition)>();
+        void Add(int order, WidgetDefinition definition) => definitions.Add((order, definition));
 #endif
 
-        Add(
+        DeclareApplications(Add);
+        DeclareUsage(Add);
+        DeclareSystem(Add);
+        DeclareMedia(Add);
+        DeclareProductivity(Add);
+        DeclareCalendar(Add);
+        DeclareWeather(Add);
+
+#if !BRISA_WIDGET_FACTORIES
+        return Array.AsReadOnly(
+            definitions.OrderBy(entry => entry.Order).Select(entry => entry.Definition).ToArray()
+        );
+#endif
+    }
+
+#if BRISA_WIDGET_FACTORIES
+    void DeclareApplications(Action<int, WidgetDefinition, Func<IDockWidget>> add)
+#else
+    static void DeclareApplications(Action<int, WidgetDefinition> add)
+#endif
+    {
+        add(
+            10,
             new(
                 WidgetIds.Apps,
                 "Aplicaciones",
@@ -34,7 +56,73 @@ internal static class WidgetDeclarations
             () => new AppsWidget(this)
 #endif
         );
-        Add(
+        add(
+            240,
+            new(
+                WidgetIds.Search,
+                "Buscar",
+                "Aplicaciones y archivos",
+                "Busca en la web o abre una ruta de carpeta.",
+                "\uE721",
+                62
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () =>
+                CreateSimpleWidget(
+                    WidgetIds.Search,
+                    () => localUtilities.ShowSearch(),
+                    _ => new("", "BUSCAR"),
+                    glyph: true
+                )
+#endif
+        );
+        add(
+            250,
+            new(
+                WidgetIds.RecycleBin,
+                "Papelera",
+                "Aplicaciones y archivos",
+                "Elementos y tamaño de la papelera de Windows.",
+                "\uE74D",
+                72
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => new RecycleBinWidget(metrics)
+#endif
+        );
+        add(
+            260,
+            new(
+                WidgetIds.Keyboard,
+                "Teclado en pantalla",
+                "Escritorio",
+                "Abre o cierra el teclado en pantalla de Windows.",
+                "\uE765",
+                62
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () =>
+                CreateSimpleWidget(
+                    WidgetIds.Keyboard,
+                    OpenKeyboard,
+                    _ => new("", "TECLADO"),
+                    glyph: true
+                )
+#endif
+        );
+    }
+
+#if BRISA_WIDGET_FACTORIES
+    void DeclareUsage(Action<int, WidgetDefinition, Func<IDockWidget>> add)
+#else
+    static void DeclareUsage(Action<int, WidgetDefinition> add)
+#endif
+    {
+        add(
+            20,
             new(
                 WidgetIds.Claude,
                 "Claude",
@@ -48,7 +136,8 @@ internal static class WidgetDeclarations
             () => new ClaudeQuotaWidget(usageFeature)
 #endif
         );
-        Add(
+        add(
+            30,
             new(
                 WidgetIds.Chatgpt,
                 "ChatGPT · Codex",
@@ -62,7 +151,31 @@ internal static class WidgetDeclarations
             () => new CodexQuotaWidget(usageFeature)
 #endif
         );
-        Add(
+        add(
+            130,
+            new(
+                WidgetIds.AiLimits,
+                "Límites de IA",
+                "Inteligencia artificial",
+                "Claude y Codex juntos, con cuota y reinicios.",
+                "\uE99A",
+                276
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => new AggregateQuotaWidget(usageFeature)
+#endif
+        );
+    }
+
+#if BRISA_WIDGET_FACTORIES
+    void DeclareSystem(Action<int, WidgetDefinition, Func<IDockWidget>> add)
+#else
+    static void DeclareSystem(Action<int, WidgetDefinition> add)
+#endif
+    {
+        add(
+            40,
             new(
                 WidgetIds.System,
                 "Sistema",
@@ -76,7 +189,8 @@ internal static class WidgetDeclarations
             () => metrics.CreateSystemWidget()
 #endif
         );
-        Add(
+        add(
+            50,
             new(
                 WidgetIds.Battery,
                 "Batería",
@@ -90,7 +204,76 @@ internal static class WidgetDeclarations
             () => new BatteryWidget(metrics)
 #endif
         );
-        Add(
+        add(
+            220,
+            new(
+                WidgetIds.Storage,
+                "Almacenamiento",
+                "Escritorio",
+                "Espacio libre y ocupado de la unidad elegida.",
+                "\uEDA2",
+                110
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => new StorageWidget(metrics)
+#endif
+        );
+        add(
+            230,
+            new(
+                WidgetIds.Network,
+                "Red",
+                "Escritorio",
+                "Descarga y subida agregadas de interfaces activas.",
+                "\uE839",
+                120
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => new NetworkWidget(metrics)
+#endif
+        );
+        add(
+            270,
+            new(
+                WidgetIds.Cpu,
+                "CPU",
+                "Escritorio",
+                "Carga de CPU con indicador circular.",
+                "\uE9D9",
+                76
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => new CpuWidget(metrics)
+#endif
+        );
+        add(
+            280,
+            new(
+                WidgetIds.Ram,
+                "RAM",
+                "Escritorio",
+                "Memoria en uso con indicador circular.",
+                "\uE950",
+                76
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => new RamWidget(metrics)
+#endif
+        );
+    }
+
+#if BRISA_WIDGET_FACTORIES
+    void DeclareMedia(Action<int, WidgetDefinition, Func<IDockWidget>> add)
+#else
+    static void DeclareMedia(Action<int, WidgetDefinition> add)
+#endif
+    {
+        add(
+            60,
             new(
                 WidgetIds.Sound,
                 "Sonido",
@@ -104,7 +287,114 @@ internal static class WidgetDeclarations
             () => soundFeature
 #endif
         );
-        Add(
+        add(
+            110,
+            new(
+                WidgetIds.Music,
+                "Reproducción",
+                "Tu día",
+                "Título y controles de la sesión multimedia de Windows.",
+                "\uE8D6",
+                164
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => mediaFeature
+#endif
+        );
+    }
+
+#if BRISA_WIDGET_FACTORIES
+    void DeclareProductivity(Action<int, WidgetDefinition, Func<IDockWidget>> add)
+#else
+    static void DeclareProductivity(Action<int, WidgetDefinition> add)
+#endif
+    {
+        add(
+            80,
+            new(
+                WidgetIds.Tasks,
+                "Tareas",
+                "Tu día",
+                "Anota lo pendiente y márcalo al terminar.",
+                "\uE73A",
+                80
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => tasksFeature
+#endif
+        );
+        add(
+            90,
+            new(
+                WidgetIds.Notes,
+                "Notas",
+                "Tu día",
+                "Una nota rápida que se guarda en este equipo.",
+                "\uE70B",
+                66
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => notesFeature
+#endif
+        );
+        add(
+            100,
+            new(
+                WidgetIds.Focus,
+                "Foco",
+                "Tu día",
+                "Temporizador de 25 minutos, con pausa y reinicio.",
+                "\uE916",
+                84
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => new FocusWidget(sessions)
+#endif
+        );
+        add(
+            140,
+            new(
+                WidgetIds.Timer,
+                "Temporizador",
+                "Tu día",
+                "Horas, minutos y segundos, pausa y duraciones favoritas.",
+                "\uE916",
+                92
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => new TimerWidget(sessions)
+#endif
+        );
+        add(
+            150,
+            new(
+                WidgetIds.Stopwatch,
+                "Cronómetro",
+                "Tu día",
+                "Tiempo transcurrido y vueltas.",
+                "\uE768",
+                96
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => new StopwatchWidget(sessions)
+#endif
+        );
+    }
+
+#if BRISA_WIDGET_FACTORIES
+    void DeclareCalendar(Action<int, WidgetDefinition, Func<IDockWidget>> add)
+#else
+    static void DeclareCalendar(Action<int, WidgetDefinition> add)
+#endif
+    {
+        add(
+            70,
             new(
                 WidgetIds.Clock,
                 "Hoy",
@@ -124,119 +414,8 @@ internal static class WidgetDeclarations
                 )
 #endif
         );
-        Add(
-            new(
-                WidgetIds.Tasks,
-                "Tareas",
-                "Tu día",
-                "Anota lo pendiente y márcalo al terminar.",
-                "\uE73A",
-                80
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => tasksFeature
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.Notes,
-                "Notas",
-                "Tu día",
-                "Una nota rápida que se guarda en este equipo.",
-                "\uE70B",
-                66
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => notesFeature
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.Focus,
-                "Foco",
-                "Tu día",
-                "Temporizador de 25 minutos, con pausa y reinicio.",
-                "\uE916",
-                84
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => new FocusWidget(sessions)
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.Music,
-                "Reproducción",
-                "Tu día",
-                "Título y controles de la sesión multimedia de Windows.",
-                "\uE8D6",
-                164
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => mediaFeature
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.Weather,
-                "Tiempo",
-                "Tu día",
-                "Temperatura y previsión del día en la ciudad que elijas.",
-                "\uE753",
-                96
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => weatherFeature
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.AiLimits,
-                "Límites de IA",
-                "Inteligencia artificial",
-                "Claude y Codex juntos, con cuota y reinicios.",
-                "\uE99A",
-                276
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => new AggregateQuotaWidget(usageFeature)
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.Timer,
-                "Temporizador",
-                "Tu día",
-                "Horas, minutos y segundos, pausa y duraciones favoritas.",
-                "\uE916",
-                92
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => new TimerWidget(sessions)
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.Stopwatch,
-                "Cronómetro",
-                "Tu día",
-                "Tiempo transcurrido y vueltas.",
-                "\uE768",
-                96
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => new StopwatchWidget(sessions)
-#endif
-        );
-        Add(
+        add(
+            160,
             new(
                 WidgetIds.DayProgress,
                 "Progreso del día",
@@ -257,7 +436,8 @@ internal static class WidgetDeclarations
                 )
 #endif
         );
-        Add(
+        add(
+            170,
             new(
                 WidgetIds.MonthProgress,
                 "Progreso del mes",
@@ -278,7 +458,8 @@ internal static class WidgetDeclarations
                 )
 #endif
         );
-        Add(
+        add(
+            180,
             new(
                 WidgetIds.YearProgress,
                 "Progreso del año",
@@ -299,7 +480,8 @@ internal static class WidgetDeclarations
                 )
 #endif
         );
-        Add(
+        add(
+            190,
             new(
                 WidgetIds.Date,
                 "Fecha",
@@ -314,7 +496,8 @@ internal static class WidgetDeclarations
                 CreateSimpleWidget(WidgetIds.Date, calendarFeature.ShowCalendar, SimpleWidget.Date)
 #endif
         );
-        Add(
+        add(
+            200,
             new(
                 WidgetIds.DayNumber,
                 "Día del mes",
@@ -333,7 +516,8 @@ internal static class WidgetDeclarations
                 )
 #endif
         );
-        Add(
+        add(
+            210,
             new(
                 WidgetIds.WorldTime,
                 "Hora mundial",
@@ -352,119 +536,28 @@ internal static class WidgetDeclarations
                 )
 #endif
         );
-        Add(
-            new(
-                WidgetIds.Storage,
-                "Almacenamiento",
-                "Escritorio",
-                "Espacio libre y ocupado de la unidad elegida.",
-                "\uEDA2",
-                110
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => new StorageWidget(metrics)
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.Network,
-                "Red",
-                "Escritorio",
-                "Descarga y subida agregadas de interfaces activas.",
-                "\uE839",
-                120
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => new NetworkWidget(metrics)
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.Search,
-                "Buscar",
-                "Aplicaciones y archivos",
-                "Busca en la web o abre una ruta de carpeta.",
-                "\uE721",
-                62
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () =>
-                CreateSimpleWidget(
-                    WidgetIds.Search,
-                    () => localUtilities.ShowSearch(),
-                    _ => new("", "BUSCAR"),
-                    glyph: true
-                )
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.RecycleBin,
-                "Papelera",
-                "Aplicaciones y archivos",
-                "Elementos y tamaño de la papelera de Windows.",
-                "\uE74D",
-                72
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => new RecycleBinWidget(metrics)
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.Keyboard,
-                "Teclado en pantalla",
-                "Escritorio",
-                "Abre o cierra el teclado en pantalla de Windows.",
-                "\uE765",
-                62
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () =>
-                CreateSimpleWidget(
-                    WidgetIds.Keyboard,
-                    OpenKeyboard,
-                    _ => new("", "TECLADO"),
-                    glyph: true
-                )
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.Cpu,
-                "CPU",
-                "Escritorio",
-                "Carga de CPU con indicador circular.",
-                "\uE9D9",
-                76
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => new CpuWidget(metrics)
-#endif
-        );
-        Add(
-            new(
-                WidgetIds.Ram,
-                "RAM",
-                "Escritorio",
-                "Memoria en uso con indicador circular.",
-                "\uE950",
-                76
-            )
-#if BRISA_WIDGET_FACTORIES
-            ,
-            () => new RamWidget(metrics)
-#endif
-        );
+    }
 
-#if !BRISA_WIDGET_FACTORIES
-        return definitions.AsReadOnly();
+#if BRISA_WIDGET_FACTORIES
+    void DeclareWeather(Action<int, WidgetDefinition, Func<IDockWidget>> add)
+#else
+    static void DeclareWeather(Action<int, WidgetDefinition> add)
 #endif
+    {
+        add(
+            120,
+            new(
+                WidgetIds.Weather,
+                "Tiempo",
+                "Tu día",
+                "Temperatura y previsión del día en la ciudad que elijas.",
+                "\uE753",
+                96
+            )
+#if BRISA_WIDGET_FACTORIES
+            ,
+            () => weatherFeature
+#endif
+        );
     }
 }

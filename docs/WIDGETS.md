@@ -4,7 +4,7 @@ Widget additions need a scoped product decision. Until one is approved, use fixt
 
 ## Composition
 
-`WidgetDeclarations.cs` is the ordered list of widget registrations. Each entry contains both its descriptor and its WinUI factory. Core builds the settings catalog from the descriptors; WinUI compiles the same declarations with factory bindings enabled. There is no reflection discovery. Add the implementation in its feature folder and add one registration entry. Keep persisted IDs stable.
+`WidgetDeclarations.cs` groups registrations by feature domain. Each entry contains its gallery order, descriptor and WinUI factory. Core builds the settings catalog from the descriptors and sorts by gallery order; WinUI compiles the same declarations with factory bindings enabled. There is no reflection discovery. Add the implementation in its feature folder and add one registration entry to its domain. Keep persisted IDs and existing gallery positions stable.
 
 `IDockWidget.BuildTile` receives a guarded panel callback. Pass it to the shared tile button instead of calling `OpenPanel` from the button directly. The registry calls activation after the first successful build and deactivation when a rebuild removes the widget. Rebuilds can replace the tile without deactivating a widget that remains registered and displayed. Drop references to the old controls and release widget-only subscriptions on deactivation. Keep work that must outlive the tile, such as reminders, in its owning feature.
 
