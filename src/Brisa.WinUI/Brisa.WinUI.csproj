@@ -18,10 +18,12 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <AssemblyName>BrisaDock</AssemblyName>
+    <DefineConstants>$(DefineConstants);BRISA_WIDGET_FACTORIES</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Brisa.Core\Brisa.Core.csproj" />
+    <Compile Include="..\Brisa.Core\Configuration\WidgetDeclarations.cs" Link="Dock\WidgetDeclarations.cs" />
     <ProjectReference Include="..\Brisa.Windows\Brisa.Windows.csproj" />
     <Content Include="Assets\OpenAI.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\Licenses\*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
