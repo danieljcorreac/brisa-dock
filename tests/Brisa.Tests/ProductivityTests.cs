@@ -442,7 +442,7 @@ public sealed class ProductivityTests
     }
 
     [Fact]
-    public void Restores_focus_and_normalizes_notes()
+    public void Focus_work_completion_pauses_for_a_short_break()
     {
         var focusTest = new FocusSession(new(1, 1, 2, 2));
         var focusTime = DateTimeOffset.FromUnixTimeSeconds(2000);
@@ -454,6 +454,15 @@ public sealed class ProductivityTests
                 && !focusTest.Running,
             "Focus work completion enters a paused short break"
         );
+    }
+
+    [Fact]
+    public void Focus_starts_a_long_break_after_the_configured_rounds()
+    {
+        var focusTest = new FocusSession(new(1, 1, 2, 2));
+        var focusTime = DateTimeOffset.FromUnixTimeSeconds(2000);
+        focusTest.Toggle(focusTime);
+        focusTest.Tick(focusTime.AddSeconds(60));
         focusTest.Toggle(focusTime.AddSeconds(60));
         focusTest.Tick(focusTime.AddSeconds(120));
         focusTest.Toggle(focusTime.AddSeconds(120));
@@ -464,6 +473,12 @@ public sealed class ProductivityTests
                 && focusTest.Remaining(focusTime.AddSeconds(180)).TotalMinutes == 2,
             "Focus long break follows configured completed rounds"
         );
+    }
+
+    [Fact]
+    public void Automatic_focus_starts_the_next_phase_exactly_once()
+    {
+        var focusTime = DateTimeOffset.FromUnixTimeSeconds(2000);
         var automaticFocus = new FocusSession(new(1, 1, 2, 2, true));
         automaticFocus.Toggle(focusTime);
         automaticFocus.Tick(focusTime.AddSeconds(60));
@@ -471,6 +486,15 @@ public sealed class ProductivityTests
             automaticFocus.Running && !automaticFocus.Tick(focusTime.AddSeconds(60)),
             "Automatic focus transition starts next phase exactly once"
         );
+    }
+
+    [Fact]
+    public void Focus_checkpoint_restores_paused_without_counting_closed_time()
+    {
+        var focusTime = DateTimeOffset.FromUnixTimeSeconds(2000);
+        var automaticFocus = new FocusSession(new(1, 1, 2, 2, true));
+        automaticFocus.Toggle(focusTime);
+        automaticFocus.Tick(focusTime.AddSeconds(60));
         var resumedFocus = new FocusSession(automaticFocus.Options);
         resumedFocus.Restore(automaticFocus.Snapshot(focusTime.AddSeconds(70)));
         Assert.True(
@@ -479,13 +503,27 @@ public sealed class ProductivityTests
                 && resumedFocus.Remaining(focusTime.AddHours(3)).TotalSeconds == 50,
             "Focus checkpoint restores paused without counting app-closed time"
         );
-        Assert.True(
-            AlertPolicy.IsQuiet(new(2026, 11, 15, 23, 0, 0), true, 22, 8)
-                && AlertPolicy.IsQuiet(new(2026, 11, 15, 7, 59, 0), true, 22, 8)
-                && !AlertPolicy.IsQuiet(new(2026, 11, 15, 8, 0, 0), true, 22, 8)
-                && !AlertPolicy.IsQuiet(DateTime.Now, false, 22, 8),
-            "Quiet hours handle overnight boundaries and disabled state"
+    }
+
+    [Theory]
+    [InlineData(23, 0, true, true)]
+    [InlineData(7, 59, true, true)]
+    [InlineData(8, 0, true, false)]
+    [InlineData(23, 0, false, false)]
+    public void Quiet_hours_handle_overnight_boundaries(
+        int hour,
+        int minute,
+        bool enabled,
+        bool expected
+    ) =>
+        Assert.Equal(
+            expected,
+            AlertPolicy.IsQuiet(new(2026, 11, 15, hour, minute, 0), enabled, 22, 8)
         );
+
+    [Fact]
+    public void Legacy_note_migrates_once_without_duplication()
+    {
         var migratedNotes = new DockSettings { Note = "My existing note" };
         migratedNotes.Normalize();
         migratedNotes.Normalize();
@@ -493,9 +531,14 @@ public sealed class ProductivityTests
             migratedNotes.Notes.Count == 1 && migratedNotes.Notes[0].Text == "My existing note",
             "Legacy note migrates once without duplication or text loss"
         );
+    }
+
+    [Fact]
+    public void Archived_notes_do_not_recreate_legacy_copies()
+    {
         var archivedNotes = new DockSettings
         {
-            Notes = [new("one", "Keep me", focusTime, true)],
+            Notes = [new("one", "Keep me", DateTimeOffset.FromUnixTimeSeconds(2000), true)],
             Note = "old",
         };
         archivedNotes.Normalize();
@@ -505,16 +548,22 @@ public sealed class ProductivityTests
                 && archivedNotes.Notes[0].Text == "Keep me",
             "Archived notes retain content and do not recreate legacy copies"
         );
+    }
+
+    [Fact]
+    public void Note_normalization_preserves_mixed_line_endings() =>
         Assert.True(
             NoteText.Normalize("First\rSecond\r\nThird\nFourth") == "First\nSecond\nThird\nFourth",
             "Notes preserve every line across Windows CR and CRLF representations"
         );
+
+    [Fact]
+    public void Note_titles_use_the_first_nonempty_line_and_fit_controls() =>
         Assert.True(
             NoteText.Title("\r\nFirst line\rSecond line") == "First line"
                 && NoteText.Title(new string('a', 100)).Length == 60,
             "Note titles use first nonempty line and fit collection controls"
         );
-    }
 
     [Fact]
     public void Runs_countdown_checkpoints()
