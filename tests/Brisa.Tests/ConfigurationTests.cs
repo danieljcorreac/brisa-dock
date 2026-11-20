@@ -562,69 +562,55 @@ public sealed class ConfigurationTests
     }
 
     [Fact]
-    public async Task Desktop_history_handles_missing_partial_and_oversized_files()
+    public async Task Missing_desktop_history_has_no_readings()
     {
         using var temp = new TemporaryDirectory();
-        var directory = temp.Path;
+        var desktopPath = Path.Combine(temp.Path, "plan-usage-history.json");
+        var snapshot = await new ClaudeDesktopProvider(desktopPath).RefreshAsync(
+            TestContext.Current.CancellationToken
+        );
+        Assert.Empty(snapshot.Windows);
+        Assert.Equal(UsageNotice.DesktopHistoryMissing, snapshot.Notice);
+    }
+
+    [Fact]
+    public async Task Desktop_history_recovers_after_a_partial_write()
+    {
+        using var temp = new TemporaryDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var desktopPath = Path.Combine(temp.Path, "plan-usage-history.json");
         var desktopNow = DateTimeOffset.FromUnixTimeMilliseconds(1794823200000);
-        string DesktopFixture(object[] samples, object? version = null) =>
-            JsonSerializer.Serialize(new { version = version ?? (object)2, samples });
         var desktopSample = new
         {
             t = desktopNow.AddMinutes(-2).ToUnixTimeMilliseconds(),
             org = "fixture-org",
             u = new { fh = 0, sd = 60 },
         };
-        var desktopPath = Path.Combine(directory, "plan-usage-history.json");
-        Assert.True(
-            (
-                await new ClaudeDesktopProvider(desktopPath).RefreshAsync(
-                    TestContext.Current.CancellationToken
-                )
-            )
-                .Windows
-                .Count == 0,
-            "Missing Desktop history is handled without reading any other session files"
-        );
-        await File.WriteAllTextAsync(desktopPath, "{broken", TestContext.Current.CancellationToken);
-        Assert.True(
-            (
-                await new ClaudeDesktopProvider(desktopPath).RefreshAsync(
-                    TestContext.Current.CancellationToken
-                )
-            ).State == ConnectionState.Error,
-            "A partial Desktop history write returns a recoverable read error"
-        );
+        var provider = new ClaudeDesktopProvider(desktopPath);
+        await File.WriteAllTextAsync(desktopPath, "{broken", token);
+        Assert.Equal(ConnectionState.Error, (await provider.RefreshAsync(token)).State);
         await File.WriteAllTextAsync(
             desktopPath,
-            DesktopFixture([desktopSample]),
-            TestContext.Current.CancellationToken
+            JsonSerializer.Serialize(new { version = 2, samples = new[] { desktopSample } }),
+            token
         );
-        Assert.True(
-            (
-                await new ClaudeDesktopProvider(desktopPath).RefreshAsync(
-                    TestContext.Current.CancellationToken
-                )
-            )
-                .Windows
-                .Count == 2,
-            "Desktop reader recovers after a partial history write is completed"
-        );
+        Assert.Equal(2, (await provider.RefreshAsync(token)).Windows.Count);
+    }
+
+    [Fact]
+    public async Task Desktop_history_rejects_oversized_input_before_parsing()
+    {
+        using var temp = new TemporaryDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var desktopPath = Path.Combine(temp.Path, "plan-usage-history.json");
         await File.WriteAllTextAsync(
             desktopPath,
             new string(' ', ClaudeDesktopProvider.MaxBytes + 1),
-            TestContext.Current.CancellationToken
+            token
         );
-        Assert.True(
-            (
-                await new ClaudeDesktopProvider(desktopPath).RefreshAsync(
-                    TestContext.Current.CancellationToken
-                )
-            )
-                .Windows
-                .Count == 0,
-            "Desktop reader bounds file size before parsing"
-        );
+        var snapshot = await new ClaudeDesktopProvider(desktopPath).RefreshAsync(token);
+        Assert.Empty(snapshot.Windows);
+        Assert.Equal(UsageNotice.DesktopHistoryTooLarge, snapshot.Notice);
     }
 
     [Fact]
