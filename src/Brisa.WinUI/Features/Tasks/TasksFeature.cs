@@ -14,7 +14,7 @@ internal sealed class TasksFeature(
     IDockNotifications notifications,
     IDockWork work,
     IDockTiles tiles,
-    TimeProvider time
+    TimeProvider clock
 ) : IDockWidget
 {
     DockSettings settings => preferences.Settings;
@@ -43,7 +43,7 @@ internal sealed class TasksFeature(
     {
         if (notifications.QuietNow || !notifications.TrayActive)
             return;
-        var now = time.GetLocalNow();
+        var now = clock.GetLocalNow();
         bool changed = false;
         for (int i = 0; i < settings.Tasks.Count; i++)
         {
@@ -88,16 +88,17 @@ internal sealed class TasksFeature(
         createForm.Children.Add(input);
         var remind = new CheckBox { Content = "Recordarme esta tarea" };
         createForm.Children.Add(remind);
+        var initialReminder = clock.GetLocalNow().AddMinutes(15);
         var date = new CalendarDatePicker
         {
-            Date = DateTimeOffset.Now.AddMinutes(15),
+            Date = initialReminder,
             PlaceholderText = "Fecha",
             IsEnabled = false,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         var time = new TimePicker
         {
-            Time = DateTime.Now.AddMinutes(15).TimeOfDay,
+            Time = initialReminder.TimeOfDay,
             ClockIdentifier = "24HourClock",
             IsEnabled = false,
         };
@@ -141,7 +142,7 @@ internal sealed class TasksFeature(
                     return;
                 }
                 when = new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
-                if (when <= DateTimeOffset.Now)
+                if (when <= clock.GetLocalNow())
                 {
                     error.Text = "El recordatorio debe ser futuro.";
                     return;
@@ -207,7 +208,7 @@ internal sealed class TasksFeature(
         {
             input.Text = "";
             remind.IsChecked = false;
-            var next = DateTimeOffset.Now.AddMinutes(15);
+            var next = clock.GetLocalNow().AddMinutes(15);
             date.Date = next;
             time.Time = next.TimeOfDay;
             error.Text = "";
@@ -353,8 +354,8 @@ internal sealed class TasksFeature(
                     };
                     menu.Items.Add(entry);
                 }
-                Reminder("Recordar en 15 minutos", () => DateTimeOffset.Now.AddMinutes(15));
-                Reminder("Recordar en una hora", () => DateTimeOffset.Now.AddHours(1));
+                Reminder("Recordar en 15 minutos", () => clock.GetLocalNow().AddMinutes(15));
+                Reminder("Recordar en una hora", () => clock.GetLocalNow().AddHours(1));
                 Reminder("Quitar recordatorio", () => null);
                 check.ContextFlyout = menu;
                 var card = Ui.Stack(6);
@@ -473,7 +474,7 @@ internal sealed class TasksFeature(
         body.Children.Add(text);
         var remind = new ToggleSwitch { Header = "Recordatorio", IsOn = task.RemindAt.HasValue };
         body.Children.Add(remind);
-        var initial = task.RemindAt ?? DateTimeOffset.Now.AddMinutes(15);
+        var initial = task.RemindAt ?? clock.GetLocalNow().AddMinutes(15);
         var date = new CalendarDatePicker
         {
             Header = "Fecha",
@@ -549,7 +550,7 @@ internal sealed class TasksFeature(
                             settings.Tasks[index],
                             text.Text,
                             at,
-                            DateTimeOffset.Now
+                            clock.GetLocalNow()
                         );
                         preferences.Save();
                         work.Refresh();
