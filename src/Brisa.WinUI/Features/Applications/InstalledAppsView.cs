@@ -63,7 +63,7 @@ internal sealed partial class AppLibraryFeature
         tools.ColumnDefinitions.Add(new());
         tools.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         tools.Children.Add(
-            Ui.Button("Elegir archivo o acceso…", "Elegir archivo o acceso", AddApp)
+            Ui.ButtonAsync("Elegir archivo o acceso…", "Elegir archivo o acceso", AddAppAsync)
         );
         var refresh = Ui.Button(
             Ui.Glyph("\uE72C", 16),

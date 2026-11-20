@@ -50,7 +50,7 @@ public sealed partial class MainWindow : Window
             LoadIconAsync,
             () => runningApps,
             BringAppIntoView,
-            AddApp,
+            AddAppAsync,
             ShowAppWindows
         );
     bool QuietNow =>
@@ -782,7 +782,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    async void AddApp()
+    async Task AddAppAsync()
     {
         if (appLibrary.PickingShortcut)
             return;
@@ -816,7 +816,13 @@ public sealed partial class MainWindow : Window
                     );
             }
         }
-        catch
+        catch (Exception error)
+            when (error
+                    is IOException
+                        or UnauthorizedAccessException
+                        or InvalidOperationException
+                        or System.Runtime.InteropServices.COMException
+            )
         {
             ShowMessage(
                 "No se pudo elegir el archivo",

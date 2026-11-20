@@ -12,7 +12,7 @@ internal sealed partial class AppLibraryFeature(
     Func<Grid, string, double?, Task> LoadIconAsync,
     Func<IReadOnlyList<RunningApp>> getRunningApps,
     Action<string> bringIntoView,
-    Action AddApp,
+    Func<Task> AddAppAsync,
     Action<RunningApp, string?> ShowAppWindows
 )
 {

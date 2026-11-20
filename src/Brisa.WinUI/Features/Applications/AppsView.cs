@@ -170,7 +170,8 @@ public sealed partial class MainWindow
             Text = "Elegir archivo o acceso…",
             Icon = Ui.Glyph("\uE8E5", 16),
         };
-        choose.Click += (_, _) => AddApp();
+        choose.Click += async (_, _) =>
+            await ((App)Application.Current).RunUiActionAsync(AddAppAsync);
         addMenu.Items.Add(choose);
         var folderItem = new MenuFlyoutItem
         {

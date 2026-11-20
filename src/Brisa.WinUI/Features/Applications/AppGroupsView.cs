@@ -334,7 +334,11 @@ public sealed partial class MainWindow
             )
         );
         body.Children.Add(
-            Ui.Button("Elegir archivo o acceso…", "Añadir aplicación o archivo al dock", AddApp)
+            Ui.ButtonAsync(
+                "Elegir archivo o acceso…",
+                "Añadir aplicación o archivo al dock",
+                AddAppAsync
+            )
         );
         body.Children.Add(
             Ui.Button(
