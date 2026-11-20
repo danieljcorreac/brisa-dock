@@ -307,6 +307,14 @@ public sealed partial class MainWindow : Window
 
     internal void FlushBeforeUiFailureExit() => sessions.SaveSessionState(flush: true);
 
+    internal const string FailureProbeNote = "Unsaved fixture note";
+
+    internal void QueueFailureProbeSettings()
+    {
+        settings.Note = FailureProbeNote;
+        QueueSettingsChange();
+    }
+
     void PersistSessionCheckpoint(bool flush, bool propagateFailure)
     {
         try

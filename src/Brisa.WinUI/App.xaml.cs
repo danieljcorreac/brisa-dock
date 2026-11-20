@@ -82,9 +82,22 @@ public partial class App : Application
             return;
         if (options.CheckVisual)
         {
-            window = new MainWindow(Path.Combine(AppContext.BaseDirectory, "qa-data"));
+            string dataDirectory = Path.Combine(AppContext.BaseDirectory, "qa-data");
+            bool failureProbe = options.ReviewFixtures && options.Has("--check-ui-failure-budget");
+            if (failureProbe)
+                dataDirectory = Path.Combine(
+                    dataDirectory,
+                    "failure-probe",
+                    Guid.NewGuid().ToString("N")
+                );
+            window = new MainWindow(dataDirectory);
             window.Title = "Brisa · Prueba visual";
             window.Activate();
+            if (failureProbe)
+            {
+                var probe = window;
+                probe.DispatcherQueue.TryEnqueue(() => RunFailureProbe(probe, dataDirectory));
+            }
             return;
         }
         singleton = new Mutex(true, "BrisaDock.WinUI.Local", out bool first);
@@ -96,5 +109,30 @@ public partial class App : Application
         }
         window = new MainWindow();
         window.Activate();
+    }
+
+    void RunFailureProbe(MainWindow probe, string directory)
+    {
+        probe.QueueFailureProbeSettings();
+        for (int attempt = 0; attempt < 4; attempt++)
+        {
+            RunUiAction(() => throw new InvalidOperationException("Fixture action failure."));
+            if (exiting)
+            {
+                var saved = new SettingsStore(directory).Load();
+                DiagnosticFiles.Append(
+                    "brisa-ui-failure-check.jsonl",
+                    System.Text.Json.JsonSerializer.Serialize(
+                        new
+                        {
+                            Attempts = attempt + 1,
+                            Persisted = saved.Note == MainWindow.FailureProbeNote,
+                        }
+                    ) + Environment.NewLine
+                );
+                return;
+            }
+        }
+        Exit();
     }
 }

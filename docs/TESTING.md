@@ -43,6 +43,8 @@ Endurance samples and exported health JSON include `WidgetTicks`: each active wi
 
 The application writes error, background, window and endurance diagnostics to `data/logs` (or `qa-data/logs` in review mode). Append-only logs rotate at 256 KiB; the window diagnostic is a single replaced snapshot.
 
+Run the isolated build with `--check-visual --review-fixtures --check-ui-failure-budget` to exercise the UI action failure limit without touching normal settings. The process should exit after the fourth injected failure and report `{"Attempts":4,"Persisted":true}` in `qa-data/logs/brisa-ui-failure-check.jsonl`.
+
 Review a normal state, a relevant empty/error state and a second theme/scale for UI changes. An accessibility tree alone does not prove visual quality. Quota bars must not restart animation for identical percentages.
 
 ## Coordinated physical checks
