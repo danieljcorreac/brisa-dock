@@ -464,9 +464,24 @@ internal sealed partial class CalendarFeature
         if (series == null)
             return;
         var body = Ui.Stack(10);
+        IReadOnlyList<CalendarSchedule.ExceptionInfo>? changes = null;
         try
         {
-            var changes = CalendarSchedule.Exceptions(series);
+            changes = CalendarSchedule.Exceptions(series);
+        }
+        catch (Exception e)
+            when (e
+                    is ArgumentException
+                        or InvalidOperationException
+                        or FormatException
+                        or System.IO.InvalidDataException
+                        or TimeZoneNotFoundException
+            )
+        {
+            body.Children.Add(Ui.Text("No se pueden leer los cambios de esta serie.", 13));
+        }
+        if (changes != null)
+        {
             if (changes.Count == 0)
                 body.Children.Add(Ui.Text("Esta serie no tiene citas modificadas u omitidas.", 13));
             foreach (var change in changes)
@@ -492,10 +507,6 @@ internal sealed partial class CalendarFeature
                 );
                 body.Children.Add(Ui.Card(card, 12));
             }
-        }
-        catch
-        {
-            body.Children.Add(Ui.Text("No se pueden leer los cambios de esta serie.", 13));
         }
         body.Children.Add(
             Ui.Button("Editar serie completa", "Editar la serie completa", () =>
