@@ -16,4 +16,10 @@ internal static partial class PropertyVariantNativeMethods
 
     [LibraryImport("ole32.dll")]
     internal static partial int PropVariantClear(ref Variant value);
+
+    [LibraryImport("ole32.dll")]
+    internal static partial int CoInitializeEx(nint reserved, uint flags);
+
+    [LibraryImport("ole32.dll")]
+    internal static partial void CoUninitialize();
 }

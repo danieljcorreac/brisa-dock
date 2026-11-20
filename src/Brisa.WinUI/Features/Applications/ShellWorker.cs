@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using System.Runtime.InteropServices;
+using static Brisa.WinUI.PropertyVariantNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -29,12 +29,6 @@ internal static class ShellWorker
         worker.SetApartmentState(ApartmentState.STA);
         worker.Start();
     }
-
-    [DllImport("ole32.dll")]
-    static extern int CoInitializeEx(nint reserved, uint flags);
-
-    [DllImport("ole32.dll")]
-    static extern void CoUninitialize();
 
     public static Task<T> Run<T>(Func<T> work)
     {
