@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Text;
 using Brisa.Core;
 using static Brisa.WinUI.SystemStatsNativeMethods;
 using static Brisa.WinUI.WindowNativeMethods;
@@ -15,11 +14,7 @@ internal static partial class DesktopWindows
             return null;
         try
         {
-            uint length = 0;
-            if (GetApplicationUserModelId(process, ref length, null) != 122 || length > 513)
-                return null;
-            var id = new StringBuilder((int)length);
-            return GetApplicationUserModelId(process, ref length, id) == 0 ? id.ToString() : null;
+            return ReadApplicationUserModelId(process);
         }
         finally
         {
@@ -55,11 +50,7 @@ internal static partial class DesktopWindows
             return "";
         try
         {
-            var buffer = new StringBuilder(32768);
-            uint length = (uint)buffer.Capacity;
-            return QueryFullProcessImageName(process, 0, buffer, ref length)
-                ? buffer.ToString()
-                : "";
+            return ReadProcessPath(process);
         }
         finally
         {
@@ -122,22 +113,7 @@ internal static partial class DesktopWindows
                     return true;
                 if (!paths.TryGetValue(pid, out string? path))
                 {
-                    path = "";
-                    var process = OpenProcess(0x1000, false, pid);
-                    if (process != 0)
-                    {
-                        try
-                        {
-                            var buffer = new StringBuilder(32768);
-                            uint length = (uint)buffer.Capacity;
-                            if (QueryFullProcessImageName(process, 0, buffer, ref length))
-                                path = buffer.ToString();
-                        }
-                        finally
-                        {
-                            CloseHandle(process);
-                        }
-                    }
+                    path = ProcessPath(pid);
                     paths[pid] = path;
                 }
                 if (path.Length == 0)
@@ -227,11 +203,10 @@ internal static partial class DesktopWindows
             return false;
         try
         {
-            var path = new StringBuilder(32768);
-            uint length = (uint)path.Capacity;
+            var path = ReadProcessPath(process);
             if (
-                !QueryFullProcessImageName(process, 0, path, ref length)
-                || RunningApps.Key(path.ToString())
+                path.Length == 0
+                || RunningApps.Key(path)
                     != RunningApps.Key(window.HostExecutable ?? window.Executable)
             )
                 return false;
