@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using Brisa.Core;
+using static Brisa.WinUI.SystemStatsNativeMethods;
 using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;

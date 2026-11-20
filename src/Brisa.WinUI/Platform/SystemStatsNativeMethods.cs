@@ -4,6 +4,17 @@ namespace Brisa.WinUI;
 
 internal static partial class SystemStatsNativeMethods
 {
+    [LibraryImport("kernel32.dll")]
+    internal static partial nint OpenProcess(
+        uint access,
+        [MarshalAs(UnmanagedType.Bool)] bool inherit,
+        uint pid
+    );
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool CloseHandle(nint handle);
+
     [StructLayout(LayoutKind.Sequential)]
     internal struct Memory
     {

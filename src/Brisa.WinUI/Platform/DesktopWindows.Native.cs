@@ -14,9 +14,6 @@ internal static partial class DesktopWindows
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetWindowText(nint hwnd, StringBuilder text, int count);
 
-    [DllImport("kernel32.dll")]
-    static extern nint OpenProcess(uint access, bool inherit, uint pid);
-
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     static extern bool QueryFullProcessImageName(
         nint process,
@@ -24,9 +21,6 @@ internal static partial class DesktopWindows
         StringBuilder path,
         ref uint length
     );
-
-    [DllImport("kernel32.dll")]
-    static extern bool CloseHandle(nint handle);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     static extern int GetApplicationUserModelId(nint process, ref uint length, StringBuilder? id);
