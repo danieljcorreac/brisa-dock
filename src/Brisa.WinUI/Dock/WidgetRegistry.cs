@@ -22,7 +22,7 @@ internal interface IDockWidget : IDisposable
     void Deactivate() { }
 }
 
-internal sealed class WidgetRegistry : IDisposable
+internal sealed class WidgetRegistry(IEnumerable<WidgetDefinition>? catalog = null) : IDisposable
 {
     const int FailureLimit = 3;
 
@@ -34,7 +34,7 @@ internal sealed class WidgetRegistry : IDisposable
         public double MaxMs;
     }
 
-    readonly WidgetFactories<IDockWidget> factories = new(WidgetCatalog.All);
+    readonly WidgetFactories<IDockWidget> factories = new(catalog ?? WidgetCatalog.All);
     readonly Dictionary<string, IDockWidget> instances = new(StringComparer.Ordinal);
     readonly Dictionary<string, TickHealth> health = new(StringComparer.Ordinal);
     readonly List<IDockWidget> active = [];

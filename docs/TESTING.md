@@ -47,6 +47,8 @@ Run the isolated build with `--check-visual --review-fixtures --check-ui-failure
 
 Run the isolated build with `--check-visual --review-fixtures --check-window-events` to check delivery of native show, hide, title-change, and destruction events for a fixture window. The result is `qa-data/logs/brisa-window-event-check.jsonl`. This probe does not switch the foreground application.
 
+Run the isolated build with `--check-visual --review-fixtures --check-widget-scale` to compare 28 and 200 synthetic WinUI tiles through the production registry. The probe builds and lays out each row, then forces 20 ticks with changing values. Read `qa-data/logs/brisa-widget-scale.jsonl` for build time and tick time per tile. The probe does not add widgets to the catalog, measure desktop rendering, or start provider polling.
+
 Review a normal state, a relevant empty/error state and a second theme/scale for UI changes. An accessibility tree alone does not prove visual quality. Quota bars must not restart animation for identical percentages.
 
 ## Coordinated physical checks

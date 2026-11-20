@@ -62,6 +62,11 @@ internal sealed partial class StartupDiagnostics(Action exit)
 
     public bool TryDispatch(LaunchOptions options)
     {
+        if (options.ReviewFixtures && options.Has("--check-widget-scale"))
+        {
+            CheckWidgetScale();
+            return true;
+        }
         if (options.ReviewFixtures && options.Has("--check-window-events"))
         {
             _ = RunProbeAsync(CheckWindowEventsAsync);
