@@ -38,7 +38,7 @@ internal sealed class WindowsIntegration : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    struct Rect
+    internal struct Rect
     {
         public int Left,
             Top,
@@ -47,16 +47,13 @@ internal sealed class WindowsIntegration : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    struct IconIdentifier
+    internal struct IconIdentifier
     {
         public uint Size;
         public nint Window;
         public uint Id;
         public Guid Guid;
     }
-
-    [DllImport("shell32.dll")]
-    static extern int Shell_NotifyIconGetRect(ref IconIdentifier identifier, out Rect rectangle);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     static extern bool Shell_NotifyIcon(uint message, ref NotifyData data);
@@ -261,7 +258,8 @@ internal sealed class WindowsIntegration : IDisposable
                 Id = 1,
             };
             if (
-                Shell_NotifyIconGetRect(ref identifier, out var rect) == 0
+                DesktopUtilityNativeMethods.Shell_NotifyIconGetRect(ref identifier, out var rect)
+                    == 0
                 && rect.Right > rect.Left
                 && rect.Bottom > rect.Top
             )

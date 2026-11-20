@@ -7,6 +7,12 @@ internal static partial class DesktopUtilityNativeMethods
     [LibraryImport("shell32.dll")]
     internal static partial nuint SHAppBarMessage(uint message, ref DesktopReservation.Data data);
 
+    [LibraryImport("shell32.dll")]
+    internal static partial int Shell_NotifyIconGetRect(
+        ref WindowsIntegration.IconIdentifier identifier,
+        out WindowsIntegration.Rect rectangle
+    );
+
     [StructLayout(LayoutKind.Sequential)]
     internal struct BinInfo
     {
