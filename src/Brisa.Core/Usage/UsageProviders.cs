@@ -4,7 +4,8 @@ using System.Text.Json;
 
 namespace Brisa.Core;
 
-public sealed class ClaudeFileProvider(string directory) : IUsageProvider
+public sealed class ClaudeFileProvider(string directory, TimeProvider? clock = null)
+    : IUsageProvider
 {
     public const string CacheFileName = "claude-usage.json";
 
@@ -27,7 +28,9 @@ public sealed class ClaudeFileProvider(string directory) : IUsageProvider
             )
                 throw new JsonException();
             return Task.FromResult(
-                UsageParser.ClaudeStatusLine(root, date).WithFreshness(DateTimeOffset.Now)
+                UsageParser
+                    .ClaudeStatusLine(root, date)
+                    .WithFreshness((clock ?? TimeProvider.System).GetLocalNow())
             );
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
@@ -43,7 +46,10 @@ public sealed class ClaudeFileProvider(string directory) : IUsageProvider
 }
 
 /// <summary>Only uses the documented account/rateLimits/read API; never starts an agent turn.</summary>
-public sealed class CodexUsageProvider(string? configuredExecutable = null) : IUsageProvider
+public sealed class CodexUsageProvider(
+    string? configuredExecutable = null,
+    TimeProvider? clock = null
+) : IUsageProvider
 {
     static readonly string clientVersion = typeof(CodexUsageProvider)
         .Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
@@ -159,7 +165,7 @@ public sealed class CodexUsageProvider(string? configuredExecutable = null) : IU
             await Send(new { method = "initialized", @params = new { } });
             await Send(new { id = 2, method = "account/rateLimits/read" });
             var result = await Response(2);
-            return UsageParser.Codex(result, DateTimeOffset.Now);
+            return UsageParser.Codex(result, (clock ?? TimeProvider.System).GetLocalNow());
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

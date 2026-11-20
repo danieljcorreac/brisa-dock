@@ -9,6 +9,7 @@ internal sealed class UsageData
     readonly IDockWork work;
     readonly string directoryPath;
     readonly TimeProvider time;
+    readonly ClaudeDesktopDirectProvider claudeDirect;
     DockSettings settings => preferences.Settings;
 
     public event Action? CodexLoading;
@@ -27,6 +28,7 @@ internal sealed class UsageData
         this.work = work;
         this.directoryPath = directoryPath;
         this.time = time;
+        claudeDirect = new(null, Brisa.Platform.ClaudeDesktopSessionReader.Read, time.GetLocalNow);
         usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "Conecta tu plan");
         usage[WidgetIds.Chatgpt] = UsageSnapshot.Empty(WidgetIds.Chatgpt, "Conecta tu plan");
     }
@@ -91,10 +93,6 @@ internal sealed class UsageData
         fileWatcher = null;
     }
 
-    readonly ClaudeDesktopDirectProvider claudeDirect = new(
-        null,
-        Brisa.Platform.ClaudeDesktopSessionReader.Read
-    );
     readonly UsagePollSchedule usageSchedule = new();
     readonly Dictionary<string, UsageSnapshot> usage = [];
     readonly SemaphoreSlim usageGate = new(1, 1);
@@ -159,10 +157,10 @@ internal sealed class UsageData
                             ClaudeSource.Desktop when direct => await claudeDirect.RefreshAsync(
                                 work.Lifetime
                             ),
-                            ClaudeSource.Desktop => await new ClaudeDesktopProvider().RefreshAsync(
-                                work.Lifetime
-                            ),
-                            _ => await new ClaudeFileProvider(directoryPath).RefreshAsync(
+                            ClaudeSource.Desktop => await new ClaudeDesktopProvider(
+                                clock: time
+                            ).RefreshAsync(work.Lifetime),
+                            _ => await new ClaudeFileProvider(directoryPath, time).RefreshAsync(
                                 work.Lifetime
                             ),
                         };
@@ -207,7 +205,7 @@ internal sealed class UsageData
                         Notice = UsageNotice.CodexLoading,
                     };
                     CodexLoading?.Invoke();
-                    var result = await new CodexUsageProvider(executable).RefreshAsync(
+                    var result = await new CodexUsageProvider(executable, time).RefreshAsync(
                         work.Lifetime
                     );
                     if (settings.CodexEnabled && settings.CodexExecutable == executable)

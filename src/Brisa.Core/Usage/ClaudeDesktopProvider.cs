@@ -3,7 +3,8 @@ using System.Text.Json;
 namespace Brisa.Core;
 
 /// <summary>Reads only Desktop's quota history; never opens session stores or credentials.</summary>
-public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsageProvider
+public sealed class ClaudeDesktopProvider(string? historyPath = null, TimeProvider? clock = null)
+    : IUsageProvider
 {
     public const int MaxBytes = 4 * 1024 * 1024;
     public string Id => WidgetIds.Claude;
@@ -41,7 +42,7 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null) : IUsagePr
                 output.Write(buffer, 0, read);
             }
             using var doc = JsonDocument.Parse(output.ToArray());
-            return Parse(doc.RootElement, DateTimeOffset.Now);
+            return Parse(doc.RootElement, (clock ?? TimeProvider.System).GetLocalNow());
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
