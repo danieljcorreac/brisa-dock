@@ -66,27 +66,7 @@ internal static class MetricTiles
             face.Children.Add(glyph);
         }
         else if (shape == MetricShape.Ring)
-        {
-            var grid = new Grid
-            {
-                Width = 34,
-                Height = 34,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            ring = new ProgressRing
-            {
-                Width = 34,
-                Height = 34,
-                IsIndeterminate = false,
-                Value = 0,
-                Foreground = Ui.Brush(Ui.MetricAccent),
-            };
-            grid.Children.Add(ring);
-            value.FontSize = 11;
-            value.HorizontalAlignment = HorizontalAlignment.Center;
-            grid.Children.Add(value);
-            face.Children.Add(grid);
-        }
+            ring = content.AddRing(Ui.MetricAccent);
         else
             face.Children.Add(value);
         if (shape is MetricShape.Storage or MetricShape.Tasks)

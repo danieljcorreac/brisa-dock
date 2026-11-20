@@ -34,6 +34,29 @@ internal sealed class CaptionedTile
     public TextBlock Value { get; }
     public TextBlock Caption { get; }
 
+    public ProgressRing AddRing(string ink)
+    {
+        var face = new Grid
+        {
+            Width = 34,
+            Height = 34,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        var ring = new ProgressRing
+        {
+            Width = 34,
+            Height = 34,
+            IsIndeterminate = false,
+            Value = 0,
+            Foreground = Ui.Brush(ink),
+        };
+        face.Children.Add(ring);
+        Value.FontSize = 11;
+        face.Children.Add(Value);
+        Face.Children.Add(face);
+        return ring;
+    }
+
     public QuotaMeter AddProgress(double width, string ink)
     {
         var progress = new QuotaMeter(0, 3, ink)
