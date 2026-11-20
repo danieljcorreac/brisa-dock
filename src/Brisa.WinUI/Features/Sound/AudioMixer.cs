@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using static Brisa.WinUI.PropertyVariantNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -26,19 +27,6 @@ internal static partial class Audio
         public Guid Format;
         public uint Id;
     }
-
-    [StructLayout(LayoutKind.Explicit, Size = 24)]
-    struct Variant
-    {
-        [FieldOffset(0)]
-        public ushort Type;
-
-        [FieldOffset(8)]
-        public nint Pointer;
-    }
-
-    [DllImport("ole32.dll")]
-    static extern int PropVariantClear(ref Variant value);
 
     [
         ComImport,

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using static Brisa.WinUI.PropertyVariantNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -57,16 +58,6 @@ internal static class RecentDocuments
         public uint Id;
     }
 
-    [StructLayout(LayoutKind.Explicit, Size = 24)]
-    struct Variant
-    {
-        [FieldOffset(0)]
-        public ushort Type;
-
-        [FieldOffset(8)]
-        public nint Pointer;
-    }
-
     [
         ComImport,
         Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"),
@@ -94,9 +85,6 @@ internal static class RecentDocuments
         ref Guid iid,
         [MarshalAs(UnmanagedType.Interface)] out IProperties properties
     );
-
-    [DllImport("ole32.dll")]
-    static extern int PropVariantClear(ref Variant value);
 
     static void Release(object? value)
     {
