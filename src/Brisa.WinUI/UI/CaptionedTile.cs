@@ -33,4 +33,16 @@ internal sealed class CaptionedTile
     public Grid Face { get; }
     public TextBlock Value { get; }
     public TextBlock Caption { get; }
+
+    public QuotaMeter AddProgress(double width, string ink)
+    {
+        var progress = new QuotaMeter(0, 3, ink)
+        {
+            Width = width,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        Face.Children.Add(progress);
+        return progress;
+    }
 }

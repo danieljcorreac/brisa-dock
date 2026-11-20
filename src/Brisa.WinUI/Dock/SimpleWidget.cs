@@ -46,15 +46,7 @@ internal sealed class SimpleWidget(
         caption = tile.Caption;
         tile.Face.Children.Add(glyph ? Ui.Glyph(definition.Glyph, 23) : value);
         if (meter)
-        {
-            progress = new QuotaMeter(0, 3, Ink)
-            {
-                Width = definition.Width - 24,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            tile.Face.Children.Add(progress);
-        }
+            progress = tile.AddProgress(definition.Width - 24, Ink);
         return tiles.Tile(tile.Body, definition.Name, openPanel, definition.Width);
     }
 

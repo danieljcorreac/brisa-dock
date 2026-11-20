@@ -44,22 +44,17 @@ internal static class MetricTiles
         Action<TextBlock, TextBlock, QuotaMeter?, Polyline?, ProgressRing?, long?>? update
     )
     {
-        var stack = Ui.Stack(2);
-        stack.Width = d.Width - 12;
-        stack.HorizontalAlignment = HorizontalAlignment.Center;
-        var face = new Grid { Height = 34 };
-        stack.Children.Add(face);
-        var value = Ui.Text("", 18, bold: true);
-        value.TextWrapping = TextWrapping.NoWrap;
-        value.TextAlignment = TextAlignment.Center;
-        value.HorizontalAlignment = HorizontalAlignment.Center;
-        var caption = Ui.Text(d.Name.ToUpperInvariant(), 10, Ui.MutedColor);
-        caption.TextWrapping = TextWrapping.NoWrap;
-        caption.Height = 14;
-        caption.TextAlignment = TextAlignment.Center;
-        caption.HorizontalAlignment = HorizontalAlignment.Center;
-        caption.MaxWidth = d.Width - 12;
-        caption.TextTrimming = TextTrimming.CharacterEllipsis;
+        var content = new CaptionedTile(
+            d,
+            shape
+                is MetricShape.Battery
+                    or MetricShape.Sound
+                    or MetricShape.Tasks
+                    or MetricShape.CaptionSpacing
+        );
+        var face = content.Face;
+        var value = content.Value;
+        var caption = content.Caption;
         QuotaMeter? progress = null;
         Polyline? graph = null;
         ProgressRing? ring = null;
@@ -94,17 +89,11 @@ internal static class MetricTiles
         }
         else
             face.Children.Add(value);
-        stack.Children.Add(caption);
         if (shape is MetricShape.Storage or MetricShape.Tasks)
-        {
-            progress = new QuotaMeter(0, 3, Ui.MetricAccent)
-            {
-                Width = d.Width - (shape == MetricShape.Tasks ? 28 : 24),
-                VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            face.Children.Add(progress);
-        }
+            progress = content.AddProgress(
+                d.Width - (shape == MetricShape.Tasks ? 28 : 24),
+                Ui.MetricAccent
+            );
         if (shape == MetricShape.Network)
         {
             graph = new Polyline
@@ -119,20 +108,9 @@ internal static class MetricTiles
             face.Children.Add(graph);
         }
         if (shape == MetricShape.Battery)
-        {
-            caption.CharacterSpacing = 100;
-            progress = new QuotaMeter(0, 3, Ui.Accent)
-            {
-                Width = d.Width - 26,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            face.Children.Add(progress);
-        }
+            progress = content.AddProgress(d.Width - 26, Ui.Accent);
         var bin = shape == MetricShape.RecycleBin ? DesktopUtilities.RecycleBin()?.Items : null;
-        if (shape is MetricShape.Sound or MetricShape.Tasks or MetricShape.CaptionSpacing)
-            caption.CharacterSpacing = 100;
-        var tile = tiles.Tile(stack, d.Name, action, d.Width);
+        var tile = tiles.Tile(content.Body, d.Name, action, d.Width);
         if (shape == MetricShape.Ring)
             tile.Padding = new Thickness(3);
         return (
