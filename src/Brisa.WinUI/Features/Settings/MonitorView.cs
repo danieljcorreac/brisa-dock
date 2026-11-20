@@ -3,6 +3,7 @@ using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Graphics;
+using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -59,15 +60,6 @@ internal static partial class DockMonitors
 
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
         public string Key;
-    }
-
-    delegate bool MonitorProc(nint monitor, nint dc, nint rect, nint data);
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct ScreenPoint
-    {
-        public int X,
-            Y;
     }
 
     public static RectInt32 WorkAreaAt(int x, int y)

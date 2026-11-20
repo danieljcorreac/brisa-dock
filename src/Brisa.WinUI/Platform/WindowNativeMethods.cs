@@ -7,6 +7,29 @@ namespace Brisa.WinUI;
 
 internal static partial class WindowNativeMethods
 {
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal delegate bool MonitorProc(nint monitor, nint dc, nint rect, nint data);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct ScreenPoint
+    {
+        public int X,
+            Y;
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool EnumDisplayMonitors(
+        nint dc,
+        nint rect,
+        MonitorProc callback,
+        nint data
+    );
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint MonitorFromPoint(ScreenPoint point, uint flags);
+
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
     private static unsafe partial int GetClassName(nint hwnd, char* name, int capacity);
 
