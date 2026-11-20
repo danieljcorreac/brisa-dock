@@ -10,7 +10,7 @@ namespace Brisa.Tests;
 public sealed class ProductivityTests
 {
     [Fact]
-    public void Preserves_task_editing_and_reminder_rules()
+    public void Renaming_a_task_keeps_its_identity_and_reminder_state()
     {
         var taskNow = DateTimeOffset.UtcNow;
         var editableTask = new TodoItem(
@@ -31,6 +31,18 @@ public sealed class ProductivityTests
                 && renamedTask.ReminderSent,
             "Renaming a task keeps its identity and does not resend an unchanged reminder"
         );
+    }
+
+    [Fact]
+    public void Rescheduling_a_task_prepares_a_new_reminder()
+    {
+        var taskNow = DateTimeOffset.UnixEpoch;
+        var editableTask = new TodoItem(
+            "edit-fixture",
+            "Original",
+            RemindAt: taskNow.AddHours(-1),
+            ReminderSent: true
+        );
         var rescheduledTask = TaskEditing.Change(
             editableTask,
             "Rescheduled",
@@ -41,28 +53,50 @@ public sealed class ProductivityTests
             !rescheduledTask.ReminderSent && rescheduledTask.RemindAt == taskNow.AddHours(1),
             "Rescheduling a task prepares a new reminder"
         );
+    }
+
+    [Fact]
+    public void Removing_a_reminder_preserves_the_task()
+    {
+        var taskNow = DateTimeOffset.UnixEpoch;
+        var editableTask = new TodoItem(
+            "edit-fixture",
+            "Original",
+            RemindAt: taskNow.AddHours(-1),
+            ReminderSent: true
+        );
         Assert.True(
             TaskEditing.Change(editableTask, "Without reminder", null, taskNow).RemindAt == null,
             "Removing a task reminder preserves the task"
         );
-        try
-        {
-            TaskEditing.Change(editableTask, "Invalid reminder", taskNow.AddMinutes(-1), taskNow);
-            Assert.Fail("A newly scheduled reminder must be future");
-        }
-        catch (ArgumentException)
-        {
-            Assert.True(true, "Task edits reject a new reminder in the past");
-        }
-        try
-        {
-            TaskEditing.Change(editableTask, "   ", null, taskNow);
-            Assert.Fail("Task text cannot be empty");
-        }
-        catch (ArgumentException)
-        {
-            Assert.True(true, "Task edits reject empty text without altering the original");
-        }
+    }
+
+    [Theory]
+    [InlineData("Invalid reminder", -1)]
+    [InlineData("   ", null)]
+    public void Rejects_invalid_task_edits(string text, int? minutes)
+    {
+        var taskNow = DateTimeOffset.UnixEpoch;
+        var editableTask = new TodoItem(
+            "edit-fixture",
+            "Original",
+            RemindAt: taskNow.AddHours(-1),
+            ReminderSent: true
+        );
+        Assert.Throws<ArgumentException>(() =>
+            TaskEditing.Change(
+                editableTask,
+                text,
+                minutes is int offset ? taskNow.AddMinutes(offset) : null,
+                taskNow
+            )
+        );
+    }
+
+    [Fact]
+    public void Archiving_completed_tasks_preserves_records_through_backup()
+    {
+        var editableTask = new TodoItem("edit-fixture", "Original");
         var archivedTasks = TaskEditing.ArchiveCompleted([
             editableTask,
             editableTask with
@@ -92,6 +126,10 @@ public sealed class ProductivityTests
                 && taskBackup.Settings.Tasks.Single(t => t.Id == "completed").Done,
             "Task archives survive portable backup roundtrip with completion state intact"
         );
+    }
+
+    [Fact]
+    public void Legacy_tasks_remain_active_when_the_archive_field_is_absent() =>
         Assert.True(
             JsonSerializer.Deserialize<TodoItem>(
                 "{\"Id\":\"legacy\",\"Text\":\"Keep me\",\"Done\":true}"
@@ -99,7 +137,6 @@ public sealed class ProductivityTests
                 is { Archived: false, Done: true },
             "Existing task data remains active when the archive field is absent"
         );
-    }
 
     [Fact]
     public void Round_trips_and_edits_recurring_calendars()
