@@ -7,18 +7,6 @@ namespace Brisa.WinUI;
 
 internal static class WindowDiagnostics
 {
-    [StructLayout(LayoutKind.Sequential)]
-    struct Rect
-    {
-        public int Left,
-            Top,
-            Right,
-            Bottom;
-    }
-
-    [DllImport("user32.dll")]
-    static extern bool GetWindowRect(nint hwnd, out Rect rect);
-
     static DateTimeOffset last;
 
     public static void Write(

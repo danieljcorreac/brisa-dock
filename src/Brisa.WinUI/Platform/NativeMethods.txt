@@ -12,3 +12,5 @@ RegisterWindowMessage
 SendMessage
 WTSRegisterSessionNotification
 WTSUnRegisterSessionNotification
+GetCursorPos
+GetWindowRect

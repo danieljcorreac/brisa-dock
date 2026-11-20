@@ -173,28 +173,6 @@ internal sealed class DockBehavior : IDisposable
 
 internal static class DesktopState
 {
-    [StructLayout(LayoutKind.Sequential)]
-    struct Point
-    {
-        public int X,
-            Y;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct Rect
-    {
-        public int Left,
-            Top,
-            Right,
-            Bottom;
-    }
-
-    [DllImport("user32.dll")]
-    static extern bool GetCursorPos(out Point point);
-
-    [DllImport("user32.dll")]
-    static extern bool GetWindowRect(nint hwnd, out Rect rect);
-
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetClassName(nint hwnd, StringBuilder name, int max);
 

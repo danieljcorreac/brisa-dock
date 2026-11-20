@@ -37,13 +37,6 @@ internal sealed class WindowsIntegration : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    struct Point
-    {
-        public int X,
-            Y;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
     struct Rect
     {
         public int Left,
@@ -103,9 +96,6 @@ internal sealed class WindowsIntegration : IDisposable
 
     [DllImport("user32.dll")]
     static extern bool UnregisterHotKey(nint hwnd, int id);
-
-    [DllImport("user32.dll")]
-    static extern bool GetCursorPos(out Point point);
 
     [DllImport("user32.dll")]
     static extern nint CreatePopupMenu();

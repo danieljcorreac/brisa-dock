@@ -6,6 +6,24 @@ namespace Brisa.WinUI;
 
 internal static class WindowNativeMethods
 {
+    public static unsafe bool GetCursorPos(out Windows.Graphics.PointInt32 point)
+    {
+        System.Drawing.Point position = default;
+        bool result = PInvoke.GetCursorPos(&position);
+        point = new(position.X, position.Y);
+        return result;
+    }
+
+    public readonly record struct WindowBounds(int Left, int Top, int Right, int Bottom);
+
+    public static unsafe bool GetWindowRect(nint hwnd, out WindowBounds rect)
+    {
+        RECT bounds = default;
+        bool result = PInvoke.GetWindowRect(new HWND(hwnd), &bounds);
+        rect = new(bounds.left, bounds.top, bounds.right, bounds.bottom);
+        return result;
+    }
+
     public static nint GetForegroundWindow() => (nint)PInvoke.GetForegroundWindow();
 
     public static nint GetWindow(nint hwnd, uint command) =>
