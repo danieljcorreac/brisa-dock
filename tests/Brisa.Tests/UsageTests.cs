@@ -106,24 +106,8 @@ public sealed class UsageTests
     }
 
     [Fact]
-    public async Task Parses_desktop_usage_and_handles_quota_service_failures()
+    public void Display_reset_rounds_without_delaying_expiry()
     {
-        var desktopNow = DateTimeOffset.FromUnixTimeMilliseconds(1794823200000);
-        string DesktopFixture(object[] samples, object? version = null) =>
-            JsonSerializer.Serialize(new { version = version ?? (object)2, samples });
-        UsageSnapshot DesktopParse(string text)
-        {
-            using var json = JsonDocument.Parse(text);
-            return ClaudeDesktopProvider.Parse(json.RootElement, desktopNow);
-        }
-        var desktopSample = new
-        {
-            t = desktopNow.AddMinutes(-2).ToUnixTimeMilliseconds(),
-            org = "fixture-org",
-            u = new { fh = 0, sd = 60 },
-        };
-        var desktopReading = DesktopParse(DesktopFixture([desktopSample]));
-        var directNow = DateTimeOffset.UtcNow;
         var midnightReset = DateTimeOffset.Parse("2026-11-21T22:59:59.999+00:00");
         var midnightWindow = new QuotaWindow("Semana", 67, midnightReset);
         Assert.True(
@@ -140,7 +124,10 @@ public sealed class UsageTests
                 ).DisplayReset == DateTimeOffset.Parse("2026-11-21T23:00:00Z"),
             "Missing or exact-minute reset dates are not fabricated or shifted"
         );
-        var directPayload = JsonSerializer.Serialize(
+    }
+
+    static string DirectQuotaFixture(DateTimeOffset directNow) =>
+        JsonSerializer.Serialize(
             new
             {
                 five_hour = new { utilization = 2, resets_at = directNow.AddHours(5) },
@@ -157,7 +144,12 @@ public sealed class UsageTests
                 },
             }
         );
-        using var directJson = JsonDocument.Parse(directPayload);
+
+    [Fact]
+    public void Direct_parser_preserves_quota_windows_without_a_model_id()
+    {
+        var directNow = DateTimeOffset.UnixEpoch;
+        using var directJson = JsonDocument.Parse(DirectQuotaFixture(directNow));
         var directParsed = UsageParser.ClaudeDirect(directJson.RootElement, directNow);
         Assert.True(
             directParsed
@@ -167,6 +159,12 @@ public sealed class UsageTests
                 && directParsed.Windows.All(w => w.ResetsAt.HasValue),
             "Direct Desktop parser preserves session, week and Fable quotas with reset dates even when model ID is null"
         );
+    }
+
+    [Fact]
+    public void Direct_parser_accepts_named_limits_without_duplicates()
+    {
+        var directNow = DateTimeOffset.UnixEpoch;
         using var limitsOnlyJson = JsonDocument.Parse(
             JsonSerializer.Serialize(
                 new
@@ -196,13 +194,42 @@ public sealed class UsageTests
                 .SequenceEqual(new double[] { 3, 68 }),
             "Direct parser accepts named limits without duplicating legacy windows"
         );
+    }
+
+    [Fact]
+    public void Direct_parser_rejects_malformed_and_invalid_percentages()
+    {
         using var malformedQuotaJson = JsonDocument.Parse(
             "{\"five_hour\":{\"utilization\":101},\"limits\":[null,{\"kind\":\"weekly_scoped\",\"percent\":-1}]}"
         );
         Assert.True(
-            UsageParser.ClaudeDirect(malformedQuotaJson.RootElement, directNow).Windows.Count == 0,
+            UsageParser
+                .ClaudeDirect(malformedQuotaJson.RootElement, DateTimeOffset.UnixEpoch)
+                .Windows.Count == 0,
             "Direct parser rejects malformed and invalid percentages without inventing missing Fable usage"
         );
+    }
+
+    [Fact]
+    public async Task Parses_desktop_usage_and_handles_quota_service_failures()
+    {
+        var desktopNow = DateTimeOffset.FromUnixTimeMilliseconds(1794823200000);
+        string DesktopFixture(object[] samples, object? version = null) =>
+            JsonSerializer.Serialize(new { version = version ?? (object)2, samples });
+        UsageSnapshot DesktopParse(string text)
+        {
+            using var json = JsonDocument.Parse(text);
+            return ClaudeDesktopProvider.Parse(json.RootElement, desktopNow);
+        }
+        var desktopSample = new
+        {
+            t = desktopNow.AddMinutes(-2).ToUnixTimeMilliseconds(),
+            org = "fixture-org",
+            u = new { fh = 0, sd = 60 },
+        };
+        var desktopReading = DesktopParse(DesktopFixture([desktopSample]));
+        var directNow = DateTimeOffset.UtcNow;
+        var directPayload = DirectQuotaFixture(directNow);
         string CredentialKey(
             string account = "account",
             string org = "org",
