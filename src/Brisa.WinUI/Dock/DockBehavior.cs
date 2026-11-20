@@ -171,11 +171,8 @@ internal sealed class DockBehavior : IDisposable
     }
 }
 
-internal static class DesktopState
+internal static partial class DesktopState
 {
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern int GetClassName(nint hwnd, StringBuilder name, int max);
-
     public static bool PointerIn(PointInt32 p, SizeInt32 size) =>
         GetCursorPos(out var c)
         && c.X >= p.X

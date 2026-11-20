@@ -7,7 +7,7 @@ namespace Brisa.WinUI;
 
 internal record ShellIcon(int Width, int Height, byte[] Pixels);
 
-internal static class ShellIcons
+internal static partial class ShellIcons
 {
     [StructLayout(LayoutKind.Sequential)]
     struct Size
@@ -25,14 +25,6 @@ internal static class ShellIcons
     {
         void GetImage(Size size, uint flags, out nint bitmap);
     }
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
-    static extern void SHCreateItemFromParsingName(
-        string path,
-        nint context,
-        in Guid iid,
-        [MarshalAs(UnmanagedType.Interface)] out IImageFactory item
-    );
 
     static readonly ConcurrentDictionary<string, Task<ShellIcon?>> cache = new(
         StringComparer.OrdinalIgnoreCase

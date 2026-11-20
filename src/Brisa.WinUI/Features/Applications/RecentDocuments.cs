@@ -7,7 +7,7 @@ internal record RecentDocument(string Name, string Path, bool Frequent);
 
 internal record RecentDocumentList(bool Identified, IReadOnlyList<RecentDocument> Items);
 
-internal static class RecentDocuments
+internal static partial class RecentDocuments
 {
     [ComImport, Guid("86BEC222-30F2-47E0-9F25-60D11CD75C28")]
     class DocumentLists { }
@@ -69,22 +69,6 @@ internal static class RecentDocuments
         void GetAt(uint index, out Key key);
         void GetValue(ref Key key, out Variant value);
     }
-
-    [DllImport("shell32.dll")]
-    static extern int SHGetPropertyStoreForWindow(
-        nint window,
-        ref Guid iid,
-        [MarshalAs(UnmanagedType.Interface)] out IProperties properties
-    );
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    static extern int SHGetPropertyStoreFromParsingName(
-        string path,
-        nint context,
-        uint flags,
-        ref Guid iid,
-        [MarshalAs(UnmanagedType.Interface)] out IProperties properties
-    );
 
     static void Release(object? value)
     {

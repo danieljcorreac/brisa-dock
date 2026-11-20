@@ -6,13 +6,10 @@ namespace Brisa.WinUI;
 
 // Retain the frame styles DWM needs for anti-aliased corners, while making
 // the entire window client area so WinUI owns every visible pixel.
-internal static class WindowSurface
+internal static partial class WindowSurface
 {
     static readonly SubclassProc procedure = Callback;
     static readonly HashSet<nint> attached = [];
-
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
-    static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);
 
     public static void Configure(nint hwnd)
     {

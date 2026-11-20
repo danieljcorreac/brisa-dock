@@ -18,7 +18,7 @@ internal sealed record DockMonitor(
         $"{Name} · {Bounds.Width} × {Bounds.Height}" + (Primary ? " · Principal" : " · Secundario");
 }
 
-internal static class DockMonitors
+internal static partial class DockMonitors
 {
     [StructLayout(LayoutKind.Sequential)]
     struct Rect
@@ -63,24 +63,12 @@ internal static class DockMonitors
 
     delegate bool MonitorProc(nint monitor, nint dc, nint rect, nint data);
 
-    [DllImport("user32.dll")]
-    static extern bool EnumDisplayMonitors(nint dc, nint rect, MonitorProc callback, nint data);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern bool GetMonitorInfo(nint monitor, ref Info info);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern bool EnumDisplayDevices(string device, uint index, ref Device info, uint flags);
-
     [StructLayout(LayoutKind.Sequential)]
     struct ScreenPoint
     {
         public int X,
             Y;
     }
-
-    [DllImport("user32.dll")]
-    static extern nint MonitorFromPoint(ScreenPoint point, uint flags);
 
     public static RectInt32 WorkAreaAt(int x, int y)
     {
