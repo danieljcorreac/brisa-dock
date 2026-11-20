@@ -16,7 +16,11 @@ public sealed partial class MainWindow
             : options.Has("--review-backups") ? ShowBackupSettings
             : options.Has("--review-app-manager") ? ShowAppsManager
             : options.Has("--review-apps") ? appLibrary.ShowInstalledApps
-            : options.Has("--review-app-windows") ? ReviewAppWindow
+            : options.Has("--review-app-windows")
+                ? () =>
+                    _ = ((App)Microsoft.UI.Xaml.Application.Current).RunUiActionAsync(
+                        ReviewAppWindowAsync
+                    )
             : options.Has("--review-windows") ? ShowWindowsSettings
             : options.Has("--review-accessibility") ? ShowAccessibilityPreferences
             : options.Has("--review-installation") ? ShowInstallation
@@ -27,7 +31,7 @@ public sealed partial class MainWindow
     }
 
     // Isolated manual QA only: never reachable in the normal application.
-    async void ReviewAppWindow()
+    async Task ReviewAppWindowAsync()
     {
         if (!LaunchOptions.Current.CheckVisual)
             return;

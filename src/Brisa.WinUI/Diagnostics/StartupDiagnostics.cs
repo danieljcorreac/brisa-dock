@@ -6,6 +6,19 @@ namespace Brisa.WinUI;
 
 internal sealed partial class StartupDiagnostics(Action exit)
 {
+    async Task RunProbeAsync(Func<Task> probe)
+    {
+        try
+        {
+            await probe();
+        }
+        catch (Exception error) when (UiFailureBudget.IsRecoverable(error))
+        {
+            BackgroundDiagnostics.Record("startup-probe", error);
+            exit();
+        }
+    }
+
     public bool TryDispatch(LaunchOptions options)
     {
         string? packageCheck = options.CheckPackage;
@@ -35,12 +48,12 @@ internal sealed partial class StartupDiagnostics(Action exit)
         }
         if (options.CheckTrayPlacement || options.ReviewTrayMenu)
         {
-            CheckTrayPlacement(options.ReviewTrayMenu);
+            _ = RunProbeAsync(() => CheckTrayPlacementAsync(options.ReviewTrayMenu));
             return true;
         }
         if (options.CheckReservation)
         {
-            CheckReservation();
+            _ = RunProbeAsync(CheckReservationAsync);
             return true;
         }
         if (options.CheckLaunchers)
@@ -133,7 +146,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
         }
         if (options.CheckNotification)
         {
-            CheckNotification();
+            _ = RunProbeAsync(CheckNotificationAsync);
             return true;
         }
         if (options.CheckRecents)
@@ -299,7 +312,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
         }
     }
 
-    async void CheckNotification()
+    async Task CheckNotificationAsync()
     {
         Window? probe = null;
         WindowsIntegration? integration = null;

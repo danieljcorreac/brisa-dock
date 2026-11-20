@@ -7,7 +7,7 @@ namespace Brisa.WinUI;
 
 internal sealed partial class StartupDiagnostics
 {
-    async void CheckTrayPlacement(bool review)
+    async Task CheckTrayPlacementAsync(bool review)
     {
         Window? owner = null;
         WindowsIntegration? integration = null;

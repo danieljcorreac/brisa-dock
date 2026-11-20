@@ -6,7 +6,7 @@ namespace Brisa.WinUI;
 
 internal sealed partial class StartupDiagnostics
 {
-    async void CheckReservation()
+    async Task CheckReservationAsync()
     {
         Window? probe = null;
         DesktopReservation? reservation = null;
