@@ -208,34 +208,41 @@ public sealed class ApplicationsTests
         );
 
     [Fact]
-    public void Matches_shell_shortcuts_and_running_applications()
+    public void Parses_packaged_shortcut_identity()
     {
         Assert.True(
             AppTargets.AppId(@"shell:AppsFolder\Vendor.App_123!Main") == "Vendor.App_123!Main",
             "Packaged application target preserves AUMID"
         );
-        Assert.True(
-            AppTargets.AppId(@"shell:AppsFolder\..\bad") == null
-                && AppTargets.AppId("shell:AppsFolder\\") == null,
-            "Application target rejects malformed identity"
-        );
+    }
+
+    [Theory]
+    [InlineData(@"shell:AppsFolder\..\bad")]
+    [InlineData("shell:AppsFolder\\")]
+    public void Rejects_malformed_packaged_shortcuts(string target) =>
+        Assert.Null(AppTargets.AppId(target));
+
+    [Fact]
+    public void Steam_shortcut_aliases_share_game_identity() =>
         Assert.True(
             AppTargets.Identity("steam://run/620") == AppTargets.Identity("steam://rungameid/620"),
             "Steam shortcut aliases share game identity"
         );
-        Assert.True(
-            new[]
-            {
-                "steam://user@run/620",
-                "steam://run:12/620",
-                "steam://run/+620",
-                "steam://run/0",
-                "steam://run/620?x=1",
-                "steam://run/620/1",
-                "https://run/620",
-            }.All(t => AppTargets.SteamId(t) == null),
-            "Steam game identity rejects invalid IDs and additional commands"
-        );
+
+    [Theory]
+    [InlineData("steam://user@run/620")]
+    [InlineData("steam://run:12/620")]
+    [InlineData("steam://run/+620")]
+    [InlineData("steam://run/0")]
+    [InlineData("steam://run/620?x=1")]
+    [InlineData("steam://run/620/1")]
+    [InlineData("https://run/620")]
+    public void Rejects_invalid_steam_targets(string target) =>
+        Assert.Null(AppTargets.SteamId(target));
+
+    [Fact]
+    public void Distinct_packaged_apps_do_not_merge_under_one_host()
+    {
         var packagedApps = RunningApps.Group(
             new[]
             {
@@ -248,6 +255,15 @@ public sealed class ApplicationsTests
                 && packagedApps.All(a => RunningApps.Matches(a.LaunchTarget, a)),
             "Distinct packaged identities do not merge under one host"
         );
+        Assert.True(
+            !RunningApps.Matches(@"shell:AppsFolder\Package!Three", packagedApps[0]),
+            "Unrelated packaged app does not match"
+        );
+    }
+
+    [Fact]
+    public void Steam_helpers_group_without_merging_games()
+    {
         var steamApps = RunningApps.Group(
             new[]
             {
@@ -279,10 +295,11 @@ public sealed class ApplicationsTests
                 && RunningApps.Matches("steam://run/620", steamApps.First(a => a.Name == "Game")),
             "Steam helpers group together without merging games"
         );
-        Assert.True(
-            !RunningApps.Matches(@"shell:AppsFolder\Package!Three", packagedApps[0]),
-            "Unrelated packaged app does not match"
-        );
+    }
+
+    [Fact]
+    public void Parses_and_validates_steam_game_manifests()
+    {
         var steamMeta = SteamGameMetadata.Parse(
             "\"AppState\" { \"appid\" \"620\" \"name\" \"Portal 2\" \"installdir\" \"Portal 2\" }"
         );
@@ -295,6 +312,11 @@ public sealed class ApplicationsTests
                 == null,
             "Steam manifest cannot escape install directory"
         );
+    }
+
+    [Fact]
+    public void Parses_valve_metadata_comments_and_escapes()
+    {
         Assert.True(
             ValveKeyValues
                 .Parse("// ignored\n root { key \"quoted \\\"value\\\"\" }")[0]
@@ -302,16 +324,15 @@ public sealed class ApplicationsTests
                 .Value == "quoted \"value\"",
             "Valve metadata comments and escaped quotes"
         );
-        bool rejectedVdf = false;
-        try
-        {
-            ValveKeyValues.Parse("root { key value");
-        }
-        catch (FormatException)
-        {
-            rejectedVdf = true;
-        }
-        Assert.True(rejectedVdf, "Truncated Valve metadata rejected");
+    }
+
+    [Fact]
+    public void Rejects_truncated_valve_metadata() =>
+        Assert.Throws<FormatException>(() => ValveKeyValues.Parse("root { key value"));
+
+    [Fact]
+    public void Reads_modern_and_legacy_steam_library_paths()
+    {
         if (OperatingSystem.IsWindows())
             Assert.True(
                 SteamGameMetadata
@@ -319,7 +340,11 @@ public sealed class ApplicationsTests
                     .Count == 2,
                 "Modern and legacy Steam library paths"
             );
+    }
 
+    [Fact]
+    public void Docker_frontend_resolves_to_launcher_without_losing_process_identity()
+    {
         var dockerFrontend = @"C:\Program Files\Docker\Docker\frontend\Docker Desktop.exe";
         var dockerLauncher = @"C:\Program Files\Docker\Docker\Docker Desktop.exe";
         Assert.True(
@@ -357,6 +382,16 @@ public sealed class ApplicationsTests
             !RunningApps.Matches(@"D:\Other\Docker Desktop.exe", dockerRunning[0]),
             "Same filename in another directory is not a launcher match"
         );
+        Assert.True(
+            RunningApps.ForTarget(dockerLauncher, dockerRunning)?.Windows[0].Executable
+                == dockerFrontend,
+            "Launcher grouping preserves executable for HWND validation"
+        );
+    }
+
+    [Fact]
+    public void Generic_browser_targets_include_profiles_but_specific_targets_do_not()
+    {
         var browserProfiles = RunningApps.Group(
             new[]
             {
@@ -392,22 +427,19 @@ public sealed class ApplicationsTests
             RunningApps.ForTarget(@"C:\Missing\chrome.exe", browserProfiles) == null,
             "Unrelated browser path remains unmatched"
         );
-        Assert.True(
-            RunningApps.ForTarget(dockerLauncher, dockerRunning)?.Windows[0].Executable
-                == dockerFrontend,
-            "Launcher grouping preserves executable for HWND validation"
-        );
-        Assert.True(
-            WindowPreviewLayout.Fit(1920, 1080, new(20, 30, 300, 142), new(0, 80, 410, 400))
-                == null,
-            "Scrolled native preview cannot overlap panel header"
-        );
-        Assert.True(
-            WindowPreviewLayout.Fit(1920, 1080, new(20, 420, 300, 142), new(0, 80, 410, 400))
-                == null,
-            "Scrolled native preview cannot overlap panel footer"
+    }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(420)]
+    public void Scrolled_native_previews_stay_outside_panel_chrome(int top) =>
+        Assert.Null(
+            WindowPreviewLayout.Fit(1920, 1080, new(20, top, 300, 142), new(0, 80, 410, 400))
         );
 
+    [Fact]
+    public void Updater_shortcuts_accept_only_supported_application_arguments()
+    {
         Assert.True(
             AppLauncherPaths.UpdaterApplication(
                 @"C:\Apps\Tool\Update.exe",
@@ -459,6 +491,11 @@ public sealed class ApplicationsTests
             AppLauncherPaths.UpdaterRoot(@"C:\Apps\Tool\app-work\Tool.exe") == null,
             "Arbitrary app folders cannot become updater identities"
         );
+    }
+
+    [Fact]
+    public void Updater_versions_preserve_original_shortcut_and_real_executable()
+    {
         var updaterIdentity = AppLauncherPaths.UpdaterIdentity(@"C:\Apps\Tool", "Tool.exe");
         var updatingApp = RunningApps.Group(
             new[]
@@ -495,7 +532,11 @@ public sealed class ApplicationsTests
             updatingApp[0].Windows[0].Executable.EndsWith(@"app-1.0.0\Tool.exe"),
             "Updater matching preserves the real process executable for window validation"
         );
+    }
 
+    [Fact]
+    public void Reservation_preserves_work_area_and_accounts_for_dock_gaps()
+    {
         Assert.True(
             !DockReservation.Enabled(false, false)
                 && !DockReservation.Enabled(true, true)
@@ -525,7 +566,11 @@ public sealed class ApplicationsTests
                 == new PreviewRect(0, 0, 1920, 1080),
             "Reservation cannot expand a different monitor work area"
         );
+    }
 
+    [Fact]
+    public void Accessibility_policy_resolves_windows_and_explicit_preferences()
+    {
         Assert.True(
             AccessibilityPolicy.Resolve(false, true, false, false, true).ReducedMotion,
             "Windows disabled animations apply without changing the user preference"
