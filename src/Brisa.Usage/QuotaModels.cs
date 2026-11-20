@@ -67,6 +67,7 @@ public enum UsageNotice
     CodexPlanWithoutLimits,
     CodexQuotaAvailable,
     CodexQuotaWithoutWindows,
+    CodexLoading,
 }
 
 public record UsageSnapshot(

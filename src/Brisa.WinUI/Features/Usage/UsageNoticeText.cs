@@ -70,6 +70,7 @@ internal static class UsageNoticeText
                 "El servicio no ha devuelto límites para este plan.",
             UsageNotice.CodexQuotaAvailable => "Límites del plan · Codex",
             UsageNotice.CodexQuotaWithoutWindows => "Sin ventanas de cuota disponibles",
+            UsageNotice.CodexLoading => "Consultando mediante Codex CLI…",
             _ => throw new ArgumentOutOfRangeException(
                 nameof(snapshot),
                 snapshot.Notice,

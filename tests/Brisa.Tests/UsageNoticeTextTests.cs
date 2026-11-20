@@ -32,6 +32,7 @@ public sealed class UsageNoticeTextTests
     )]
     [InlineData(UsageNotice.CodexQuotaAvailable, "Límites del plan · Codex")]
     [InlineData(UsageNotice.CodexQuotaWithoutWindows, "Sin ventanas de cuota disponibles")]
+    [InlineData(UsageNotice.CodexLoading, "Consultando mediante Codex CLI…")]
     public void Parser_and_provider_statuses_keep_the_original_Spanish_text(
         UsageNotice notice,
         string expected

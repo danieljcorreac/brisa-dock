@@ -143,7 +143,8 @@ internal sealed class UsageData
                     usage[WidgetIds.Chatgpt] = usage[WidgetIds.Chatgpt] with
                     {
                         State = ConnectionState.Loading,
-                        Message = "Consultando mediante Codex CLI…",
+                        Message = "",
+                        Notice = UsageNotice.CodexLoading,
                     };
                     CodexLoading?.Invoke();
                     var result = await new CodexUsageProvider(executable).RefreshAsync(
