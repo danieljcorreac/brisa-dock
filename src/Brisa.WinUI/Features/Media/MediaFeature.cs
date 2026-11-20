@@ -385,6 +385,7 @@ internal sealed class MediaFeature : IDockWidget
         );
         body.Children.Add(noSession);
         var seekDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        bool released = false;
         Action BuildTransport()
         {
             var timeline = Ui.Text("", 12, Ui.MutedColor);
@@ -406,6 +407,7 @@ internal sealed class MediaFeature : IDockWidget
                 var timelineSession = renderedSession;
                 if (
                     work.Closing
+                    || released
                     || timelineSession == null
                     || !timelineSession.Equals(mediaSession)
                     || !panels.IsPageVisible(PageIds.Music)
@@ -422,13 +424,14 @@ internal sealed class MediaFeature : IDockWidget
                     bool accepted = await timelineSession.TryChangePlaybackPositionAsync(
                         data.StartTime.Ticks + TimeSpan.FromSeconds(seek.Value).Ticks
                     );
-                    if (!accepted)
+                    if (!accepted && !released && Equals(timelineSession, mediaSession))
                         timeline.Text = "La aplicación no aceptó el cambio de posición.";
                 }
                 catch (Exception error) when (IsSessionFailure(error))
                 {
                     BackgroundDiagnostics.Record("media-seek", error);
-                    timeline.Text = "La sesión ya no está disponible.";
+                    if (!released && Equals(timelineSession, mediaSession))
+                        timeline.Text = "La sesión ya no está disponible.";
                 }
             };
             seek.ValueChanged += (_, _) =>
@@ -520,14 +523,11 @@ internal sealed class MediaFeature : IDockWidget
                 _ = RefreshMediaAsync(true);
             }));
         panels.ShowLivePage(
-            new(
-                PageIds.Music,
-                "Lo que suena",
-                "MULTIMEDIA DE WINDOWS",
-                body,
-                Update,
-                Release: seekDelay.Stop
-            )
+            new(PageIds.Music, "Lo que suena", "MULTIMEDIA DE WINDOWS", body, Update, Release: () =>
+            {
+                released = true;
+                seekDelay.Stop();
+            })
         );
 
         void Update()
