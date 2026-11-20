@@ -7,6 +7,17 @@ namespace Brisa.WinUI;
 
 internal static partial class WindowNativeMethods
 {
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
+    private static unsafe partial int GetClassName(nint hwnd, char* name, int capacity);
+
+    internal static unsafe string ReadWindowClass(nint hwnd)
+    {
+        const int Capacity = 128;
+        char* buffer = stackalloc char[Capacity];
+        int length = GetClassName(hwnd, buffer, Capacity);
+        return new string(buffer, 0, length);
+    }
+
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal delegate bool EnumWindow(nint hwnd, nint state);

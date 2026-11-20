@@ -189,12 +189,7 @@ internal static partial class DesktopState
             : c.Y >= a.Y + a.Height - 4 && c.Y < a.Y + a.Height;
     }
 
-    static string ForegroundClass()
-    {
-        var name = new StringBuilder(128);
-        GetClassName(GetForegroundWindow(), name, 128);
-        return name.ToString();
-    }
+    static string ForegroundClass() => ReadWindowClass(GetForegroundWindow());
 
     public static bool DesktopActive() => ForegroundClass() is "Progman" or "WorkerW";
 
