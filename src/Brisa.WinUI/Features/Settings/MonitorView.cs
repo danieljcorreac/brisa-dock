@@ -217,7 +217,7 @@ public sealed partial class MainWindow
             ChoiceUi.Card(
                 "Seguir a la principal",
                 "Se adapta si cambias tu pantalla principal",
-                Ui.Glyph("\uE7F4", 26, Ui.Light ? "#376F66" : "#B9E9D6"),
+                Ui.Glyph("\uE7F4", 26, Ui.Palette.EditingAccent),
                 settings.MonitorId == null,
                 () => Select(null)
             )

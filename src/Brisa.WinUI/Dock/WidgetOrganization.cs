@@ -223,7 +223,7 @@ public sealed partial class MainWindow
             if (!dragged)
             {
                 host.SetDragging(true);
-                host.BorderBrush = Ui.Brush(Ui.Light ? "#376F66" : "#B9E9D6");
+                host.BorderBrush = Ui.Brush(Ui.Palette.EditingAccent);
                 if (host.Parent is UIElement parent)
                     Canvas.SetZIndex(parent, 10);
             }

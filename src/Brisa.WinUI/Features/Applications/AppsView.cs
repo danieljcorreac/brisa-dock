@@ -212,7 +212,7 @@ public sealed partial class MainWindow
                 Width = 5,
                 Height = 3,
                 CornerRadius = new CornerRadius(2),
-                Background = Ui.Brush(Ui.Light ? "#367669" : "#B9E9D6"),
+                Background = Ui.Brush(Ui.Palette.ApplicationBadge),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Visibility = key == null ? Visibility.Collapsed : Visibility.Visible,

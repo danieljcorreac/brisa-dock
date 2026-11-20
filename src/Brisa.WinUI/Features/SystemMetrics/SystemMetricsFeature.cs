@@ -231,7 +231,7 @@ internal sealed class SystemMetricsFeature(
                 Ui.MutedColor
             )
         );
-        var cpu = Ui.Text("", 46, Ui.Light ? "#426D62" : "#B9E9D6", true);
+        var cpu = Ui.Text("", 46, Ui.Palette.ProcessorReading, true);
         info.Children.Add(cpu);
         info.Children.Add(Ui.Text("Uso del procesador", 12, Ui.MutedColor));
         var cpuBar = new QuotaMeter(stats.Cpu, 5, Ui.MetricAccent);

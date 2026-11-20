@@ -91,7 +91,7 @@ internal sealed class SessionFeature(
             {
                 Width = 186,
                 Height = 186,
-                Stroke = Ui.Brush(Ui.Light ? "#467C6C" : "#B9E9D6"),
+                Stroke = Ui.Brush(Ui.Palette.ProductivityProgress),
                 StrokeThickness = 4,
                 Opacity = .16,
             }
@@ -102,7 +102,7 @@ internal sealed class SessionFeature(
             Height = 186,
             IsIndeterminate = false,
             Value = 0,
-            Foreground = Ui.Brush(Ui.Light ? "#477F6E" : "#B9E9D6"),
+            Foreground = Ui.Brush(Ui.Palette.FocusRing),
         };
         face.Children.Add(focusRing);
         var inside = Ui.Stack(3);
@@ -305,7 +305,7 @@ internal sealed class SessionFeature(
                 100
             ),
             5,
-            Ui.Light ? "#467C6C" : "#B9E9D6"
+            Ui.Palette.ProductivityProgress
         );
         display.Children.Add(timerProgress);
         body.Children.Add(Ui.Card(display));
@@ -446,7 +446,7 @@ internal sealed class SessionFeature(
             SetText(timerCounter, DurationText(remaining));
             timerProgress.Set(
                 Math.Clamp(100 - remaining.TotalSeconds / settings.TimerSeconds * 100, 0, 100),
-                Ui.Light ? "#467C6C" : "#B9E9D6"
+                Ui.Palette.ProductivityProgress
             );
             SetText(
                 timerStatus,

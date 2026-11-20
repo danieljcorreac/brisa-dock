@@ -70,7 +70,7 @@ internal sealed class WindowThumbnail : Grid
         this.owner = owner;
         this.source = source;
         Height = 142;
-        Background = Ui.Brush(Ui.Light ? "#E3E9F1" : "#111824");
+        Background = Ui.Brush(Ui.Palette.WindowPreviewBackground);
         CornerRadius = new CornerRadius(10);
         placeholder = Ui.Text("Vista previa no disponible", 11, Ui.MutedColor);
         placeholder.HorizontalAlignment = HorizontalAlignment.Center;

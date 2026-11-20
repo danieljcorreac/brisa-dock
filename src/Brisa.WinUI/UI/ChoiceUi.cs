@@ -79,7 +79,7 @@ internal static class ChoiceUi
             Height = height,
             CornerRadius = new CornerRadius(7),
             BorderThickness = new Thickness(2),
-            BorderBrush = Ui.Brush(Ui.Light ? "#60778B" : "#748194"),
+            BorderBrush = Ui.Brush(Ui.Palette.SelectionOutline),
             VerticalAlignment = VerticalAlignment.Center,
             Background = new LinearGradientBrush
             {

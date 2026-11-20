@@ -73,7 +73,7 @@ internal sealed class TasksFeature(
         var taskProgress = new QuotaMeter(
             total == 0 ? 0 : 100d * (total - count) / total,
             5,
-            Ui.Light ? "#467C6C" : "#B9E9D6"
+            Ui.Palette.ProductivityProgress
         );
         body.Children.Add(taskProgress);
         var createForm = Ui.Stack(8);
@@ -364,7 +364,7 @@ internal sealed class TasksFeature(
                 summary.Text = text;
             taskProgress.Set(
                 active == 0 ? 0 : 100d * done / active,
-                Ui.Light ? "#467C6C" : "#B9E9D6"
+                Ui.Palette.ProductivityProgress
             );
             archive.Visibility = done > 0 ? Visibility.Visible : Visibility.Collapsed;
             RenderTasks();

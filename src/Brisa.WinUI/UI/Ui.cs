@@ -17,7 +17,7 @@ internal static partial class Ui
     public const double DockTileHeight = 64;
     public static bool HighContrast { get; set; }
 
-    static Brisa.Core.DockPalette Palette => new(Light, Midnight, Translucent);
+    internal static Brisa.Core.DockPalette Palette => new(Light, Midnight, Translucent);
 
     public static string MetricAccent => Palette.MetricAccent;
     public static string ValidationInk => Palette.ValidationInk;

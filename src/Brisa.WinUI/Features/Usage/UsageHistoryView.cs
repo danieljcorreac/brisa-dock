@@ -87,7 +87,7 @@ internal sealed partial class UsageService
                         X2 = 254,
                         Y1 = 84 - percent * .78,
                         Y2 = 84 - percent * .78,
-                        Stroke = Ui.Brush(Ui.Light ? "#D1DDD8" : "#3B4C48"),
+                        Stroke = Ui.Brush(Ui.Palette.HistoryGrid),
                         StrokeThickness = 1,
                     }
                 );
@@ -103,7 +103,7 @@ internal sealed partial class UsageService
                     new Polyline
                     {
                         Points = points,
-                        Stroke = Ui.Brush(Ui.Light ? "#34705D" : "#B8E5D4"),
+                        Stroke = Ui.Brush(Ui.Palette.HistoryTrace),
                         StrokeThickness = 2,
                         StrokeLineJoin = PenLineJoin.Round,
                     }
@@ -114,7 +114,7 @@ internal sealed partial class UsageService
                     {
                         Width = 4,
                         Height = 4,
-                        Fill = Ui.Brush(Ui.Light ? "#34705D" : "#B8E5D4"),
+                        Fill = Ui.Brush(Ui.Palette.HistoryTrace),
                     };
                     Canvas.SetLeft(dot, X(sample) - 2);
                     Canvas.SetTop(dot, 82 - sample.UsedPercent * .78);

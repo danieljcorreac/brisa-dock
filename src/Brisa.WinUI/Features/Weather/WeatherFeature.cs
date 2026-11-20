@@ -72,7 +72,7 @@ internal sealed class WeatherFeature : IDockWidget
         var caption = tile.Caption;
         var weatherFace = Ui.Stack(5, true);
         weatherFace.HorizontalAlignment = HorizontalAlignment.Center;
-        weatherFace.Children.Add(Ui.Glyph("\uE753", 20, Ui.Light ? "#987122" : "#E8CE8A"));
+        weatherFace.Children.Add(Ui.Glyph("\uE753", 20, Ui.Palette.WeatherIcon));
         weatherFace.Children.Add(value);
         tile.Face.Children.Add(weatherFace);
         void Update()

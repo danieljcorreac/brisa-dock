@@ -254,7 +254,7 @@ internal sealed class MediaFeature : IDockWidget
             else if (art.Children.FirstOrDefault() is not FontIcon)
             {
                 art.Children.Clear();
-                art.Children.Add(Ui.Glyph("\uE8D6", 26, Ui.Light ? "#49796A" : "#B9E9D6"));
+                art.Children.Add(Ui.Glyph("\uE8D6", 26, Ui.Palette.MediaTilePlaceholder));
             }
             pauseGlyph.Glyph = mediaPlaying ? "\uE769" : "\uE768";
             pause.IsEnabled = mediaSession != null && mediaCanToggle;
@@ -357,7 +357,7 @@ internal sealed class MediaFeature : IDockWidget
             Height = 112,
             Stretch = Stretch.UniformToFill,
         };
-        var placeholder = Ui.Glyph("\uE8D6", 54, Ui.Light ? "#52766E" : "#B9E9D6");
+        var placeholder = Ui.Glyph("\uE8D6", 54, Ui.Palette.MediaPanelPlaceholder);
         art.Children.Add(image);
         art.Children.Add(placeholder);
         body.Children.Add(art);

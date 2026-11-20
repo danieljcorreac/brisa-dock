@@ -409,7 +409,7 @@ public sealed partial class MainWindow : Window
         {
             var state = Ui.Stack(3);
             state.VerticalAlignment = VerticalAlignment.Center;
-            state.Children.Add(Ui.Text("EDITANDO", 10, Ui.Light ? "#376F66" : "#B9E9D6", true));
+            state.Children.Add(Ui.Text("EDITANDO", 10, Ui.Palette.EditingAccent, true));
             state.Children.Add(
                 Ui.Text(
                     settings.DockLocked ? "Arrastre bloqueado" : "Arrastra para mover",
