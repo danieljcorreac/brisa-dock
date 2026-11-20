@@ -1,12 +1,14 @@
 using System.Runtime.InteropServices;
 using Brisa.Core;
+using Windows.Win32;
+using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Brisa.WinUI;
 
-internal static class ContrastColors
+internal static unsafe class ContrastColors
 {
-    [DllImport("user32.dll")]
-    static extern uint GetSysColor(int index);
+    static uint GetSysColor(int index) => PInvoke.GetSysColor((SYS_COLOR_INDEX)index);
 
     static string Read(int index)
     {
@@ -22,18 +24,18 @@ internal static class ContrastColors
         public nint Scheme;
     }
 
-    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
-    static extern bool SystemParametersInfo(uint action, uint size, ref Contrast value, uint flags);
-
-    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
-    static extern bool SystemParametersInfo(uint action, uint size, ref int value, uint flags);
-
     public static bool Enabled
     {
         get
         {
             var value = new Contrast { Size = (uint)Marshal.SizeOf<Contrast>() };
-            return SystemParametersInfo(0x42, value.Size, ref value, 0) && (value.Flags & 1) != 0;
+            return PInvoke.SystemParametersInfo(
+                    SYSTEM_PARAMETERS_INFO_ACTION.SPI_GETHIGHCONTRAST,
+                    value.Size,
+                    &value,
+                    0
+                )
+                && (value.Flags & 1) != 0;
         }
     }
     public static bool AnimationsEnabled
@@ -41,7 +43,13 @@ internal static class ContrastColors
         get
         {
             int value = 1;
-            return !SystemParametersInfo(0x1042, 0, ref value, 0) || value != 0;
+            return !PInvoke.SystemParametersInfo(
+                    SYSTEM_PARAMETERS_INFO_ACTION.SPI_GETCLIENTAREAANIMATION,
+                    0,
+                    &value,
+                    0
+                )
+                || value != 0;
         }
     }
     public static string Background => Read(5);
