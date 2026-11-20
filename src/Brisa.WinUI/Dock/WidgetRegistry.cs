@@ -83,7 +83,7 @@ internal sealed class WidgetRegistry(IEnumerable<WidgetDefinition>? catalog = nu
                 }
                 instances.Add(id, widget);
             }
-            var tile = widget.BuildTile(() => OpenFromTile(widget));
+            var tile = widget.BuildTile(async () => await OpenFromTileAsync(widget));
             if (!activeIds.Contains(id))
             {
                 if (!previouslyActive.Contains(id))
@@ -173,7 +173,7 @@ internal sealed class WidgetRegistry(IEnumerable<WidgetDefinition>? catalog = nu
         }
     }
 
-    async void OpenFromTile(IDockWidget widget)
+    async Task OpenFromTileAsync(IDockWidget widget)
     {
         try
         {

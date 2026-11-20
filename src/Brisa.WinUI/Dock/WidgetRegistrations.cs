@@ -29,8 +29,10 @@ public sealed partial class MainWindow
         {
             DesktopUtilities.Keyboard();
         }
-        catch
+        catch (Exception error)
+            when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
+            BackgroundDiagnostics.Record("desktop-keyboard", error);
             ShowMessage("Teclado", "Windows no ha permitido abrir el teclado en pantalla.");
         }
     }

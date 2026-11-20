@@ -419,8 +419,10 @@ internal sealed class WindowsIntegration : IDisposable
             if (message is 0x1A or 0x15 or 0x31A)
                 accessibility?.Invoke();
         }
-        catch
-        { /* Never allow a managed exception to cross a native window procedure. */
+        catch (Exception error) when (UiFailureBudget.IsRecoverable(error))
+        {
+            // Recoverable shell callbacks must not unwind through the native window procedure.
+            BackgroundDiagnostics.Record("windows-integration-callback", error);
         }
         return DefSubclassProc(window, message, wParam, lParam);
     }
