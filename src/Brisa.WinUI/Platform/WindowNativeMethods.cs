@@ -8,6 +8,18 @@ namespace Brisa.WinUI;
 internal static partial class WindowNativeMethods
 {
     [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool IsWindow(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool IsIconic(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool ShowWindowAsync(nint hwnd, int command);
+
+    [LibraryImport("user32.dll")]
     internal static partial uint GetDpiForWindow(nint hwnd);
 
     [LibraryImport("user32.dll", SetLastError = true)]

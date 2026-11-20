@@ -11,17 +11,8 @@ internal static partial class DesktopWindows
     [DllImport("user32.dll")]
     static extern bool EnumChildWindows(nint parent, EnumWindow callback, nint state);
 
-    [DllImport("user32.dll")]
-    static extern bool IsWindow(nint hwnd);
-
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetWindowText(nint hwnd, StringBuilder text, int count);
-
-    [DllImport("user32.dll")]
-    static extern bool IsIconic(nint hwnd);
-
-    [DllImport("user32.dll")]
-    static extern bool ShowWindowAsync(nint hwnd, int command);
 
     [DllImport("kernel32.dll")]
     static extern nint OpenProcess(uint access, bool inherit, uint pid);
