@@ -236,138 +236,37 @@ internal sealed partial class UsageService
             rows.Add((title, number, meter, reset));
         }
         var options = Ui.Stack(12);
-        if (id == WidgetIds.Chatgpt)
+        void BuildOptions()
         {
-            options.Children.Add(
-                Ui.Text(
-                    "Esta lectura corresponde a los límites que devuelve Codex para tu plan. No cuenta mensajes del chat ni gasto de API.",
-                    12,
-                    Ui.MutedColor
-                )
-            );
-            if (!settings.CodexEnabled)
+            options.Children.Clear();
+            if (id == WidgetIds.Chatgpt)
             {
                 options.Children.Add(
                     Ui.Text(
-                        "Al conectar, Brisa consulta los límites mediante tu Codex CLI. Codex gestiona la sesión; Brisa no copia sus credenciales ni inicia conversaciones.",
-                        12
-                    )
-                );
-                options.Children.Add(
-                    Ui.Button(
-                        "Conectar con Codex CLI",
-                        "Conectar con Codex CLI",
-                        () =>
-                        {
-                            settings.CodexEnabled = true;
-                            preferences.Save();
-                            _ = RefreshUsageAsync(true, WidgetIds.Chatgpt);
-                        },
-                        true
-                    )
-                );
-            }
-            else
-            {
-                options.Children.Add(
-                    Ui.Text(
-                        "Actualización automática cada cinco minutos. La actualización manual se limita a una cada treinta segundos.",
-                        11,
+                        "Esta lectura corresponde a los límites que devuelve Codex para tu plan. No cuenta mensajes del chat ni gasto de API.",
+                        12,
                         Ui.MutedColor
                     )
                 );
-                options.Children.Add(
-                    Ui.Button("Desconectar de Brisa", "Desconectar cuota de Codex", () =>
-                    {
-                        settings.CodexEnabled = false;
-                        data[id] = UsageSnapshot.Empty(id, "Conecta tu plan");
-                        preferences.Save();
-                        work.Refresh();
-                        ShowUsage(id);
-                    })
-                );
-            }
-            options.Children.Add(
-                Ui.ButtonAsync("Elegir codex.exe…", "Elegir ejecutable de Codex", SelectCodexAsync)
-            );
-            options.Children.Add(
-                Ui.Text(
-                    "Si falta una sesión, inicia sesión desde Codex CLI con codex login y vuelve a actualizar.",
-                    12,
-                    Ui.MutedColor
-                )
-            );
-            options.Children.Add(
-                Ui.Button("Abrir panel oficial", "Abrir uso de Codex", () =>
-                    windowServices.Launch("https://chatgpt.com/codex/settings/usage")
-                )
-            );
-        }
-        else
-        {
-            options.Children.Add(Ui.Text("ELIGE CÓMO LEER TU CUOTA", 11, Ui.MutedColor, true));
-            void SelectSource(ClaudeSource source)
-            {
-                settings.ClaudeSource = source;
-                data[id] = UsageSnapshot.Empty(
-                    id,
-                    source == ClaudeSource.Off
-                        ? "Lectura de Claude desactivada."
-                        : "Comprobando la fuente elegida…"
-                );
-                data.ResetPoll();
-                preferences.Save();
-                work.Refresh();
-                ShowUsage(id);
-                _ = RefreshUsageAsync(true, WidgetIds.Claude);
-            }
-            options.Children.Add(
-                Ui.Button(
-                    settings.ClaudeSource == ClaudeSource.Desktop
-                        ? "✓ Usando Claude Desktop"
-                        : "Conectar con Claude Desktop",
-                    "Leer cuotas del historial local de Claude Desktop",
-                    () => SelectSource(ClaudeSource.Desktop),
-                    settings.ClaudeSource == ClaudeSource.Desktop
-                )
-            );
-            options.Children.Add(
-                Ui.Button(
-                    settings.ClaudeSource == ClaudeSource.Code
-                        ? "✓ Usando Claude Code"
-                        : "Usar Claude Code",
-                    "Leer cuotas del puente de Claude Code",
-                    () => SelectSource(ClaudeSource.Code),
-                    settings.ClaudeSource == ClaudeSource.Code
-                )
-            );
-            if (settings.ClaudeSource == ClaudeSource.Desktop)
-            {
-                if (settings.ClaudeDesktopDirect)
+                if (!settings.CodexEnabled)
                 {
                     options.Children.Add(
                         Ui.Text(
-                            "Consulta directa activada: Brisa usa en memoria la sesión cifrada de Desktop para pedir únicamente tus cuotas a api.anthropic.com. No guarda el token ni inicia conversaciones. Muestra 5 h, semana y Fable cuando Claude las facilita, con sus reinicios.",
-                            12,
-                            Ui.MutedColor
-                        )
-                    );
-                    options.Children.Add(
-                        Ui.Text(
-                            "Se consulta como máximo cada cinco minutos. Ante límites de consulta se espera al menos quince minutos. Si la sesión caduca, abre Desktop para renovarla.",
-                            11,
-                            Ui.MutedColor
+                            "Al conectar, Brisa consulta los límites mediante tu Codex CLI. Codex gestiona la sesión; Brisa no copia sus credenciales ni inicia conversaciones.",
+                            12
                         )
                     );
                     options.Children.Add(
                         Ui.Button(
-                            "Usar sólo historial local",
-                            "Desactivar consulta directa y acceso a la sesión de Desktop",
+                            "Conectar con Codex CLI",
+                            "Conectar con Codex CLI",
                             () =>
                             {
-                                settings.ClaudeDesktopDirect = false;
-                                SelectSource(ClaudeSource.Desktop);
-                            }
+                                settings.CodexEnabled = true;
+                                preferences.Save();
+                                _ = RefreshUsageAsync(true, WidgetIds.Chatgpt);
+                            },
+                            true
                         )
                     );
                 }
@@ -375,85 +274,200 @@ internal sealed partial class UsageService
                 {
                     options.Children.Add(
                         Ui.Text(
-                            "Modo local: el historial de Desktop puede quedar antiguo y no incluye Fable ni reinicios. Comprobar lectura local sólo vuelve a leerlo; no fuerza su actualización.",
+                            "Actualización automática cada cinco minutos. La actualización manual se limita a una cada treinta segundos.",
+                            11,
+                            Ui.MutedColor
+                        )
+                    );
+                    options.Children.Add(
+                        Ui.Button("Desconectar de Brisa", "Desconectar cuota de Codex", () =>
+                        {
+                            settings.CodexEnabled = false;
+                            data[id] = UsageSnapshot.Empty(id, "Conecta tu plan");
+                            preferences.Save();
+                            work.Refresh();
+                            Update();
+                        })
+                    );
+                }
+                options.Children.Add(
+                    Ui.ButtonAsync(
+                        "Elegir codex.exe…",
+                        "Elegir ejecutable de Codex",
+                        SelectCodexAsync
+                    )
+                );
+                options.Children.Add(
+                    Ui.Text(
+                        "Si falta una sesión, inicia sesión desde Codex CLI con codex login y vuelve a actualizar.",
+                        12,
+                        Ui.MutedColor
+                    )
+                );
+                options.Children.Add(
+                    Ui.Button("Abrir panel oficial", "Abrir uso de Codex", () =>
+                        windowServices.Launch("https://chatgpt.com/codex/settings/usage")
+                    )
+                );
+            }
+            else
+            {
+                options.Children.Add(Ui.Text("ELIGE CÓMO LEER TU CUOTA", 11, Ui.MutedColor, true));
+                void SelectSource(ClaudeSource source)
+                {
+                    settings.ClaudeSource = source;
+                    data[id] = UsageSnapshot.Empty(
+                        id,
+                        source == ClaudeSource.Off
+                            ? "Lectura de Claude desactivada."
+                            : "Comprobando la fuente elegida…"
+                    );
+                    data.ResetPoll();
+                    preferences.Save();
+                    work.Refresh();
+                    Update();
+                    _ = RefreshUsageAsync(true, WidgetIds.Claude);
+                }
+                options.Children.Add(
+                    Ui.Button(
+                        settings.ClaudeSource == ClaudeSource.Desktop
+                            ? "✓ Usando Claude Desktop"
+                            : "Conectar con Claude Desktop",
+                        "Leer cuotas del historial local de Claude Desktop",
+                        () => SelectSource(ClaudeSource.Desktop),
+                        settings.ClaudeSource == ClaudeSource.Desktop
+                    )
+                );
+                options.Children.Add(
+                    Ui.Button(
+                        settings.ClaudeSource == ClaudeSource.Code
+                            ? "✓ Usando Claude Code"
+                            : "Usar Claude Code",
+                        "Leer cuotas del puente de Claude Code",
+                        () => SelectSource(ClaudeSource.Code),
+                        settings.ClaudeSource == ClaudeSource.Code
+                    )
+                );
+                if (settings.ClaudeSource == ClaudeSource.Desktop)
+                {
+                    if (settings.ClaudeDesktopDirect)
+                    {
+                        options.Children.Add(
+                            Ui.Text(
+                                "Consulta directa activada: Brisa usa en memoria la sesión cifrada de Desktop para pedir únicamente tus cuotas a api.anthropic.com. No guarda el token ni inicia conversaciones. Muestra 5 h, semana y Fable cuando Claude las facilita, con sus reinicios.",
+                                12,
+                                Ui.MutedColor
+                            )
+                        );
+                        options.Children.Add(
+                            Ui.Text(
+                                "Se consulta como máximo cada cinco minutos. Ante límites de consulta se espera al menos quince minutos. Si la sesión caduca, abre Desktop para renovarla.",
+                                11,
+                                Ui.MutedColor
+                            )
+                        );
+                        options.Children.Add(
+                            Ui.Button(
+                                "Usar sólo historial local",
+                                "Desactivar consulta directa y acceso a la sesión de Desktop",
+                                () =>
+                                {
+                                    settings.ClaudeDesktopDirect = false;
+                                    SelectSource(ClaudeSource.Desktop);
+                                }
+                            )
+                        );
+                    }
+                    else
+                    {
+                        options.Children.Add(
+                            Ui.Text(
+                                "Modo local: el historial de Desktop puede quedar antiguo y no incluye Fable ni reinicios. Comprobar lectura local sólo vuelve a leerlo; no fuerza su actualización.",
+                                12,
+                                Ui.MutedColor
+                            )
+                        );
+                        options.Children.Add(
+                            Ui.Button(
+                                "Activar consulta directa…",
+                                "Revisar y autorizar la consulta de cuotas mediante la sesión de Desktop",
+                                ShowClaudeDirectConsent,
+                                true
+                            )
+                        );
+                    }
+                    options.Children.Add(
+                        Ui.Text(
+                            "La integración depende de interfaces internas de Claude que pueden cambiar. Brisa indica los fallos sin reemplazarlos por porcentajes inventados.",
+                            11,
+                            Ui.MutedColor
+                        )
+                    );
+                }
+                else if (settings.ClaudeSource == ClaudeSource.Code)
+                {
+                    options.Children.Add(
+                        Ui.Text(
+                            "Brisa recibe la cuota del plan que Claude Code entrega a statusLine. Se actualiza al usar Claude Code y puede incluir los reinicios.",
                             12,
                             Ui.MutedColor
                         )
                     );
                     options.Children.Add(
                         Ui.Button(
-                            "Activar consulta directa…",
-                            "Revisar y autorizar la consulta de cuotas mediante la sesión de Desktop",
-                            ShowClaudeDirectConsent,
+                            "Configurar puente de Claude Code",
+                            "Configurar puente de Claude Code",
+                            ShowClaudeSetup,
                             true
                         )
                     );
                 }
+                if (settings.ClaudeSource != ClaudeSource.Off)
+                    options.Children.Add(
+                        Ui.Button(
+                            "Desconectar de Brisa",
+                            "Desactivar la lectura de cuotas de Claude",
+                            () => SelectSource(ClaudeSource.Off)
+                        )
+                    );
                 options.Children.Add(
-                    Ui.Text(
-                        "La integración depende de interfaces internas de Claude que pueden cambiar. Brisa indica los fallos sin reemplazarlos por porcentajes inventados.",
-                        11,
-                        Ui.MutedColor
+                    Ui.Button("Abrir uso de Claude", "Abrir uso oficial de Claude", () =>
+                        windowServices.Launch("https://claude.ai/settings/usage")
                     )
                 );
             }
-            else if (settings.ClaudeSource == ClaudeSource.Code)
+        }
+        var actionsHost = new Grid();
+        body.Children.Add(actionsHost);
+        (bool Enabled, ClaudeSource Source, bool Direct)? renderedOptions = null;
+        Button? refresh = null;
+        void BuildActions(bool enabled)
+        {
+            var actions = new List<FrameworkElement>();
+            refresh = null;
+            if (enabled)
             {
-                options.Children.Add(
-                    Ui.Text(
-                        "Brisa recibe la cuota del plan que Claude Code entrega a statusLine. Se actualiza al usar Claude Code y puede incluir los reinicios.",
-                        12,
-                        Ui.MutedColor
+                refresh = Ui.Button(
+                    id == WidgetIds.Claude
+                    && !(
+                        settings.ClaudeSource == ClaudeSource.Desktop
+                        && settings.ClaudeDesktopDirect
                     )
+                        ? "Comprobar lectura"
+                        : "Actualizar cuotas",
+                    "Actualizar lectura de " + (id == WidgetIds.Claude ? "Claude" : "Codex"),
+                    () => _ = RefreshUsageAsync(true, id)
                 );
-                options.Children.Add(
-                    Ui.Button(
-                        "Configurar puente de Claude Code",
-                        "Configurar puente de Claude Code",
-                        ShowClaudeSetup,
-                        true
-                    )
-                );
+                actions.Add(refresh);
             }
-            if (settings.ClaudeSource != ClaudeSource.Off)
-                options.Children.Add(
-                    Ui.Button(
-                        "Desconectar de Brisa",
-                        "Desactivar la lectura de cuotas de Claude",
-                        () => SelectSource(ClaudeSource.Off)
-                    )
-                );
-            options.Children.Add(
-                Ui.Button("Abrir uso de Claude", "Abrir uso oficial de Claude", () =>
-                    windowServices.Launch("https://claude.ai/settings/usage")
+            actions.Add(
+                Ui.Button("Historial y avisos", "Historial y avisos de cuota", () =>
+                    ShowUsageHistory(id)
                 )
             );
+            actionsHost.Children.Clear();
+            actionsHost.Children.Add(ChoiceUi.Group(actions.Count, actions));
         }
-        var actions = new List<FrameworkElement>();
-        bool enabled =
-            id == WidgetIds.Chatgpt
-                ? settings.CodexEnabled
-                : settings.ClaudeSource != ClaudeSource.Off;
-        Button? refresh = null;
-        if (enabled)
-        {
-            refresh = Ui.Button(
-                id == WidgetIds.Claude
-                && !(settings.ClaudeSource == ClaudeSource.Desktop && settings.ClaudeDesktopDirect)
-                    ? "Comprobar lectura"
-                    : "Actualizar cuotas",
-                "Actualizar lectura de " + (id == WidgetIds.Claude ? "Claude" : "Codex"),
-                () => _ = RefreshUsageAsync(true, id)
-            );
-            refresh.IsEnabled = snapshot.State != ConnectionState.Loading;
-            actions.Add(refresh);
-        }
-        actions.Add(
-            Ui.Button("Historial y avisos", "Historial y avisos de cuota", () =>
-                ShowUsageHistory(id)
-            )
-        );
-        body.Children.Add(ChoiceUi.Group(actions.Count, actions));
         body.Children.Add(
             new Expander
             {
@@ -480,10 +494,16 @@ internal sealed partial class UsageService
                 id == WidgetIds.Chatgpt
                     ? settings.CodexEnabled
                     : settings.ClaudeSource != ClaudeSource.Off;
-            if (currentlyEnabled != enabled)
+            var mode = (
+                currentlyEnabled,
+                id == WidgetIds.Claude ? settings.ClaudeSource : ClaudeSource.Off,
+                id == WidgetIds.Claude && settings.ClaudeDesktopDirect
+            );
+            if (renderedOptions != mode)
             {
-                ShowUsage(id);
-                return;
+                renderedOptions = mode;
+                BuildOptions();
+                BuildActions(currentlyEnabled);
             }
             var now = DateTimeOffset.Now;
             var current = data[id].WithFreshness(now);
