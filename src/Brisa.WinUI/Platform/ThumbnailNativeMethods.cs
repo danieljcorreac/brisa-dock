@@ -5,6 +5,26 @@ namespace Brisa.WinUI;
 internal static partial class ThumbnailNativeMethods
 {
     [StructLayout(LayoutKind.Sequential)]
+    internal struct Margins
+    {
+        public int Left,
+            Right,
+            Top,
+            Bottom;
+    }
+
+    [LibraryImport("dwmapi.dll")]
+    internal static partial int DwmSetWindowAttribute(
+        nint hwnd,
+        int attribute,
+        ref uint value,
+        int size
+    );
+
+    [LibraryImport("dwmapi.dll")]
+    internal static partial int DwmExtendFrameIntoClientArea(nint hwnd, ref Margins margins);
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct Rect
     {
         public int Left,

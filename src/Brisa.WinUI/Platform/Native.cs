@@ -3,6 +3,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
 using static Brisa.WinUI.SystemStatsNativeMethods;
+using static Brisa.WinUI.ThumbnailNativeMethods;
 using static Brisa.WinUI.WindowNativeMethods;
 
 namespace Brisa.WinUI;
@@ -25,35 +26,6 @@ internal static class Native
                 return true;
         return false;
     }
-
-    [DllImport("user32.dll")]
-    static extern uint GetDpiForWindow(nint hwnd);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    static extern bool SetWindowPos(
-        nint hwnd,
-        nint insertAfter,
-        int x,
-        int y,
-        int cx,
-        int cy,
-        uint flags
-    );
-
-    [DllImport("dwmapi.dll")]
-    static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref uint value, int size);
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct Margins
-    {
-        public int Left,
-            Right,
-            Top,
-            Bottom;
-    }
-
-    [DllImport("dwmapi.dll")]
-    static extern int DwmExtendFrameIntoClientArea(nint hwnd, ref Margins margins);
 
     public static double Dpi(Window window) =>
         GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(window)) / 96d;
