@@ -35,6 +35,8 @@ internal sealed partial class StartupDiagnostics(Action exit)
         );
         probe.AppWindow.Show(false);
         await Task.Delay(250);
+        probe.Activate();
+        await Task.Delay(250);
         probe.Title = "Brisa window event fixture updated";
         await Task.Delay(250);
         probe.AppWindow.Hide();
@@ -48,7 +50,9 @@ internal sealed partial class StartupDiagnostics(Action exit)
                 {
                     Registered = changes.Active,
                     Events = observed.Order().ToArray(),
+                    ForegroundObserved = observed.Contains(3),
                     Passed = changes.Active
+                        && observed.Contains(3)
                         && observed.Contains(0x8001)
                         && observed.Contains(0x8002)
                         && observed.Contains(0x8003)
