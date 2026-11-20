@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using Brisa.Core;
+using static Brisa.WinUI.DesktopUtilityNativeMethods;
 using static Brisa.WinUI.IconBitmapNativeMethods;
 
 namespace Brisa.WinUI;
@@ -10,7 +11,7 @@ internal record ShellIcon(int Width, int Height, byte[] Pixels);
 internal static partial class ShellIcons
 {
     [StructLayout(LayoutKind.Sequential)]
-    struct Size
+    internal struct Size
     {
         public int X,
             Y;
@@ -21,7 +22,7 @@ internal static partial class ShellIcons
         Guid("BCC18B79-BA16-442F-80C4-8A59C30C463B"),
         InterfaceType(ComInterfaceType.InterfaceIsIUnknown)
     ]
-    interface IImageFactory
+    internal interface IImageFactory
     {
         void GetImage(Size size, uint flags, out nint bitmap);
     }

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using static Brisa.WinUI.DesktopUtilityNativeMethods;
 using static Brisa.WinUI.PropertyVariantNativeMethods;
 
 namespace Brisa.WinUI;
@@ -52,7 +53,7 @@ internal static partial class RecentDocuments
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    struct Key
+    internal struct Key
     {
         public Guid Format;
         public uint Id;
@@ -63,7 +64,7 @@ internal static partial class RecentDocuments
         Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"),
         InterfaceType(ComInterfaceType.InterfaceIsIUnknown)
     ]
-    interface IProperties
+    internal interface IProperties
     {
         void GetCount(out uint count);
         void GetAt(uint index, out Key key);
