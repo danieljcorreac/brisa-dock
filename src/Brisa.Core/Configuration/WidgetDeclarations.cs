@@ -43,14 +43,7 @@ internal static class WidgetDeclarations
     {
         add(
             10,
-            new(
-                WidgetIds.Apps,
-                "Aplicaciones",
-                "Escritorio",
-                "Accesos a aplicaciones, archivos y carpetas, y tus ventanas abiertas.",
-                "\uE8A5",
-                220
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Apps, "Desktop", "\uE8A5", 220)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => new AppsWidget(this)
@@ -58,14 +51,7 @@ internal static class WidgetDeclarations
         );
         add(
             240,
-            new(
-                WidgetIds.Search,
-                "Buscar",
-                "Aplicaciones y archivos",
-                "Busca en la web o abre una ruta de carpeta.",
-                "\uE721",
-                62
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Search, "ApplicationsAndFiles", "\uE721", 62)
 #if BRISA_WIDGET_FACTORIES
             ,
             () =>
@@ -79,11 +65,9 @@ internal static class WidgetDeclarations
         );
         add(
             250,
-            new(
+            WidgetCatalogResources.Describe(
                 WidgetIds.RecycleBin,
-                "Papelera",
-                "Aplicaciones y archivos",
-                "Elementos y tamaño de la papelera de Windows.",
+                "ApplicationsAndFiles",
                 "\uE74D",
                 72
             )
@@ -94,14 +78,7 @@ internal static class WidgetDeclarations
         );
         add(
             260,
-            new(
-                WidgetIds.Keyboard,
-                "Teclado en pantalla",
-                "Escritorio",
-                "Abre o cierra el teclado en pantalla de Windows.",
-                "\uE765",
-                62
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Keyboard, "Desktop", "\uE765", 62)
 #if BRISA_WIDGET_FACTORIES
             ,
             () =>
@@ -123,11 +100,9 @@ internal static class WidgetDeclarations
     {
         add(
             20,
-            new(
+            WidgetCatalogResources.Describe(
                 WidgetIds.Claude,
-                "Claude",
-                "Inteligencia artificial",
-                "Cuota del plan desde Claude Desktop o Claude Code.",
+                "ArtificialIntelligence",
                 "\uE8D4",
                 226
             )
@@ -138,11 +113,9 @@ internal static class WidgetDeclarations
         );
         add(
             30,
-            new(
+            WidgetCatalogResources.Describe(
                 WidgetIds.Chatgpt,
-                "ChatGPT · Codex",
-                "Inteligencia artificial",
-                "Límites del plan a través del conector oficial de Codex.",
+                "ArtificialIntelligence",
                 "\uE99A",
                 226
             )
@@ -153,11 +126,9 @@ internal static class WidgetDeclarations
         );
         add(
             130,
-            new(
+            WidgetCatalogResources.Describe(
                 WidgetIds.AiLimits,
-                "Límites de IA",
-                "Inteligencia artificial",
-                "Claude y Codex juntos, con cuota y reinicios.",
+                "ArtificialIntelligence",
                 "\uE99A",
                 276
             )
@@ -176,14 +147,7 @@ internal static class WidgetDeclarations
     {
         add(
             40,
-            new(
-                WidgetIds.System,
-                "Sistema",
-                "Escritorio",
-                "CPU y memoria de tu PC, en tiempo real.",
-                "\uE9D9",
-                112
-            )
+            WidgetCatalogResources.Describe(WidgetIds.System, "Desktop", "\uE9D9", 112)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => metrics.CreateSystemWidget()
@@ -191,14 +155,7 @@ internal static class WidgetDeclarations
         );
         add(
             50,
-            new(
-                WidgetIds.Battery,
-                "Batería",
-                "Escritorio",
-                "Carga y alimentación del equipo.",
-                "\uE83F",
-                80
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Battery, "Desktop", "\uE83F", 80)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => new BatteryWidget(metrics)
@@ -206,14 +163,7 @@ internal static class WidgetDeclarations
         );
         add(
             220,
-            new(
-                WidgetIds.Storage,
-                "Almacenamiento",
-                "Escritorio",
-                "Espacio libre y ocupado de la unidad elegida.",
-                "\uEDA2",
-                110
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Storage, "Desktop", "\uEDA2", 110)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => new StorageWidget(metrics)
@@ -221,14 +171,7 @@ internal static class WidgetDeclarations
         );
         add(
             230,
-            new(
-                WidgetIds.Network,
-                "Red",
-                "Escritorio",
-                "Descarga y subida agregadas de interfaces activas.",
-                "\uE839",
-                120
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Network, "Desktop", "\uE839", 120)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => new NetworkWidget(metrics)
@@ -236,14 +179,7 @@ internal static class WidgetDeclarations
         );
         add(
             270,
-            new(
-                WidgetIds.Cpu,
-                "CPU",
-                "Escritorio",
-                "Carga de CPU con indicador circular.",
-                "\uE9D9",
-                76
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Cpu, "Desktop", "\uE9D9", 76)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => new CpuWidget(metrics)
@@ -251,14 +187,7 @@ internal static class WidgetDeclarations
         );
         add(
             280,
-            new(
-                WidgetIds.Ram,
-                "RAM",
-                "Escritorio",
-                "Memoria en uso con indicador circular.",
-                "\uE950",
-                76
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Ram, "Desktop", "\uE950", 76)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => new RamWidget(metrics)
@@ -274,14 +203,7 @@ internal static class WidgetDeclarations
     {
         add(
             60,
-            new(
-                WidgetIds.Sound,
-                "Sonido",
-                "Escritorio",
-                "Volumen y silencio del dispositivo de salida.",
-                "\uE767",
-                62
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Sound, "Desktop", "\uE767", 62)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => soundFeature
@@ -289,14 +211,7 @@ internal static class WidgetDeclarations
         );
         add(
             110,
-            new(
-                WidgetIds.Music,
-                "Reproducción",
-                "Tu día",
-                "Título y controles de la sesión multimedia de Windows.",
-                "\uE8D6",
-                164
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Music, "YourDay", "\uE8D6", 164)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => mediaFeature
@@ -312,14 +227,7 @@ internal static class WidgetDeclarations
     {
         add(
             80,
-            new(
-                WidgetIds.Tasks,
-                "Tareas",
-                "Tu día",
-                "Anota lo pendiente y márcalo al terminar.",
-                "\uE73A",
-                80
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Tasks, "YourDay", "\uE73A", 80)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => tasksFeature
@@ -327,14 +235,7 @@ internal static class WidgetDeclarations
         );
         add(
             90,
-            new(
-                WidgetIds.Notes,
-                "Notas",
-                "Tu día",
-                "Una nota rápida que se guarda en este equipo.",
-                "\uE70B",
-                66
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Notes, "YourDay", "\uE70B", 66)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => notesFeature
@@ -342,14 +243,7 @@ internal static class WidgetDeclarations
         );
         add(
             100,
-            new(
-                WidgetIds.Focus,
-                "Foco",
-                "Tu día",
-                "Temporizador de 25 minutos, con pausa y reinicio.",
-                "\uE916",
-                84
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Focus, "YourDay", "\uE916", 84)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => new FocusWidget(sessions)
@@ -357,14 +251,7 @@ internal static class WidgetDeclarations
         );
         add(
             140,
-            new(
-                WidgetIds.Timer,
-                "Temporizador",
-                "Tu día",
-                "Horas, minutos y segundos, pausa y duraciones favoritas.",
-                "\uE916",
-                92
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Timer, "YourDay", "\uE916", 92)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => new TimerWidget(sessions)
@@ -372,14 +259,7 @@ internal static class WidgetDeclarations
         );
         add(
             150,
-            new(
-                WidgetIds.Stopwatch,
-                "Cronómetro",
-                "Tu día",
-                "Tiempo transcurrido y vueltas.",
-                "\uE768",
-                96
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Stopwatch, "YourDay", "\uE768", 96)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => new StopwatchWidget(sessions)
@@ -395,14 +275,7 @@ internal static class WidgetDeclarations
     {
         add(
             70,
-            new(
-                WidgetIds.Clock,
-                "Hoy",
-                "Tu día",
-                "Hora, fecha y calendario mensual.",
-                "\uE787",
-                114
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Clock, "YourDay", "\uE787", 114)
 #if BRISA_WIDGET_FACTORIES
             ,
             () =>
@@ -416,14 +289,7 @@ internal static class WidgetDeclarations
         );
         add(
             160,
-            new(
-                WidgetIds.DayProgress,
-                "Progreso del día",
-                "Tiempo y relojes",
-                "El día transcurrido, con porcentaje y barra.",
-                "\uE787",
-                100
-            )
+            WidgetCatalogResources.Describe(WidgetIds.DayProgress, "TimeAndClocks", "\uE787", 100)
 #if BRISA_WIDGET_FACTORIES
             ,
             () =>
@@ -438,11 +304,9 @@ internal static class WidgetDeclarations
         );
         add(
             170,
-            new(
+            WidgetCatalogResources.Describe(
                 WidgetIds.MonthProgress,
-                "Progreso del mes",
-                "Tiempo y relojes",
-                "El mes transcurrido, incluidos días y horas.",
+                "TimeAndClocks",
                 "\uE787",
                 100
             )
@@ -460,14 +324,7 @@ internal static class WidgetDeclarations
         );
         add(
             180,
-            new(
-                WidgetIds.YearProgress,
-                "Progreso del año",
-                "Tiempo y relojes",
-                "El año transcurrido, respetando años bisiestos.",
-                "\uE787",
-                100
-            )
+            WidgetCatalogResources.Describe(WidgetIds.YearProgress, "TimeAndClocks", "\uE787", 100)
 #if BRISA_WIDGET_FACTORIES
             ,
             () =>
@@ -482,14 +339,7 @@ internal static class WidgetDeclarations
         );
         add(
             190,
-            new(
-                WidgetIds.Date,
-                "Fecha",
-                "Tiempo y relojes",
-                "Fecha completa y acceso al calendario.",
-                "\uE787",
-                128
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Date, "TimeAndClocks", "\uE787", 128)
 #if BRISA_WIDGET_FACTORIES
             ,
             () =>
@@ -498,14 +348,7 @@ internal static class WidgetDeclarations
         );
         add(
             200,
-            new(
-                WidgetIds.DayNumber,
-                "Día del mes",
-                "Tiempo y relojes",
-                "El día como una pequeña hoja de calendario.",
-                "\uE787",
-                72
-            )
+            WidgetCatalogResources.Describe(WidgetIds.DayNumber, "TimeAndClocks", "\uE787", 72)
 #if BRISA_WIDGET_FACTORIES
             ,
             () =>
@@ -518,14 +361,7 @@ internal static class WidgetDeclarations
         );
         add(
             210,
-            new(
-                WidgetIds.WorldTime,
-                "Hora mundial",
-                "Tiempo y relojes",
-                "Una zona horaria elegida, con su diferencia horaria.",
-                "\uE774",
-                120
-            )
+            WidgetCatalogResources.Describe(WidgetIds.WorldTime, "TimeAndClocks", "\uE774", 120)
 #if BRISA_WIDGET_FACTORIES
             ,
             () =>
@@ -546,14 +382,7 @@ internal static class WidgetDeclarations
     {
         add(
             120,
-            new(
-                WidgetIds.Weather,
-                "Tiempo",
-                "Tu día",
-                "Temperatura y previsión del día en la ciudad que elijas.",
-                "\uE753",
-                96
-            )
+            WidgetCatalogResources.Describe(WidgetIds.Weather, "YourDay", "\uE753", 96)
 #if BRISA_WIDGET_FACTORIES
             ,
             () => weatherFeature
