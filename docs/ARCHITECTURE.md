@@ -7,6 +7,8 @@
 - `src/Brisa.Windows`: Windows-specific adapters, including DPAPI access for the existing opt-in Claude Desktop provider.
 
 The usage feature's `UsageData` owns reading state, polling budgets, history and alert delivery without depending on UI controls. `UsageService` handles panel and tile presentation and reacts to reading changes.
+
+For the local Claude Code cache, file notifications mark the reading dirty rather than starting work on the watcher thread. Scheduled reads coalesce those notifications under the existing quota budget. A 45-second fallback checks for missed notifications; if watching fails, the original scheduled reads continue.
 - `tools/Brisa.Setup`: per-user setup with an embedded, validated archive and no account credentials.
 - `tests/Brisa.Tests`: xUnit Core cases with deterministic fixtures for upstream providers and persistence.
 - `tests/Brisa.Checks`: diagnostic probes and the simulated Codex subprocess.

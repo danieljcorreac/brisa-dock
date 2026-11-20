@@ -6,11 +6,13 @@ namespace Brisa.Core;
 
 public sealed class ClaudeFileProvider(string directory) : IUsageProvider
 {
+    public const string CacheFileName = "claude-usage.json";
+
     public string Id => WidgetIds.Claude;
 
     public Task<UsageSnapshot> RefreshAsync(CancellationToken cancellationToken)
     {
-        var path = Path.Combine(directory, "claude-usage.json");
+        var path = Path.Combine(directory, CacheFileName);
         try
         {
             if (!File.Exists(path))

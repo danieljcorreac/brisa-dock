@@ -44,6 +44,8 @@ internal sealed partial class UsageService
 
     public void Poll() => data.Poll();
 
+    public void StopWatching() => data.StopWatching();
+
     Task RefreshUsageAsync(bool force = false, string? provider = null) =>
         data.RefreshAsync(force, provider);
 }

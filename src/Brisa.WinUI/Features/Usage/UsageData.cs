@@ -41,8 +41,54 @@ internal sealed class UsageData
 
     public void Poll()
     {
+        UpdateFileWatcher();
         if (time.GetLocalNow() - lastAiPoll > TimeSpan.FromSeconds(5))
             work.RunBackground("usage", _ => RefreshAsync());
+    }
+
+    ClaudeCacheWatcher? fileWatcher;
+    DateTimeOffset retryWatchingAt;
+    DateTimeOffset lastFileRead;
+    long lastFileVersion;
+
+    void UpdateFileWatcher()
+    {
+        if (
+            LaunchOptions.Current.ReviewFixtures
+            || work.Closing
+            || settings.ClaudeSource != ClaudeSource.Code
+            || !IncludesProvider(WidgetIds.Claude, null, false)
+        )
+        {
+            StopWatching();
+            return;
+        }
+        var now = time.GetLocalNow();
+        if (fileWatcher?.Failure is { } failure)
+        {
+            BackgroundDiagnostics.Record("claude-cache-watch", failure);
+            StopWatching();
+            retryWatchingAt = now.AddSeconds(45);
+        }
+        if (fileWatcher != null || now < retryWatchingAt)
+            return;
+        try
+        {
+            fileWatcher = new ClaudeCacheWatcher(directoryPath);
+            lastFileVersion = -1;
+        }
+        catch (Exception e)
+            when (e is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            BackgroundDiagnostics.Record("claude-cache-watch", e);
+            retryWatchingAt = now.AddSeconds(45);
+        }
+    }
+
+    public void StopWatching()
+    {
+        fileWatcher?.Dispose();
+        fileWatcher = null;
     }
 
     readonly ClaudeDesktopDirectProvider claudeDirect = new(
@@ -72,6 +118,9 @@ internal sealed class UsageData
                 ClaudeSource source = settings.ClaudeSource;
                 bool direct = settings.ClaudeDesktopDirect;
                 string key = "claude:" + source + ":" + direct;
+                var watcher = source == ClaudeSource.Code ? fileWatcher : null;
+                long version = watcher?.Version ?? 0;
+                var now = time.GetLocalNow();
                 if (source == ClaudeSource.Off)
                 {
                     if (usage[WidgetIds.Claude].State != ConnectionState.Disconnected)
@@ -84,9 +133,15 @@ internal sealed class UsageData
                     }
                 }
                 else if (
-                    usageSchedule.TryStart(
+                    (
+                        force
+                        || watcher == null
+                        || version != lastFileVersion
+                        || now - lastFileRead >= TimeSpan.FromSeconds(45)
+                    )
+                    && usageSchedule.TryStart(
                         key,
-                        time.GetLocalNow(),
+                        now,
                         TimeSpan.FromSeconds(source == ClaudeSource.Desktop && direct ? 300 : 30),
                         force
                     )
@@ -94,6 +149,11 @@ internal sealed class UsageData
                 {
                     try
                     {
+                        if (watcher != null)
+                        {
+                            lastFileVersion = version;
+                            lastFileRead = now;
+                        }
                         var claude = source switch
                         {
                             ClaudeSource.Desktop when direct => await claudeDirect.RefreshAsync(
