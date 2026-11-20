@@ -211,10 +211,9 @@ public sealed class UsageTests
     }
 
     [Fact]
-    public async Task Validates_desktop_sessions_and_direct_quota_requests()
+    public void Validates_fixture_desktop_sessions_and_authenticated_cache()
     {
         var directNow = DateTimeOffset.UtcNow;
-        var directPayload = DirectQuotaFixture(directNow);
         string CredentialKey(
             string account = "account",
             string org = "org",
@@ -336,6 +335,16 @@ public sealed class UsageTests
         }
         CryptographicOperations.ZeroMemory(aesKey);
         CryptographicOperations.ZeroMemory(clear);
+    }
+
+    static ClaudeDesktopCredential DirectCredentialFixture() =>
+        new("fixture-secret", "account:org");
+
+    [Fact]
+    public async Task Direct_quota_requests_use_fixed_destination_and_cache_repeated_refreshes()
+    {
+        var directNow = DateTimeOffset.UnixEpoch;
+        var directPayload = DirectQuotaFixture(directNow);
         int directRequests = 0;
         bool correctDestination = true;
         using var directClient = new HttpClient(
@@ -352,7 +361,7 @@ public sealed class UsageTests
         );
         var directProvider = new ClaudeDesktopDirectProvider(
             directClient,
-            () => selectedCredential,
+            DirectCredentialFixture,
             () => directNow
         );
         var firstDirect = await directProvider.RefreshAsync(TestContext.Current.CancellationToken);
@@ -364,6 +373,12 @@ public sealed class UsageTests
                 && secondDirect.UpdatedAt == firstDirect.UpdatedAt,
             "Direct quota connection sends only authenticated GET to its fixed destination and caches repeated refreshes"
         );
+    }
+
+    [Fact]
+    public async Task Direct_quota_rate_limits_delay_the_next_request()
+    {
+        var directNow = DateTimeOffset.UnixEpoch;
         int throttledRequests = 0;
         using var throttledClient = new HttpClient(
             new QuotaTestHttpHandler(_ =>
@@ -374,7 +389,7 @@ public sealed class UsageTests
         );
         var throttledProvider = new ClaudeDesktopDirectProvider(
             throttledClient,
-            () => selectedCredential,
+            DirectCredentialFixture,
             () => directNow
         );
         await throttledProvider.RefreshAsync(TestContext.Current.CancellationToken);
@@ -384,13 +399,19 @@ public sealed class UsageTests
             throttledRequests == 1,
             "Desktop usage rate limiting enforces at least fifteen minutes of backoff"
         );
+    }
+
+    [Fact]
+    public async Task Expired_desktop_authorization_does_not_show_quota()
+    {
         using var unauthorizedClient = new HttpClient(
             new QuotaTestHttpHandler(_ => new(HttpStatusCode.Unauthorized))
         );
         Assert.True(
             (
-                await new ClaudeDesktopDirectProvider(unauthorizedClient, () =>
-                    selectedCredential
+                await new ClaudeDesktopDirectProvider(
+                    unauthorizedClient,
+                    DirectCredentialFixture
                 ).RefreshAsync(TestContext.Current.CancellationToken)
             )
                 .Windows
