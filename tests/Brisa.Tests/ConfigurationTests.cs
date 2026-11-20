@@ -343,7 +343,7 @@ public sealed class ConfigurationTests
     }
 
     [Fact]
-    public async Task Persists_settings_and_recovers_transactionally()
+    public void Settings_roundtrip_preserves_content_and_widget_order()
     {
         var settings = new DockSettings
         {
@@ -371,7 +371,13 @@ public sealed class ConfigurationTests
                 && restored.Widgets.SequenceEqual(settings.Widgets),
             "Settings roundtrip retains content and widget order"
         );
-        var folderFixture = Path.Combine(directory, "folder-preview");
+    }
+
+    [Fact]
+    public void Lists_folders_before_files_and_bounds_previews()
+    {
+        using var temp = new TemporaryDirectory();
+        var folderFixture = temp.Path;
         Directory.CreateDirectory(Path.Combine(folderFixture, "Z Carpeta"));
         File.WriteAllText(Path.Combine(folderFixture, "A archivo.txt"), "fixture");
         File.WriteAllText(Path.Combine(folderFixture, "B archivo.txt"), "fixture");
@@ -390,9 +396,15 @@ public sealed class ConfigurationTests
             FolderBrowser.Read(Path.Combine(folderFixture, "Z Carpeta")).Entries.Count == 0,
             "An empty folder has an explicit empty listing"
         );
+    }
+
+    [Fact]
+    public void Backups_preserve_folder_shortcuts_and_legacy_shortcuts_stay_regular()
+    {
+        using var temp = new TemporaryDirectory();
         var folderSettings = new DockSettings
         {
-            Apps = [new("folder", "Mi carpeta", folderFixture, Folder: true)],
+            Apps = [new("folder", "Mi carpeta", temp.Path, Folder: true)],
         };
         Assert.True(
             SettingsBackup
@@ -408,6 +420,15 @@ public sealed class ConfigurationTests
                 is { Folder: false },
             "Existing application shortcuts remain applications when the folder field is absent"
         );
+    }
+
+    [Fact]
+    public void Recovers_corrupt_settings_and_keeps_the_damaged_file()
+    {
+        using var temp = new TemporaryDirectory();
+        var directory = temp.Path;
+        var store = new SettingsStore(directory);
+        store.Save(new DockSettings());
         var recoveryDirectory = Path.Combine(directory, "recovery");
         var recoveryStore = new SettingsStore(recoveryDirectory);
         recoveryStore.Save(new DockSettings { Note = "Keep this", MonitorId = "preferred-screen" });
@@ -428,7 +449,7 @@ public sealed class ConfigurationTests
             "Recovery preserves the damaged original and writes valid settings atomically"
         );
         File.WriteAllText(Path.Combine(directory, "dock.json"), "broken-json");
-        restored = store.Load();
+        var restored = store.Load();
         Assert.True(
             store.Warning != null && restored.Version == 2,
             "Corrupt settings handled explicitly"
@@ -438,9 +459,13 @@ public sealed class ConfigurationTests
             Directory.GetFiles(directory, "*.backup-*").Length == 1,
             "Corrupt settings preserved before replacement"
         );
-        var empty = await new ClaudeFileProvider(directory).RefreshAsync(
-            TestContext.Current.CancellationToken
-        );
+    }
+
+    [Fact]
+    public void Backup_restore_preserves_connections_and_can_be_undone()
+    {
+        using var temp = new TemporaryDirectory();
+        var directory = temp.Path;
         var transactionalStore = new SettingsStore(Path.Combine(directory, "restore-transaction"));
         var transactionalCurrent = new DockSettings
         {
@@ -524,10 +549,23 @@ public sealed class ConfigurationTests
                 && transactionalCurrent.Tasks.Single().Id == "keep",
             "The automatically saved pre-restore copy can undo a restoration"
         );
-        Assert.True(
-            empty.State == ConnectionState.Disconnected,
-            "Missing Claude bridge file stays disconnected"
+    }
+
+    [Fact]
+    public async Task Missing_bridge_cache_stays_disconnected()
+    {
+        using var temp = new TemporaryDirectory();
+        var empty = await new ClaudeFileProvider(temp.Path).RefreshAsync(
+            TestContext.Current.CancellationToken
         );
+        Assert.Equal(ConnectionState.Disconnected, empty.State);
+    }
+
+    [Fact]
+    public async Task Desktop_history_handles_missing_partial_and_oversized_files()
+    {
+        using var temp = new TemporaryDirectory();
+        var directory = temp.Path;
         var desktopNow = DateTimeOffset.FromUnixTimeMilliseconds(1794823200000);
         string DesktopFixture(object[] samples, object? version = null) =>
             JsonSerializer.Serialize(new { version = version ?? (object)2, samples });
