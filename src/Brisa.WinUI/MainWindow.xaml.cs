@@ -600,8 +600,10 @@ public sealed partial class MainWindow : Window
                 }
             );
         }
-        catch
-        { /* Keep the vector fallback when the shell cannot provide an icon. */
+        catch (Exception error) when (UiFailureBudget.IsRecoverable(error))
+        {
+            // Shell icon providers can surface different HRESULTs; retain the vector fallback.
+            BackgroundDiagnostics.Record("shell-icon", error);
         }
     }
 
@@ -773,7 +775,13 @@ public sealed partial class MainWindow : Window
             else
                 Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
         }
-        catch
+        catch (Exception error)
+            when (error
+                    is System.ComponentModel.Win32Exception
+                        or InvalidOperationException
+                        or ArgumentException
+                        or System.Runtime.InteropServices.COMException
+            )
         {
             ShowMessage(
                 "No se pudo abrir",

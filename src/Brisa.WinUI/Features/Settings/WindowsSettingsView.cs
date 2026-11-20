@@ -94,8 +94,10 @@ public sealed partial class MainWindow
             windowsIntegration.SetTray(settings.TrayIcon);
             windowsIntegration.SetHotkeys(settings.GlobalShortcuts);
         }
-        catch
+        catch (Exception error) when (UiFailureBudget.IsRecoverable(error))
         {
+            // Keep the dock available when optional Windows integration cannot be initialized.
+            BackgroundDiagnostics.Record("windows-integration", error);
             windowsIntegration?.Dispose();
             windowsIntegration = null;
             AppWindow.IsShownInSwitchers = true;
@@ -240,8 +242,14 @@ public sealed partial class MainWindow
         {
             startup.IsOn = StartupRegistration.Enabled;
         }
-        catch
+        catch (Exception error)
+            when (error
+                    is IOException
+                        or UnauthorizedAccessException
+                        or System.Security.SecurityException
+            )
         {
+            BackgroundDiagnostics.Record("startup-registry", error);
             startup.IsEnabled = false;
         }
         startup.Toggled += (_, _) =>

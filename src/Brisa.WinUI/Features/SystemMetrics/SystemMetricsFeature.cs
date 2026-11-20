@@ -81,8 +81,9 @@ internal sealed class SystemMetricsFeature(
                 {
                     return d.IsReady;
                 }
-                catch
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
+                    BackgroundDiagnostics.Record("drive-readiness", error);
                     return false;
                 }
             })
