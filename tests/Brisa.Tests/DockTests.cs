@@ -61,7 +61,7 @@ public sealed class DockTests
     }
 
     [Fact]
-    public void Fits_and_anchors_panels_across_displays()
+    public void Fits_panels_on_a_short_secondary_monitor()
     {
         var shortWork = new PreviewRect(781, 2160, 1920, 550);
         var bottomDock = new PreviewRect(950, 2595, 1500, 103);
@@ -71,6 +71,20 @@ public sealed class DockTests
             from wide in new[] { false, true }
             select PanelLayout.Fit(shortWork, bottomDock, dpi * size, wide, 1200, 2600)
         ).ToArray();
+        Assert.True(
+            panelCases.All(p =>
+                p.X >= shortWork.X + 12
+                && p.Y >= shortWork.Y + 12
+                && p.X + p.Width <= shortWork.X + shortWork.Width - 12
+                && p.Y + p.Height <= bottomDock.Y - 12
+            ),
+            "Panels fit above a bottom dock on a short secondary monitor at all three sizes and DPI scales"
+        );
+    }
+
+    [Fact]
+    public void Navigation_keeps_the_original_panel_anchor_after_dock_resize()
+    {
         var navigationAnchor = new PanelAnchor();
         var anchorWork = new PreviewRect(0, 0, 1920, 1080);
         var originalDock = new PreviewRect(200, 960, 1500, 90);
@@ -113,6 +127,25 @@ public sealed class DockTests
             PanelLayout.Fit(anchorWork, smallerDock, 1, false, 650).X != firstOptions.X,
             "Regression scenario would move the panel when using the rebuilt dock anchor"
         );
+    }
+
+    [Fact]
+    public void Returning_from_a_wide_panel_restores_the_original_narrow_anchor()
+    {
+        var navigationAnchor = new PanelAnchor();
+        var anchorWork = new PreviewRect(0, 0, 1920, 1080);
+        var originalDock = new PreviewRect(200, 960, 1500, 90);
+        var smallerDock = new PreviewRect(450, 960, 1000, 90);
+        var firstOptions = navigationAnchor.Place(
+            anchorWork,
+            originalDock,
+            1,
+            false,
+            500,
+            1650,
+            false,
+            true
+        );
         var wideNavigation = navigationAnchor.Place(
             anchorWork,
             smallerDock,
@@ -139,6 +172,25 @@ public sealed class DockTests
                 && narrowReturn.X == firstOptions.X,
             "Wide panels fit the monitor and return to the original narrow position"
         );
+    }
+
+    [Fact]
+    public void Clicking_another_widget_starts_a_fresh_anchor()
+    {
+        var navigationAnchor = new PanelAnchor();
+        var anchorWork = new PreviewRect(0, 0, 1920, 1080);
+        var originalDock = new PreviewRect(200, 960, 1500, 90);
+        var smallerDock = new PreviewRect(450, 960, 1000, 90);
+        var firstOptions = navigationAnchor.Place(
+            anchorWork,
+            originalDock,
+            1,
+            false,
+            500,
+            1650,
+            false,
+            true
+        );
         var differentWidget = navigationAnchor.Place(
             anchorWork,
             smallerDock,
@@ -153,6 +205,15 @@ public sealed class DockTests
             differentWidget.X != firstOptions.X && differentWidget.X == 445,
             "Clicking a different dock element starts a fresh panel anchor"
         );
+    }
+
+    [Fact]
+    public void Reopening_a_panel_uses_its_new_opening_anchor()
+    {
+        var navigationAnchor = new PanelAnchor();
+        var anchorWork = new PreviewRect(0, 0, 1920, 1080);
+        var smallerDock = new PreviewRect(450, 960, 1000, 90);
+        navigationAnchor.Place(anchorWork, smallerDock, 1, false, 500, 650, false, true);
         var reopenedOptions = navigationAnchor.Place(
             anchorWork,
             smallerDock,
@@ -166,6 +227,22 @@ public sealed class DockTests
         Assert.True(
             reopenedOptions.X == 1195,
             "Reopening a closed panel uses its new opening anchor"
+        );
+    }
+
+    [Fact]
+    public void Moving_monitors_recalculates_placement_for_the_new_work_area()
+    {
+        var navigationAnchor = new PanelAnchor();
+        navigationAnchor.Place(
+            new(0, 0, 1920, 1080),
+            new(450, 960, 1000, 90),
+            1,
+            false,
+            500,
+            1400,
+            false,
+            true
         );
         var movedMonitor = navigationAnchor.Place(
             new(-1920, 0, 1920, 1080),
@@ -183,6 +260,24 @@ public sealed class DockTests
                 && movedMonitor.X + movedMonitor.Width <= -12,
             "Monitor changes reset panel placement within the new work area"
         );
+    }
+
+    [Fact]
+    public void Changing_scale_recalculates_panel_width_and_position()
+    {
+        var navigationAnchor = new PanelAnchor();
+        var anchorWork = new PreviewRect(0, 0, 1920, 1080);
+        var smallerDock = new PreviewRect(450, 960, 1000, 90);
+        navigationAnchor.Place(
+            new(-1920, 0, 1920, 1080),
+            new(-1700, 960, 1200, 90),
+            1,
+            false,
+            500,
+            -750,
+            false,
+            true
+        );
         var changedScale = navigationAnchor.Place(
             anchorWork,
             smallerDock,
@@ -199,15 +294,11 @@ public sealed class DockTests
                 && changedScale.X + changedScale.Width <= 1908,
             "DPI changes recalculate panel placement without retaining stale physical coordinates"
         );
-        Assert.True(
-            panelCases.All(p =>
-                p.X >= shortWork.X + 12
-                && p.Y >= shortWork.Y + 12
-                && p.X + p.Width <= shortWork.X + shortWork.Width - 12
-                && p.Y + p.Height <= bottomDock.Y - 12
-            ),
-            "Panels fit above a bottom dock on a short secondary monitor at all three sizes and DPI scales"
-        );
+    }
+
+    [Fact]
+    public void Top_docked_panels_fit_negative_monitor_coordinates()
+    {
         var topWork = new PreviewRect(-1920, 0, 1920, 1080);
         var topDock = new PreviewRect(-1700, 12, 1400, 104);
         var topPanel = PanelLayout.Fit(topWork, topDock, 1.725, true, 900, -1900);
@@ -218,11 +309,19 @@ public sealed class DockTests
                 && topPanel.Y + topPanel.Height <= 1068,
             "Panel placement handles negative monitor coordinates, top docks and off-center anchors"
         );
+    }
+
+    [Fact]
+    public void Panel_width_follows_the_selected_UI_size() =>
         Assert.True(
             PanelLayout.Width(1920, .85, false) < PanelLayout.Width(1920, 1, false)
                 && PanelLayout.Width(1920, 1, false) < PanelLayout.Width(1920, 1.15, false),
             "Panel widths follow the selected small, normal and large UI sizes"
         );
+
+    [Fact]
+    public void Oversized_panels_do_not_cover_the_dock_on_small_screens()
+    {
         var tinyPanel = PanelLayout.Fit(
             new(0, 0, 320, 240),
             new(20, 190, 280, 38),
