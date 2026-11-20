@@ -193,6 +193,9 @@ internal sealed class TasksFeature(
         body.Children.Add(list);
         TodoItem[] displayed = [];
         int displayedFilter = -1;
+        TodoItem[]? lastRenderedTasks = null;
+        int lastFilter = -1;
+        string? lastSearch = null;
         resetForm = () =>
         {
             input.Text = "";
@@ -209,6 +212,16 @@ internal sealed class TasksFeature(
         {
             taskSearch = search.Text;
             taskFilter = filter.SelectedIndex;
+            if (
+                lastFilter == taskFilter
+                && lastSearch == taskSearch
+                && lastRenderedTasks != null
+                && settings.Tasks.SequenceEqual(lastRenderedTasks)
+            )
+                return;
+            lastFilter = taskFilter;
+            lastSearch = taskSearch;
+            lastRenderedTasks = settings.Tasks.ToArray();
             var visible = settings
                 .Tasks.Where(t =>
                     (taskFilter == 3 ? t.Archived : !t.Archived)
