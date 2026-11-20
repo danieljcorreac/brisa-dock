@@ -8,6 +8,8 @@ Widget additions need a scoped product decision. Until one is approved, use fixt
 
 Catalog names, descriptions and category labels use the neutral Spanish resource at `src/Brisa.Core/Strings/es/WidgetCatalog.resw`. Add catalog text there, keyed by stable widget or category ID, instead of embedding it in the factory. Existing panel text remains in the feature until migrated separately.
 
+The domain entry is the only registration for a new widget. The implementation and its resource entries are still separate: the gallery, factories, and settings validation do not require additional lists. Use a constant for the ID if other code needs to reference it, for example to support a default layout or a widget-specific page.
+
 `IDockWidget.BuildTile` receives a guarded panel callback. Pass it to the shared tile button instead of calling `OpenPanel` from the button directly. The registry calls activation after the first successful build and deactivation when a rebuild removes the widget. Rebuilds can replace the tile without deactivating a widget that remains registered and displayed. Drop references to the old controls and release widget-only subscriptions on deactivation. Keep work that must outlive the tile, such as reminders, in its owning feature.
 
 Scheduled ticks respect `TickInterval`; explicit refresh can run immediately. Do not query services from a rendering tick, write settings when nothing changed, or write new control values if the visible value is unchanged. Register widget-only background work once and gate it by actual widget demand. A tile construction failure produces a neutral placeholder; three consecutive tick failures suspend that widget's ticks until a rebuild.
