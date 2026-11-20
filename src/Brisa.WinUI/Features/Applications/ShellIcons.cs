@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using Brisa.Core;
+using static Brisa.WinUI.IconBitmapNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -13,34 +14,6 @@ internal static class ShellIcons
     {
         public int X,
             Y;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct Bitmap
-    {
-        public int Type,
-            Width,
-            Height,
-            WidthBytes;
-        public ushort Planes,
-            BitsPixel;
-        public nint Bits;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct BitmapInfo
-    {
-        public uint Size;
-        public int Width,
-            Height;
-        public ushort Planes,
-            Bits;
-        public uint Compression,
-            ImageSize;
-        public int X,
-            Y;
-        public uint Used,
-            Important;
     }
 
     [
@@ -60,29 +33,6 @@ internal static class ShellIcons
         in Guid iid,
         [MarshalAs(UnmanagedType.Interface)] out IImageFactory item
     );
-
-    [DllImport("gdi32.dll")]
-    static extern int GetObjectW(nint handle, int size, out Bitmap bitmap);
-
-    [DllImport("gdi32.dll")]
-    static extern nint CreateCompatibleDC(nint dc);
-
-    [DllImport("gdi32.dll")]
-    static extern int GetDIBits(
-        nint dc,
-        nint bitmap,
-        uint start,
-        uint lines,
-        [Out] byte[] pixels,
-        ref BitmapInfo info,
-        uint usage
-    );
-
-    [DllImport("gdi32.dll")]
-    static extern bool DeleteObject(nint handle);
-
-    [DllImport("gdi32.dll")]
-    static extern bool DeleteDC(nint dc);
 
     static readonly ConcurrentDictionary<string, Task<ShellIcon?>> cache = new(
         StringComparer.OrdinalIgnoreCase
