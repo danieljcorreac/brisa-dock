@@ -1,55 +1,12 @@
-using System.Runtime.InteropServices;
 using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using static Brisa.WinUI.ThumbnailNativeMethods;
 
 namespace Brisa.WinUI;
 
 internal sealed class WindowThumbnail : Grid
 {
-    [StructLayout(LayoutKind.Sequential)]
-    struct Rect
-    {
-        public int Left,
-            Top,
-            Right,
-            Bottom;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct Size
-    {
-        public int Width,
-            Height;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct Properties
-    {
-        public uint Flags;
-        public Rect Destination,
-            Source;
-        public byte Opacity;
-
-        [MarshalAs(UnmanagedType.Bool)]
-        public bool Visible;
-
-        [MarshalAs(UnmanagedType.Bool)]
-        public bool ClientOnly;
-    }
-
-    [DllImport("dwmapi.dll")]
-    static extern int DwmRegisterThumbnail(nint destination, nint source, out nint thumbnail);
-
-    [DllImport("dwmapi.dll")]
-    static extern int DwmUnregisterThumbnail(nint thumbnail);
-
-    [DllImport("dwmapi.dll")]
-    static extern int DwmQueryThumbnailSourceSize(nint thumbnail, out Size size);
-
-    [DllImport("dwmapi.dll")]
-    static extern int DwmUpdateThumbnailProperties(nint thumbnail, ref Properties properties);
-
     readonly Func<Window?> owner;
     readonly AppWindowInfo source;
     readonly TextBlock placeholder;
@@ -201,8 +158,8 @@ internal sealed class WindowThumbnail : Grid
         {
             Flags = 1 | 4 | 8 | 16,
             Opacity = 255,
-            Visible = fit.HasValue,
-            ClientOnly = false,
+            Visible = fit.HasValue ? 1 : 0,
+            ClientOnly = 0,
         };
         if (fit is PreviewRect r)
             props.Destination = new()
