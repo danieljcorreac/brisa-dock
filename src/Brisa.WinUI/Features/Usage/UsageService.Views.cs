@@ -288,7 +288,7 @@ internal sealed partial class UsageService
                 );
             }
             options.Children.Add(
-                Ui.Button("Elegir codex.exe…", "Elegir ejecutable de Codex", SelectCodex)
+                Ui.ButtonAsync("Elegir codex.exe…", "Elegir ejecutable de Codex", SelectCodexAsync)
             );
             options.Children.Add(
                 Ui.Text(
@@ -599,7 +599,7 @@ internal sealed partial class UsageService
         );
     }
 
-    async void SelectCodex()
+    async Task SelectCodexAsync()
     {
         var picker = new Windows.Storage.Pickers.FileOpenPicker();
         picker.FileTypeFilter.Add(".exe");
@@ -622,7 +622,13 @@ internal sealed partial class UsageService
             preferences.Save();
             ShowUsage(WidgetIds.Chatgpt);
         }
-        catch
+        catch (Exception error)
+            when (error
+                    is IOException
+                        or UnauthorizedAccessException
+                        or InvalidOperationException
+                        or System.Runtime.InteropServices.COMException
+            )
         {
             panels.ShowMessage(
                 "No se pudo seleccionar",

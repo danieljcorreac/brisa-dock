@@ -229,10 +229,10 @@ public sealed partial class MainWindow
         var status = Ui.Status(12, Ui.MutedColor);
         body.Children.Add(status);
         body.Children.Add(
-            Ui.Button(
+            Ui.ButtonAsync(
                 "Actualizar y reiniciar",
                 "Aplicar la actualización revisada y reiniciar Brisa",
-                () => StartMaintenance("update", source, status, package.ManifestHash),
+                () => StartMaintenanceAsync("update", source, status, package.ManifestHash),
                 true
             )
         );
@@ -253,10 +253,10 @@ public sealed partial class MainWindow
         var status = Ui.Status(12, Ui.MutedColor);
         body.Children.Add(status);
         body.Children.Add(
-            Ui.Button(
+            Ui.ButtonAsync(
                 "Recuperar y reiniciar",
                 "Recuperar la instalación anterior conservando los datos actuales",
-                () => StartMaintenance("restore", null, status),
+                () => StartMaintenanceAsync("restore", null, status),
                 true
             )
         );
@@ -266,7 +266,7 @@ public sealed partial class MainWindow
         ShowPage(PageIds.RestoreVersion, "Revisar recuperación", "VERSIÓN ANTERIOR", body);
     }
 
-    async void StartMaintenance(
+    async Task StartMaintenanceAsync(
         string action,
         string? source,
         TextBlock status,
