@@ -6,6 +6,23 @@ namespace Brisa.Tests;
 public sealed class DockPaletteTests
 {
     [Theory]
+    [InlineData(true, "#55376F66", "#18FFFFFF", "#22000000")]
+    [InlineData(false, "#557EBBA8", "#122D5148", "#30FFFFFF")]
+    public void Dock_organization_preserves_group_and_separator_colors(
+        bool light,
+        string outline,
+        string surface,
+        string divider
+    )
+    {
+        var palette = new DockPalette(light, Midnight: false, Translucent: !light);
+        Assert.Equal(
+            (outline, surface, divider),
+            (palette.GroupOutline, palette.GroupSurface, palette.WidgetDivider)
+        );
+    }
+
+    [Theory]
     [InlineData(true, "#966019", "#A35D3E", "#326E62")]
     [InlineData(false, "#E9B16C", "#EAB494", "#A8DECE")]
     public void Quota_tokens_preserve_the_existing_palette(

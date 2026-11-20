@@ -528,7 +528,7 @@ public sealed partial class MainWindow : Window
             {
                 Width = 1,
                 Height = 28,
-                Background = Ui.Brush(Ui.Light ? "#22000000" : "#30FFFFFF"),
+                Background = Ui.Brush(Ui.Palette.WidgetDivider),
                 Margin = new Thickness(6, 0, 6, 0),
                 VerticalAlignment = VerticalAlignment.Center,
             }

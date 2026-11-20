@@ -97,8 +97,8 @@ public sealed partial class MainWindow
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center,
             BorderThickness = new Thickness(1),
-            BorderBrush = Ui.Brush(Ui.Light ? "#55376F66" : "#557EBBA8"),
-            Background = Ui.Brush(Ui.Light ? "#18FFFFFF" : "#122D5148"),
+            BorderBrush = Ui.Brush(Ui.Palette.GroupOutline),
+            Background = Ui.Brush(Ui.Palette.GroupSurface),
             RenderTransform = motion,
         };
         AutomationProperties.SetName(host, "Organizar " + definition.Name);
@@ -145,7 +145,7 @@ public sealed partial class MainWindow
                 if (target.Host.Parent is UIElement parent)
                     Canvas.SetZIndex(parent, 0);
             }
-            host.BorderBrush = Ui.Brush(Ui.Light ? "#55376F66" : "#557EBBA8");
+            host.BorderBrush = Ui.Brush(Ui.Palette.GroupOutline);
         }
         host.AddHandler(
             UIElement.PointerPressedEvent,
@@ -363,7 +363,7 @@ public sealed partial class MainWindow
                         }
                         committing = dragged = false;
                         host.SetDragging(false);
-                        host.BorderBrush = Ui.Brush(Ui.Light ? "#55376F66" : "#557EBBA8");
+                        host.BorderBrush = Ui.Brush(Ui.Palette.GroupOutline);
                         editTargets
                             .FirstOrDefault(t => t.Id == definition.Id)
                             .Host?.Focus(FocusState.Pointer);

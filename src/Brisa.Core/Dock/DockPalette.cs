@@ -22,6 +22,9 @@ public readonly record struct DockPalette(bool Light, bool Midnight, bool Transl
     public string ValidationInk => Light ? "#AE3535" : "#F4ABAB";
     public string SelectionOutline => Light ? "#60778B" : "#748194";
     public string EditingAccent => Light ? "#376F66" : "#B9E9D6";
+    public string GroupOutline => Light ? "#55376F66" : "#557EBBA8";
+    public string GroupSurface => Light ? "#18FFFFFF" : "#122D5148";
+    public string WidgetDivider => Light ? "#22000000" : "#30FFFFFF";
     public string WeatherIcon => Light ? "#987122" : "#E8CE8A";
     public string MediaTilePlaceholder => Light ? "#49796A" : "#B9E9D6";
     public string MediaPanelPlaceholder => Light ? "#52766E" : "#B9E9D6";
