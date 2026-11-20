@@ -189,86 +189,97 @@ public sealed class ConfigurationTests
         );
     }
 
-    [Fact]
-    public void Applies_portable_backups_without_importing_connections()
-    {
-        var icsEvent = new CalendarEvent(
-            Guid.NewGuid().ToString("N"),
-            "Reunión, equipo; \\ revisión\n" + new string('ñ', 75) + " ☀",
-            DateTimeOffset.Parse("2026-11-16T09:00:00+01:00"),
-            DateTimeOffset.Parse("2026-11-16T10:00:00+01:00")
-        );
-        var backupCurrent = new DockSettings
-        {
-            CodexEnabled = false,
-            CodexExecutable = "trusted.exe",
-        };
-        var backupIncoming = new DockSettings
+    static DockSettings PortableBackupFixture() =>
+        new()
         {
             Widgets = ["notes", "unknown", "notes"],
             CodexEnabled = true,
             CodexExecutable = "other.exe",
             Notes = [new("backup-note", "Preserve text", DateTimeOffset.UtcNow)],
-            Events = [icsEvent],
+            Events =
+            [
+                new(
+                    "fixture-event",
+                    "Reunión, equipo; \\ revisión\n" + new string('ñ', 75) + " ☀",
+                    DateTimeOffset.Parse("2026-11-16T09:00:00+01:00"),
+                    DateTimeOffset.Parse("2026-11-16T10:00:00+01:00")
+                ),
+            ],
         };
-        var backupParsed = SettingsBackup.Read(SettingsBackup.Export(backupIncoming));
+
+    [Fact]
+    public void Portable_backup_normalizes_widgets_and_preserves_notes_and_events()
+    {
+        var backupParsed = SettingsBackup.Read(SettingsBackup.Export(PortableBackupFixture()));
         Assert.True(
             backupParsed.Settings.Widgets.SequenceEqual(new[] { "notes" })
                 && backupParsed.Settings.Notes.Single().Text == "Preserve text"
                 && backupParsed.Settings.Events.Count == 1,
             "Backup validates and normalizes widgets while preserving notes and calendar data"
         );
-        SettingsBackup.Apply(backupCurrent, backupParsed.Settings);
-        backupParsed.Settings.Notes.Clear();
-        Assert.True(
-            !backupCurrent.CodexEnabled
-                && backupCurrent.CodexExecutable == "trusted.exe"
-                && backupCurrent.Notes.Count == 1,
-            "Backup restore preserves local connector settings and clones mutable collections"
+    }
+
+    [Fact]
+    public void Restoring_a_backup_preserves_local_connector_settings()
+    {
+        var current = new DockSettings { CodexEnabled = false, CodexExecutable = "trusted.exe" };
+        SettingsBackup.Apply(current, PortableBackupFixture());
+        Assert.False(current.CodexEnabled);
+        Assert.Equal("trusted.exe", current.CodexExecutable);
+    }
+
+    [Fact]
+    public void Restoring_a_backup_does_not_share_mutable_collections()
+    {
+        var current = new DockSettings();
+        var incoming = PortableBackupFixture();
+        SettingsBackup.Apply(current, incoming);
+        incoming.Notes.Clear();
+        Assert.Single(current.Notes);
+    }
+
+    [Fact]
+    public void Rejects_foreign_backup_formats() =>
+        Assert.Throws<InvalidDataException>(() =>
+            SettingsBackup.Read("""{"Format":"Other","Version":1,"Settings":{}}""")
         );
-        try
+
+    [Fact]
+    public void Rejects_oversize_backups_before_parsing() =>
+        Assert.Throws<InvalidDataException>(() =>
+            SettingsBackup.Read(new string(' ', SettingsBackup.MaxBytes + 1))
+        );
+
+    static DockSettings WeatherCacheFixture()
+    {
+        var cachePlace = new WeatherLocation("Fixture", "Test", 1, 2);
+        return new DockSettings
         {
-            SettingsBackup.Read("{\"Format\":\"Other\",\"Version\":1,\"Settings\":{}}");
-            Assert.Fail("Foreign backup must fail");
-        }
-        catch (InvalidDataException)
-        {
-            Assert.True(true, "Unrecognized backup format is rejected");
-        }
-        try
-        {
-            SettingsBackup.Read(new string(' ', SettingsBackup.MaxBytes + 1));
-            Assert.Fail("Oversize backup must fail");
-        }
-        catch (InvalidDataException)
-        {
-            Assert.True(true, "Oversize backup is rejected before parsing");
-        }
+            WeatherLocation = cachePlace,
+            WeatherCache = new(cachePlace, new(12, 8, 15, 0, true, DateTimeOffset.UnixEpoch)),
+        };
     }
 
     [Fact]
     public void Round_trips_weather_cache()
     {
-        var cachePlace = new WeatherLocation("Fixture", "Test", 1, 2);
-        var cachedSettings = new DockSettings
-        {
-            WeatherLocation = cachePlace,
-            WeatherCache = new(cachePlace, new(12, 8, 15, 0, true, DateTimeOffset.UnixEpoch)),
-        };
         var cachedRestored = JsonSerializer.Deserialize<DockSettings>(
-            JsonSerializer.Serialize(cachedSettings)
+            JsonSerializer.Serialize(WeatherCacheFixture())
         )!;
         cachedRestored.Normalize();
         Assert.True(
             cachedRestored.WeatherCache?.Reading.Temperature == 12,
             "Last weather reading survives restart with its original timestamp"
         );
-        cachedRestored.WeatherLocation = cachePlace with { Latitude = 3 };
-        cachedRestored.Normalize();
-        Assert.True(
-            cachedRestored.WeatherCache == null,
-            "Weather cache from a different city is discarded"
-        );
+    }
+
+    [Fact]
+    public void Discards_weather_cached_for_a_different_location()
+    {
+        var settings = WeatherCacheFixture();
+        settings.WeatherLocation = settings.WeatherLocation! with { Latitude = 3 };
+        settings.Normalize();
+        Assert.Null(settings.WeatherCache);
     }
 
     [Fact]
