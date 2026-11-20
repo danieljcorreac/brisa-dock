@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Brisa.Core;
 using static Brisa.WinUI.WindowNativeMethods;
+using static Brisa.WinUI.WindowSubclassNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -56,21 +57,6 @@ internal sealed class WindowsIntegration : IDisposable
 
     [DllImport("shell32.dll")]
     static extern int Shell_NotifyIconGetRect(ref IconIdentifier identifier, out Rect rectangle);
-
-    delegate nint SubclassProc(
-        nint hwnd,
-        uint message,
-        nint wParam,
-        nint lParam,
-        nuint id,
-        nint data
-    );
-
-    [DllImport("comctl32.dll")]
-    static extern bool SetWindowSubclass(nint hwnd, SubclassProc callback, nuint id, nint data);
-
-    [DllImport("comctl32.dll")]
-    static extern bool RemoveWindowSubclass(nint hwnd, SubclassProc callback, nuint id);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     static extern bool Shell_NotifyIcon(uint message, ref NotifyData data);

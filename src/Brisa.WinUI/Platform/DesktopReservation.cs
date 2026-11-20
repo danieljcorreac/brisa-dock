@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Brisa.Core;
 using Windows.Graphics;
 using static Brisa.WinUI.WindowNativeMethods;
+using static Brisa.WinUI.WindowSubclassNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -30,19 +31,11 @@ internal sealed class DesktopReservation : IDisposable
         public nint Param;
     }
 
-    delegate nint Procedure(nint window, uint message, nint w, nint l, nuint id, nint data);
-
     [DllImport("shell32.dll")]
     static extern nuint SHAppBarMessage(uint message, ref Data data);
 
-    [DllImport("comctl32.dll")]
-    static extern bool SetWindowSubclass(nint window, Procedure callback, nuint id, nint data);
-
-    [DllImport("comctl32.dll")]
-    static extern bool RemoveWindowSubclass(nint window, Procedure callback, nuint id);
-
     readonly nint window;
-    readonly Procedure callback;
+    readonly SubclassProc callback;
     readonly Action changed;
     readonly uint shellRestart = RegisterWindowMessage("TaskbarCreated");
     bool disposed,

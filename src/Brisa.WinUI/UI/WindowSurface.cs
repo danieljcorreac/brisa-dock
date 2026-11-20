@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using static Brisa.WinUI.WindowNativeMethods;
+using static Brisa.WinUI.WindowSubclassNativeMethods;
 
 namespace Brisa.WinUI;
 
@@ -7,22 +8,8 @@ namespace Brisa.WinUI;
 // the entire window client area so WinUI owns every visible pixel.
 internal static class WindowSurface
 {
-    delegate nint SubclassProc(
-        nint hwnd,
-        uint message,
-        nint wParam,
-        nint lParam,
-        nuint id,
-        nint data
-    );
     static readonly SubclassProc procedure = Callback;
     static readonly HashSet<nint> attached = [];
-
-    [DllImport("comctl32.dll")]
-    static extern bool SetWindowSubclass(nint hwnd, SubclassProc callback, nuint id, nint data);
-
-    [DllImport("comctl32.dll")]
-    static extern bool RemoveWindowSubclass(nint hwnd, SubclassProc callback, nuint id);
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
     static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);
