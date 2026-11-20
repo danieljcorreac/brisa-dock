@@ -19,8 +19,54 @@ internal sealed partial class StartupDiagnostics(Action exit)
         }
     }
 
+    async Task CheckWindowEventsAsync()
+    {
+        var observed = new HashSet<uint>();
+        var anchor = new Window();
+        var probe = new Window { Title = "Brisa window event fixture" };
+        nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(probe);
+        using var changes = new WindowChanges(
+            (kind, target) =>
+            {
+                if (target == hwnd)
+                    observed.Add(kind);
+            },
+            (uint)Environment.ProcessId
+        );
+        probe.AppWindow.Show(false);
+        await Task.Delay(250);
+        probe.Title = "Brisa window event fixture updated";
+        await Task.Delay(250);
+        probe.AppWindow.Hide();
+        await Task.Delay(250);
+        probe.Close();
+        await Task.Delay(250);
+        DiagnosticFiles.Append(
+            "brisa-window-event-check.jsonl",
+            System.Text.Json.JsonSerializer.Serialize(
+                new
+                {
+                    Registered = changes.Active,
+                    Events = observed.Order().ToArray(),
+                    Passed = changes.Active
+                        && observed.Contains(0x8001)
+                        && observed.Contains(0x8002)
+                        && observed.Contains(0x8003)
+                        && observed.Contains(0x800C),
+                }
+            ) + Environment.NewLine
+        );
+        anchor.Close();
+        exit();
+    }
+
     public bool TryDispatch(LaunchOptions options)
     {
+        if (options.ReviewFixtures && options.Has("--check-window-events"))
+        {
+            _ = RunProbeAsync(CheckWindowEventsAsync);
+            return true;
+        }
         string? packageCheck = options.CheckPackage;
         if (packageCheck != null)
         {

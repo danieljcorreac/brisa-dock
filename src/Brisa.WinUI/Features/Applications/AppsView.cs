@@ -18,7 +18,11 @@ public sealed partial class MainWindow
 
         public void Tick(DateTimeOffset now) { }
 
-        public void Dispose() { }
+        public void Activate() => window.StartWindowChanges();
+
+        public void Deactivate() => window.StopWindowChanges();
+
+        public void Dispose() => Deactivate();
     }
 
     IReadOnlyList<RunningApp> runningApps = [];
@@ -26,11 +30,53 @@ public sealed partial class MainWindow
     bool readingApps,
         appCatalogReady;
     DateTimeOffset lastAppPoll;
+    WindowChanges? windowChanges;
+    readonly DispatcherTimer windowBurst = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    bool windowChangePending;
 
     void RegisterApplicationWork()
     {
         periodic.Register(DockTickSlot.ApplicationIndicators, UpdateAppIndicators);
         periodic.Register(DockTickSlot.RunningApplications, PollRunningApps);
+        windowBurst.Tick += (_, _) =>
+        {
+            windowBurst.Stop();
+            PollRunningApps();
+        };
+    }
+
+    void StartWindowChanges()
+    {
+        if (windowChanges != null)
+            return;
+        var changes = new WindowChanges(
+            (_, _) =>
+            {
+                windowChangePending = true;
+                if (!windowBurst.IsEnabled)
+                    windowBurst.Start();
+            }
+        );
+        if (!changes.Active)
+        {
+            BackgroundDiagnostics.Record(
+                "window-events-register",
+                new System.ComponentModel.Win32Exception()
+            );
+            changes.Dispose();
+            return;
+        }
+        windowChanges = changes;
+        windowChangePending = true;
+    }
+
+    void StopWindowChanges()
+    {
+        windowChanges?.Dispose();
+        windowChanges = null;
+        windowBurst.Stop();
+        windowChangePending = false;
+        lastAppPoll = default;
     }
 
     void UpdateAppIndicators()
@@ -42,7 +88,7 @@ public sealed partial class MainWindow
 
     void PollRunningApps()
     {
-        if (widgets.IsActive(WidgetIds.Apps) && !editingDock)
+        if (widgets.IsActive(WidgetIds.Apps) && !editingDock && !windowBurst.IsEnabled)
             _ = background.RunAsync(WidgetIds.Apps, _ => RefreshAppsAsync(), lifetime.Token);
     }
 
@@ -55,10 +101,15 @@ public sealed partial class MainWindow
             || openDockMenus > 0
             || readingApps
             || !widgets.IsActive(WidgetIds.Apps)
-            || DateTimeOffset.Now - lastAppPoll < TimeSpan.FromSeconds(2)
+            || (
+                !windowChangePending
+                && DateTimeOffset.Now - lastAppPoll
+                    < TimeSpan.FromSeconds(windowChanges == null ? 2 : 45)
+            )
         )
             return;
         readingApps = true;
+        windowChangePending = false;
         lastAppPoll = DateTimeOffset.Now;
         try
         {

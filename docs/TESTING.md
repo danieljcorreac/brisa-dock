@@ -45,6 +45,8 @@ The application writes error, background, window and endurance diagnostics to `d
 
 Run the isolated build with `--check-visual --review-fixtures --check-ui-failure-budget` to exercise the UI action failure limit without touching normal settings. The process should exit after the fourth injected failure and report `{"Attempts":4,"Persisted":true}` in `qa-data/logs/brisa-ui-failure-check.jsonl`.
 
+Run the isolated build with `--check-visual --review-fixtures --check-window-events` to check delivery of native show, hide, title-change, and destruction events for a fixture window. The result is `qa-data/logs/brisa-window-event-check.jsonl`. This probe does not switch the foreground application.
+
 Review a normal state, a relevant empty/error state and a second theme/scale for UI changes. An accessibility tree alone does not prove visual quality. Quota bars must not restart animation for identical percentages.
 
 ## Coordinated physical checks
