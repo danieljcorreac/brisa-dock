@@ -138,17 +138,22 @@ public sealed class ProductivityTests
             "Existing task data remains active when the archive field is absent"
         );
 
-    [Fact]
-    public void Round_trips_and_edits_recurring_calendars()
-    {
-        var icsEvent = new CalendarEvent(
-            Guid.NewGuid().ToString("N"),
+    static CalendarEvent ExportCalendarFixture() =>
+        new(
+            "4fed4740a9564171a35ea4ef779326df",
             "Reunión, equipo; \\ revisión\n" + new string('ñ', 75) + " ☀",
             DateTimeOffset.Parse("2026-11-16T09:00:00+01:00"),
             DateTimeOffset.Parse("2026-11-16T10:00:00+01:00")
         );
-        var icsText = ICalendar.Export([icsEvent]);
-        var icsRoundtrip = ICalendar.Parse(icsText);
+
+    const string MadridCalendarFixture =
+        "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:zone-fixture\r\nSUMMARY:Zone\r\nDTSTART;TZID=Europe/Madrid:20261116T090000\r\nDTEND;TZID=Europe/Madrid:20261116T100000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+
+    [Fact]
+    public void Icalendar_round_trip_preserves_uid_unicode_and_start()
+    {
+        var icsEvent = ExportCalendarFixture();
+        var icsRoundtrip = ICalendar.Parse(ICalendar.Export([icsEvent]));
         Assert.True(
             icsRoundtrip.Events.Count == 1
                 && icsRoundtrip.Events[0].Id == icsEvent.Id
@@ -156,14 +161,21 @@ public sealed class ProductivityTests
                 && icsRoundtrip.Events[0].Start == icsEvent.Start,
             "iCalendar preserves UID, escaped Unicode text and UTC instants across export/import"
         );
-        Assert.True(
-            icsText.Split("\r\n").All(line => System.Text.Encoding.UTF8.GetByteCount(line) <= 75),
-            "iCalendar folds physical lines to at most 75 UTF-8 octets without splitting Unicode"
+    }
+
+    [Fact]
+    public void Icalendar_folds_physical_lines_to_seventy_five_octets() =>
+        Assert.All(ICalendar.Export([ExportCalendarFixture()]).Split("\r\n"), line =>
+            Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(line), 0, 75)
         );
+
+    [Fact]
+    public void Icalendar_preserves_exclusive_local_end_date_for_all_day_events()
+    {
         var calendarDate = new DateTimeOffset(DateTime.Today);
         var dayExport = ICalendar.Parse(
             ICalendar.Export([
-                icsEvent with
+                ExportCalendarFixture() with
                 {
                     Start = calendarDate,
                     End = new DateTimeOffset(DateTime.Today.AddDays(1)),
@@ -176,12 +188,19 @@ public sealed class ProductivityTests
                 && dayExport.Events[0].End.LocalDateTime.Date == DateTime.Today.AddDays(1),
             "All-day iCalendar export preserves exclusive local end date"
         );
-        var tzIcs =
-            "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:zone-fixture\r\nSUMMARY:Zone\r\nDTSTART;TZID=Europe/Madrid:20261116T090000\r\nDTEND;TZID=Europe/Madrid:20261116T100000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
-        Assert.True(
-            ICalendar.Parse(tzIcs).Events.Single().Start.Offset == TimeSpan.FromHours(1),
-            "iCalendar resolves an IANA timezone using the event date"
+    }
+
+    [Fact]
+    public void Icalendar_resolves_iana_zone_at_the_event_date() =>
+        Assert.Equal(
+            TimeSpan.FromHours(1),
+            ICalendar.Parse(MadridCalendarFixture).Events.Single().Start.Offset
         );
+
+    [Fact]
+    public void Icalendar_omits_unknown_zones_and_unsupported_recurrence()
+    {
+        var tzIcs = MadridCalendarFixture;
         Assert.True(
             ICalendar.Parse(tzIcs.Replace("Europe/Madrid", "Unknown/Zone")).Omitted == 1
                 && ICalendar
@@ -189,6 +208,15 @@ public sealed class ProductivityTests
                     .Events.Count == 0,
             "Unknown zones and unsupported sub-day recurrence rules are omitted rather than shifted or flattened"
         );
+    }
+
+    [Fact]
+    public void Round_trips_and_edits_recurring_calendars()
+    {
+        var calendarDate = new DateTimeOffset(DateTime.Today);
+        var icsEvent = ExportCalendarFixture();
+        var icsRoundtrip = ICalendar.Parse(ICalendar.Export([icsEvent]));
+        var tzIcs = MadridCalendarFixture;
         var weeklyImport = ICalendar.Parse(
             tzIcs.Replace("SUMMARY:Zone", "RRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Zone")
         );
