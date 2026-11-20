@@ -411,7 +411,7 @@ public sealed class DockTests
     }
 
     [Fact]
-    public void Reorders_widgets_and_applies_visibility_policy()
+    public void Reorders_widgets_without_losing_or_duplicating_entries()
     {
         var orderTest = new List<string> { "apps", "clock", "cpu", "notes" };
         Assert.True(
@@ -447,7 +447,28 @@ public sealed class DockTests
                 ),
             "Organizer applies complete permutation while preserving every widget"
         );
-        var baseline = new DockVisibilityContext(
+    }
+
+    [Theory]
+    [InlineData(true, false, false, false, false, false, false, false)]
+    [InlineData(true, true, false, false, false, false, false, true)]
+    [InlineData(true, false, true, false, false, false, false, true)]
+    [InlineData(true, false, false, true, false, false, false, true)]
+    [InlineData(true, false, false, false, true, true, false, true)]
+    [InlineData(true, true, false, false, false, false, true, false)]
+    [InlineData(false, false, false, false, false, false, false, true)]
+    public void Dock_visibility_respects_interaction_and_fullscreen(
+        bool autoHide,
+        bool edge,
+        bool overDock,
+        bool panel,
+        bool keepOnDesktop,
+        bool desktop,
+        bool fullscreen,
+        bool expected
+    )
+    {
+        var context = new DockVisibilityContext(
             true,
             true,
             false,
@@ -458,46 +479,26 @@ public sealed class DockTests
             false,
             false
         );
-        Assert.True(
-            !DockVisibilityPolicy.ShouldReveal(baseline),
-            "Auto-hide hides an unattended dock"
-        );
-        Assert.True(
-            DockVisibilityPolicy.ShouldReveal(baseline with { PointerAtEdge = true }),
-            "Screen edge reveals dock"
-        );
-        Assert.True(
-            DockVisibilityPolicy.ShouldReveal(baseline with { PointerOverDock = true }),
-            "Pointer over dock preserves interaction"
-        );
-        Assert.True(
-            DockVisibilityPolicy.ShouldReveal(baseline with { PanelOpen = true }),
-            "Open panel holds dock visible"
-        );
-        Assert.True(
+        Assert.Equal(
+            expected,
             DockVisibilityPolicy.ShouldReveal(
-                baseline with
+                context with
                 {
-                    KeepOnDesktop = true,
-                    DesktopActive = true,
+                    AutoHide = autoHide,
+                    PointerAtEdge = edge,
+                    PointerOverDock = overDock,
+                    PanelOpen = panel,
+                    KeepOnDesktop = keepOnDesktop,
+                    DesktopActive = desktop,
+                    Fullscreen = fullscreen,
                 }
-            ),
-            "Optional desktop visibility"
+            )
         );
-        Assert.True(
-            !DockVisibilityPolicy.ShouldReveal(
-                baseline with
-                {
-                    Fullscreen = true,
-                    PointerAtEdge = true,
-                }
-            ),
-            "Fullscreen guard overrides edge reveal"
-        );
-        Assert.True(
-            DockVisibilityPolicy.ShouldReveal(baseline with { AutoHide = false }),
-            "Disabling auto-hide always reveals dock"
-        );
+    }
+
+    [Fact]
+    public void Calendar_progress_respects_day_month_and_leap_year_boundaries()
+    {
         Assert.True(
             Math.Abs(CalendarProgress.Year(new DateTime(2024, 7, 2)) - 50) < .001,
             "Year progress includes leap day"
@@ -507,6 +508,11 @@ public sealed class DockTests
                 && CalendarProgress.Month(new DateTime(2026, 11, 1)) == 0,
             "Day and month boundaries"
         );
+    }
+
+    [Fact]
+    public void Calendar_grid_starts_on_monday_and_includes_leap_day()
+    {
         Assert.True(
             CalendarProgress.GridStart(new DateTime(2026, 11, 15)) == new DateTime(2026, 10, 26)
                 && CalendarProgress.GridStart(new DateTime(2026, 11, 15)).AddDays(6)
