@@ -10,7 +10,7 @@ namespace Brisa.Tests;
 public sealed class ConfigurationTests
 {
     [Fact]
-    public async Task Coalesces_settings_writes_and_retains_failed_snapshots()
+    public void Flush_coalesces_queued_writes_into_one_atomic_save()
     {
         using var temp = new TemporaryDirectory();
         var saveFixture = temp.Path;
@@ -19,54 +19,48 @@ public sealed class ConfigurationTests
         var queuedPath = Path.Combine(queuedStore.DirectoryPath, "dock.json");
         var queuedSettings = new DockSettings { Note = "baseline" };
         queuedStore.Save(queuedSettings);
+        using var saves = new SettingsSaveQueue(
+            queuedStore,
+            _ => Assert.Fail("Unexpected background save"),
+            TimeSpan.FromMinutes(1)
+        );
+        for (int i = 0; i < 10; i++)
+        {
+            queuedSettings.Note = $"change {i}";
+            saves.Queue(queuedSettings);
+        }
+        Assert.Contains("baseline", File.ReadAllText(queuedPath));
+        saves.Flush();
+        Assert.Contains("baseline", File.ReadAllText(queuedPath + ".previous"));
+        Assert.Contains("change 9", File.ReadAllText(queuedPath));
+        immediateStore.Save(queuedSettings);
+        Assert.Equal(
+            File.ReadAllBytes(Path.Combine(immediateStore.DirectoryPath, "dock.json")),
+            File.ReadAllBytes(queuedPath)
+        );
+    }
+
+    [Fact]
+    public async Task A_failed_background_save_retains_the_snapshot_for_flush()
+    {
+        using var temp = new TemporaryDirectory();
+        var store = new SettingsStore(temp.Path);
+        var path = Path.Combine(temp.Path, "dock.json");
+        store.Save(new DockSettings { Note = "baseline" });
         var saveFailure = new TaskCompletionSource<Exception>(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
-        using (
-            var saves = new SettingsSaveQueue(queuedStore, error => saveFailure.TrySetResult(error))
-        )
-        {
-            for (int i = 0; i < 10; i++)
-            {
-                queuedSettings.Note = $"change {i}";
-                saves.Queue(queuedSettings);
-            }
-            Assert.True(
-                File.ReadAllText(queuedPath).Contains("baseline"),
-                "Queued burst does not write synchronously"
-            );
-            saves.Flush();
-            Assert.True(
-                File.ReadAllText(queuedPath + ".previous").Contains("baseline")
-                    && File.ReadAllText(queuedPath).Contains("change 9"),
-                "Flush coalesces a burst into one atomic write"
-            );
-            immediateStore.Save(queuedSettings);
-            Assert.True(
-                File.ReadAllBytes(queuedPath)
-                    .SequenceEqual(
-                        File.ReadAllBytes(Path.Combine(immediateStore.DirectoryPath, "dock.json"))
-                    ),
-                "Queued output is byte-identical to immediate serialization"
-            );
-            Directory.CreateDirectory(queuedPath + ".tmp");
-            queuedSettings.Note = "retry";
-            saves.Queue(queuedSettings);
-            await saveFailure.Task.WaitAsync(
-                TimeSpan.FromSeconds(10),
-                TestContext.Current.CancellationToken
-            );
-            Assert.True(
-                File.ReadAllText(queuedPath).Contains("change 9"),
-                "Failed background write preserves the last good settings"
-            );
-            Directory.Delete(queuedPath + ".tmp");
-            saves.Flush();
-            Assert.True(
-                File.ReadAllText(queuedPath).Contains("retry"),
-                "Flush retries the retained snapshot after a failed write"
-            );
-        }
+        using var saves = new SettingsSaveQueue(store, error => saveFailure.TrySetResult(error));
+        Directory.CreateDirectory(path + ".tmp");
+        saves.Queue(new DockSettings { Note = "retry" });
+        await saveFailure.Task.WaitAsync(
+            TimeSpan.FromSeconds(10),
+            TestContext.Current.CancellationToken
+        );
+        Assert.Contains("baseline", File.ReadAllText(path));
+        Directory.Delete(path + ".tmp");
+        saves.Flush();
+        Assert.Contains("retry", File.ReadAllText(path));
     }
 
     [Fact]
