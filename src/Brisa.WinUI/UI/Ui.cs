@@ -328,6 +328,32 @@ internal static partial class Ui
         return storyboard;
     }
 
+    /// <summary>
+    /// Fades <paramref name="element"/> back in after its content changed in place (a track,
+    /// a temperature, a mute state). One short animation; nothing under reduced motion or
+    /// before the element is loaded, so first renders never animate.
+    /// </summary>
+    public static void Crossfade(UIElement element, int milliseconds = 140)
+    {
+        if (ReducedMotion || element is FrameworkElement { IsLoaded: false })
+            return;
+        var animation = new DoubleAnimation
+        {
+            From = .2,
+            To = 1,
+            Duration = new Duration(TimeSpan.FromMilliseconds(milliseconds)),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        Storyboard.SetTarget(animation, element);
+        Storyboard.SetTargetProperty(animation, "Opacity");
+        var storyboard = new Storyboard();
+        storyboard.Children.Add(animation);
+        storyboard.Begin();
+    }
+
+    /// <summary>A text-role brush that follows high contrast, for foregrounds changed at runtime.</summary>
+    public static SolidColorBrush TextBrush(string color) => Adaptive(color, ContrastRole.Text);
+
     public static void Enter(FrameworkElement element, double fromY = 7)
     {
         if (ReducedMotion)

@@ -11,6 +11,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - The search panel opens with the text box focused.
 - Sizes and speeds use consistent units with a decimal comma, up to TB (for example "1,8 TB" instead of "1862 GB", "512 MB" instead of "0 GB"); the 12-hour clock and world time show "9:05 AM" regardless of the Windows region format, and long tile values shrink to fit.
 - The battery and storage tiles refresh every 10 and 15 seconds, and CPU, memory, battery and network readings pause while the dock is hidden, the session is locked or the computer is suspended.
+- Weather: the tile shows the chosen city (with "—") while the first reading is pending instead of "Elige ciudad", a glyph for the sky and day or night, dims readings older than 30 minutes, and describes the full reading and update time to screen readers and the tooltip. Temperatures no longer show "-0°". A failed fetch is retried after 2 minutes, backing off to the usual 15, and again after unlocking. In the panel, Enter searches, "Ciudad, país" filters by country, the city box is focused when no city is set, and "Desconectar ciudad" moves below the search.
 
 ## [0.18.0] - 2026-11-28
 

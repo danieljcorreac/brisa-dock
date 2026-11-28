@@ -186,6 +186,12 @@ public sealed class DockPaletteTests
             { false, false, nameof(DockPalette.SwatchInk), "#B9E9D6" },
             { true, false, nameof(DockPalette.EditingAccent), "#376F66" },
             { false, false, nameof(DockPalette.EditingAccent), "#B9E9D6" },
+            { true, false, nameof(DockPalette.WeatherNight), "#4F5E8A" },
+            { false, false, nameof(DockPalette.WeatherNight), "#C7CFF2" },
+            { true, false, nameof(DockPalette.WeatherCloud), "#5B6A80" },
+            { false, false, nameof(DockPalette.WeatherCloud), "#D5DCE8" },
+            { true, false, nameof(DockPalette.WeatherRain), "#2E6A96" },
+            { false, false, nameof(DockPalette.WeatherRain), "#A3CFF0" },
         };
 
     [Theory]

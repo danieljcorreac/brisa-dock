@@ -26,6 +26,9 @@ public readonly record struct DockPalette(bool Light, bool Midnight, bool Transl
     public string GroupSurface => Light ? "#18FFFFFF" : "#122D5148";
     public string WidgetDivider => Light ? "#22000000" : "#30FFFFFF";
     public string WeatherIcon => Light ? "#987122" : "#E8CE8A";
+    public string WeatherNight => Light ? "#4F5E8A" : "#C7CFF2";
+    public string WeatherCloud => Light ? "#5B6A80" : "#D5DCE8";
+    public string WeatherRain => Light ? "#2E6A96" : "#A3CFF0";
     public string MediaTilePlaceholder => Light ? "#49796A" : "#B9E9D6";
     public string MediaPanelPlaceholder => Light ? "#52766E" : "#B9E9D6";
     public string ProductivityProgress => Light ? "#467C6C" : "#B9E9D6";

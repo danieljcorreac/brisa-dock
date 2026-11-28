@@ -72,6 +72,11 @@ public sealed partial class MainWindow
             windowsIntegration.TrayStateChanged += SyncTaskbarVisibility;
             windowsIntegration.PowerSuspensionChanged += ticks.SetPowerSuspended;
             windowsIntegration.SessionLockChanged += ticks.SetSessionLocked;
+            windowsIntegration.SessionLockChanged += locked =>
+            {
+                if (!locked)
+                    weather?.RetryAfterFailure();
+            };
             windowsIntegration.QuickMenuRequested += anchor =>
                 DispatcherQueue.TryEnqueue(() =>
                 {

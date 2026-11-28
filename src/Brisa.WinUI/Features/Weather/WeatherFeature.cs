@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Brisa.Core;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using static Brisa.WinUI.MetricTiles;
 
@@ -14,9 +15,12 @@ internal sealed class WeatherFeature : IDockWidget
     readonly IDockWindow windowServices;
     readonly IDockTiles tiles;
     readonly TimeProvider time;
+    readonly WeatherSchedule schedule;
     Action? updateTile;
     DockSettings settings => preferences.Settings;
     WeatherReading? weather;
+    string? weatherError;
+    bool weatherBusy;
 
     public WeatherFeature(
         IDockSettings preferences,
@@ -33,10 +37,14 @@ internal sealed class WeatherFeature : IDockWidget
         this.windowServices = windowServices;
         this.tiles = tiles;
         this.time = time;
+        schedule = new(time);
         RestoreCache();
     }
 
     public string Id => WidgetIds.Weather;
+
+    // Readings arrive through RefreshWidget; the scheduled tick only ages the stale mark.
+    public TimeSpan TickInterval => TimeSpan.FromSeconds(30);
 
     public void RestoreCache()
     {
@@ -44,7 +52,10 @@ internal sealed class WeatherFeature : IDockWidget
         ResetPoll();
     }
 
-    public void ResetPoll() => lastWeatherPoll = DateTimeOffset.MinValue;
+    public void ResetPoll() => schedule.Reset();
+
+    /// <summary>After an unlock: retries now only when the last fetch failed.</summary>
+    public void RetryAfterFailure() => schedule.RetryAfterFailure();
 
     public void SetFixture(WeatherReading reading) => weather = reading;
 
@@ -52,7 +63,10 @@ internal sealed class WeatherFeature : IDockWidget
     {
         if (
             work.IsWidgetActive(Id)
-            && time.GetLocalNow() - lastWeatherPoll > TimeSpan.FromMinutes(15)
+            && settings.WeatherLocation != null
+            && !weatherBusy
+            && schedule.IsDue
+            && !LaunchOptions.Current.ReviewFixtures
         )
             work.RunBackground(Id, _ => RefreshWeatherAsync());
     }
@@ -61,11 +75,53 @@ internal sealed class WeatherFeature : IDockWidget
 
     public void Dispose() => updateTile = null;
 
-    string? weatherError;
-    bool weatherBusy;
-    DateTimeOffset lastWeatherPoll = DateTimeOffset.MinValue;
-
     public void Deactivate() => Dispose();
+
+    static (string Glyph, string Color) SkyGlyph(WeatherReading? reading)
+    {
+        var palette = Ui.Palette;
+        bool day = reading?.IsDay ?? true;
+        return (reading == null ? WeatherSky.Unknown : WeatherConditions.Sky(reading.Code)) switch
+        {
+            WeatherSky.Clear => day ? ("", palette.WeatherIcon) : ("", palette.WeatherNight),
+            WeatherSky.PartlyCloudy => ("", day ? palette.WeatherIcon : palette.WeatherNight),
+            WeatherSky.Rain => ("", palette.WeatherRain),
+            WeatherSky.Snow => ("", palette.WeatherRain),
+            WeatherSky.Storm => ("", palette.WeatherIcon),
+            _ => ("", palette.WeatherCloud),
+        };
+    }
+
+    static string Degrees(double value) => $"{WeatherConditions.Degrees(value)}°";
+
+    static string Range(WeatherReading reading) =>
+        reading is { High: { } high, Low: { } low }
+            ? $"Máx. {Degrees(high)} · Mín. {Degrees(low)}"
+            : "";
+
+    string Describe(WeatherLocation? place, WeatherReading? reading, bool stale)
+    {
+        if (place == null)
+            return "El tiempo · elige una ciudad";
+        if (reading == null)
+            return weatherBusy
+                ? $"{place.Name} · consultando el tiempo"
+                : $"{place.Name} · sin datos todavía";
+        var parts = new List<string>
+        {
+            place.Name,
+            Degrees(reading.Temperature),
+            reading.Description,
+        };
+        if (Range(reading) is { Length: > 0 } range)
+            parts.Add(range);
+        parts.Add(
+            "actualizado "
+                + reading.UpdatedAt.ToLocalTime().ToString("HH:mm", Ui.Spanish)
+                + (stale ? ", datos anteriores" : "")
+        );
+        return string.Join(" · ", parts);
+    }
 
     public FrameworkElement BuildTile(Action openPanel)
     {
@@ -75,22 +131,54 @@ internal sealed class WeatherFeature : IDockWidget
         var caption = tile.Caption;
         var weatherFace = Ui.Stack(5, true);
         weatherFace.HorizontalAlignment = HorizontalAlignment.Center;
-        weatherFace.Children.Add(Ui.Glyph("\uE753", 20, Ui.Palette.WeatherIcon));
+        var glyph = Ui.Glyph("", 20, Ui.Palette.WeatherCloud);
+        weatherFace.Children.Add(glyph);
         weatherFace.Children.Add(value);
         tile.Face.Children.Add(weatherFace);
+        var button = tiles.Tile(tile.Body, d.Name, openPanel, d.Width);
+        var description = new TileDescription(button);
+        string? shownValue = null;
+        string? shownGlyph = null;
+        bool? shownStale = null;
         void Update()
         {
-            var next = weather != null ? $"{weather.Temperature:0}\u00b0" : "";
-            if (value.Text != next)
+            var place = settings.WeatherLocation;
+            var reading = place == null ? null : weather;
+            bool stale = reading != null && WeatherConditions.IsStale(reading, time.GetLocalNow());
+            string next =
+                reading != null ? Degrees(reading.Temperature)
+                : place != null ? "—"
+                : "";
+            if (shownValue != next)
+            {
+                bool animate = shownValue is { Length: > 0 } && reading != null;
                 value.Text = next;
-            value.Visibility = weather == null ? Visibility.Collapsed : Visibility.Visible;
-            caption.Text =
-                weather != null
-                    ? settings.WeatherLocation?.Name.ToUpperInvariant()
-                    : "ELIGE CIUDAD";
+                value.Visibility = next.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+                shownValue = next;
+                if (animate)
+                    Ui.Crossfade(value);
+            }
+            var (code, color) = SkyGlyph(reading);
+            if (shownGlyph != code + color)
+            {
+                glyph.Glyph = code;
+                glyph.Foreground = Ui.TextBrush(color);
+                shownGlyph = code + color;
+            }
+            if (shownStale != stale)
+            {
+                // Earlier data stays readable but steps back; the tooltip says why.
+                weatherFace.Opacity = stale ? .55 : 1;
+                shownStale = stale;
+            }
+            string label = place?.Name.ToUpper(Ui.Spanish) ?? "ELIGE CIUDAD";
+            if (caption.Text != label)
+                caption.Text = label;
+            description.Set(Describe(place, reading, stale));
         }
         updateTile = Update;
-        return tiles.Tile(tile.Body, d.Name, openPanel, d.Width);
+        Update();
+        return button;
     }
 
     async Task RefreshWeatherAsync()
@@ -101,7 +189,8 @@ internal sealed class WeatherFeature : IDockWidget
             return;
         var requestedPlace = settings.WeatherLocation;
         weatherBusy = true;
-        lastWeatherPoll = time.GetLocalNow();
+        schedule.Started();
+        RefreshViews();
         try
         {
             var reading = await new OpenMeteoWeather(time).FetchAsync(
@@ -114,23 +203,28 @@ internal sealed class WeatherFeature : IDockWidget
             {
                 weather = reading;
                 weatherError = null;
+                schedule.Succeeded();
                 settings.WeatherCache = new(requestedPlace, reading);
                 preferences.Save();
             }
             else
-                lastWeatherPoll = DateTimeOffset.MinValue;
+                schedule.Restart();
         }
         catch (OperationCanceledException)
         {
+            schedule.Failed();
             if (settings.WeatherLocation == requestedPlace)
-                weatherError = "La consulta no se ha completado.";
+                weatherError = "La consulta no se ha completado. Se reintentará en unos minutos.";
         }
         catch (Exception e)
             when (e is HttpRequestException or JsonException or InvalidOperationException)
         {
+            schedule.Failed();
             if (settings.WeatherLocation == requestedPlace)
                 weatherError =
-                    "No se pudo consultar el tiempo. Se conserva la última lectura disponible.";
+                    weather == null
+                        ? "No se pudo consultar el tiempo. Se reintentará en unos minutos."
+                        : "No se pudo consultar el tiempo. Se conserva la última lectura y se reintentará en unos minutos.";
         }
         finally
         {
@@ -138,14 +232,28 @@ internal sealed class WeatherFeature : IDockWidget
         }
         if (work.Lifetime.IsCancellationRequested)
             return;
+        RefreshViews();
+    }
+
+    void RefreshViews()
+    {
         work.RefreshWidget(WidgetIds.Weather);
         panels.RefreshLivePage(PageIds.Weather);
     }
 
-    public void OpenPanel()
+    public void OpenPanel() => ShowPanel(null);
+
+    /// <param name="focus">
+    /// Which control takes focus after an in-place rebuild (a choice or a disconnect removed the
+    /// focused button); null keeps the page's usual initial focus.
+    /// </param>
+    void ShowPanel(Func<Control?, Control?, Control?>? focus)
     {
         var body = Ui.Stack(12);
         var summary = Ui.Stack(6);
+        var sky = Ui.Glyph("", 30, Ui.Palette.WeatherCloud);
+        sky.HorizontalAlignment = HorizontalAlignment.Center;
+        summary.Children.Add(sky);
         var temperature = Ui.Text("", 54, bold: true);
         var description = Ui.Text("", 18);
         var range = Ui.Text("", 13, Ui.MutedColor);
@@ -161,39 +269,30 @@ internal sealed class WeatherFeature : IDockWidget
         body.Children.Add(summaryCard);
         body.Children.Add(empty);
         body.Children.Add(error);
+        var place = settings.WeatherLocation;
         Button? refresh = null;
-        if (settings.WeatherLocation != null)
+        if (place != null)
         {
             refresh = Ui.Button(
                 weatherBusy ? "Consultando…" : "Actualizar tiempo",
                 "Actualizar tiempo",
-                () =>
-                {
-                    _ = RefreshWeatherAsync();
-                    Update();
-                }
+                () => _ = RefreshWeatherAsync()
             );
-            refresh.IsEnabled = !weatherBusy;
             body.Children.Add(refresh);
-            body.Children.Add(Ui.Button("Desconectar ciudad", "Desconectar el tiempo", () =>
-                {
-                    settings.WeatherLocation = null;
-                    settings.WeatherCache = null;
-                    weather = null;
-                    weatherError = null;
-                    preferences.Save();
-                    work.RefreshWidget(WidgetIds.Weather);
-                    OpenPanel();
-                }));
         }
+
         var searchPanel = Ui.Stack(10);
         var city = new TextBox
         {
             PlaceholderText = "Ciudad, país",
             MaxLength = 100,
-            CornerRadius = new Microsoft.UI.Xaml.CornerRadius(12),
+            CornerRadius = new CornerRadius(12),
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(city, "Ciudad para el tiempo");
+        AutomationProperties.SetName(city, "Ciudad para el tiempo");
+        AutomationProperties.SetHelpText(
+            city,
+            "Escribe la ciudad y, si quieres, el país separado por una coma. Pulsa Entrar para buscar."
+        );
         searchPanel.Children.Add(city);
         var status = Ui.Text(
             "La búsqueda envía la ciudad a Open-Meteo. No se utiliza tu ubicación del dispositivo.",
@@ -202,73 +301,89 @@ internal sealed class WeatherFeature : IDockWidget
         );
         searchPanel.Children.Add(status);
         var results = Ui.Stack(7);
-        searchPanel.Children.Add(
-            Ui.Button(
-                "Buscar ciudad",
-                "Buscar ciudad para el tiempo",
-                async () =>
-                {
-                    if (city.Text.Trim().Length < 2)
-                    {
-                        status.Text = "Escribe al menos dos letras.";
-                        return;
-                    }
-                    status.Text = "Buscando…";
-                    results.Children.Clear();
-                    try
-                    {
-                        var places = await new OpenMeteoWeather().SearchAsync(
-                            city.Text,
-                            work.Lifetime
-                        );
-                        status.Text =
-                            places.Count == 0 ? "No se encontraron ciudades." : "Elige la ciudad:";
-                        foreach (var place in places)
-                            results.Children.Add(
-                                Ui.Button(
-                                    place.Name + " · " + place.Region,
-                                    "Elegir " + place.Name + " " + place.Region,
-                                    () =>
-                                    {
-                                        settings.WeatherLocation = place;
-                                        weather = null;
-                                        weatherError = null;
-                                        lastWeatherPoll = DateTimeOffset.MinValue;
-                                        preferences.Save();
-                                        _ = RefreshWeatherAsync();
-                                        OpenPanel();
-                                    }
-                                )
-                            );
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        status.Text = "La búsqueda no se ha completado.";
-                    }
-                    catch (Exception e)
-                        when (e
-                                is HttpRequestException
-                                    or JsonException
-                                    or InvalidOperationException
+        Expander? change = null;
+        async Task Search()
+        {
+            var query = WeatherQuery.Parse(city.Text);
+            if (query.Name.Length < 2)
+            {
+                status.Text = "Escribe al menos dos letras.";
+                return;
+            }
+            status.Text = "Buscando…";
+            results.Children.Clear();
+            try
+            {
+                var places = query.Filter(
+                    await new OpenMeteoWeather().SearchAsync(query.Name, work.Lifetime)
+                );
+                status.Text =
+                    places.Count == 0 ? "No se encontraron ciudades." : "Elige la ciudad:";
+                foreach (var found in places)
+                    results.Children.Add(
+                        Ui.Button(
+                            found.Region.Length > 0
+                                ? found.Name + " · " + found.Region
+                                : found.Name,
+                            "Elegir " + found.Name + " " + found.Region,
+                            () =>
+                            {
+                                settings.WeatherLocation = found;
+                                settings.WeatherCache = null;
+                                weather = null;
+                                weatherError = null;
+                                schedule.Restart();
+                                preferences.Save();
+                                _ = RefreshWeatherAsync();
+                                work.RefreshWidget(WidgetIds.Weather);
+                                ShowPanel((_, changeCity) => changeCity);
+                            }
                         )
-                    {
-                        status.Text = "No se pudo buscar. Comprueba tu conexión.";
-                    }
-                },
-                true
-            )
-        );
+                    );
+            }
+            catch (OperationCanceledException)
+            {
+                status.Text = "La búsqueda no se ha completado.";
+            }
+            catch (Exception e)
+                when (e is HttpRequestException or JsonException or InvalidOperationException)
+            {
+                status.Text = "No se pudo buscar. Comprueba tu conexión.";
+            }
+        }
+        var search = Ui.ButtonAsync("Buscar ciudad", "Buscar ciudad para el tiempo", Search, true);
+        city.KeyDown += async (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter)
+                return;
+            e.Handled = true;
+            await ((App)Application.Current).RunUiActionAsync(Search);
+        };
+        searchPanel.Children.Add(search);
         searchPanel.Children.Add(results);
-        if (settings.WeatherLocation != null)
-            body.Children.Add(
-                new Expander
-                {
-                    Header = "Cambiar ciudad",
-                    Content = searchPanel,
-                    HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
-                }
-            );
+        if (place != null)
+        {
+            change = new Expander
+            {
+                Header = "Cambiar ciudad",
+                Content = searchPanel,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            };
+            body.Children.Add(change);
+            // Secondary: below the search, so the first actions are refresh and change.
+            var disconnect = Ui.Button("Desconectar ciudad", "Desconectar ciudad del tiempo", () =>
+            {
+                settings.WeatherLocation = null;
+                settings.WeatherCache = null;
+                weather = null;
+                weatherError = null;
+                preferences.Save();
+                work.RefreshWidget(WidgetIds.Weather);
+                ShowPanel((cityBox, _) => cityBox);
+            });
+            body.Children.Add(disconnect);
+        }
         else
             body.Children.Add(searchPanel);
         body.Children.Add(
@@ -276,48 +391,75 @@ internal sealed class WeatherFeature : IDockWidget
                 windowServices.Launch("https://open-meteo.com/")
             )
         );
+        if (focus?.Invoke(city, change) is { } target)
+        {
+            void Focus(object sender, RoutedEventArgs e)
+            {
+                target.Loaded -= Focus;
+                target.Focus(FocusState.Programmatic);
+            }
+            target.Loaded += Focus;
+        }
+        bool hadReading = place != null && weather != null;
+        string? shownSky = null;
         panels.ShowLivePage(
-            new(PageIds.Weather, "El tiempo", "TU CIUDAD · OPEN-METEO", body, Update)
+            new(
+                PageIds.Weather,
+                "El tiempo",
+                "TU CIUDAD · OPEN-METEO",
+                body,
+                Update,
+                InitialFocus: place == null ? city : null
+            )
         );
 
         void Update()
         {
-            var place = settings.WeatherLocation;
+            var current = settings.WeatherLocation;
             var snapshot = weather;
-            bool hasReading = snapshot != null && place != null;
+            bool hasReading = snapshot != null && current != null;
             summaryCard.Visibility = hasReading ? Visibility.Visible : Visibility.Collapsed;
             empty.Visibility = hasReading ? Visibility.Collapsed : Visibility.Visible;
-            if (snapshot != null && place != null)
+            if (snapshot != null && current != null)
             {
-                SetText(temperature, $"{snapshot.Temperature:0}°");
+                var (code, color) = SkyGlyph(snapshot);
+                if (shownSky != code + color)
+                {
+                    sky.Glyph = code;
+                    sky.Foreground = Ui.TextBrush(color);
+                    shownSky = code + color;
+                }
+                bool stale = WeatherConditions.IsStale(snapshot, time.GetLocalNow());
+                SetText(temperature, Degrees(snapshot.Temperature));
                 SetText(description, snapshot.Description);
-                bool hasRange = snapshot.Low.HasValue && snapshot.High.HasValue;
-                range.Visibility = hasRange ? Visibility.Visible : Visibility.Collapsed;
-                if (hasRange)
-                    SetText(range, $"Máx. {snapshot.High:0}° · Mín. {snapshot.Low:0}°");
+                string span = Range(snapshot);
+                range.Visibility = span.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+                SetText(range, span);
                 SetText(
                     reading,
-                    $"{place.Name}\nLectura: {snapshot.UpdatedAt.LocalDateTime:dd/MM HH:mm}"
-                        + (
-                            time.GetLocalNow() - snapshot.UpdatedAt > TimeSpan.FromMinutes(30)
-                                ? " · Datos anteriores"
-                                : ""
-                        )
+                    $"{current.Name}\nLectura: {snapshot.UpdatedAt.LocalDateTime:dd/MM HH:mm}"
+                        + (stale ? " · Datos anteriores" : "")
                 );
+                if (!hadReading)
+                {
+                    hadReading = true;
+                    if (summaryCard.IsLoaded)
+                        Ui.Enter(summaryCard);
+                }
             }
             else
                 SetText(
                     empty,
-                    place == null
-                        ? "Elige la ciudad cuyo tiempo quieres ver."
-                        : "Consulta el tiempo de " + place.Name + "."
+                    current == null ? "Elige la ciudad cuyo tiempo quieres ver."
+                        : weatherBusy ? "Consultando el tiempo de " + current.Name + "…"
+                        : "Aún no hay datos de " + current.Name + "."
                 );
             error.Visibility = weatherError == null ? Visibility.Collapsed : Visibility.Visible;
             SetText(error, weatherError ?? "");
             if (refresh is { Content: TextBlock label })
             {
+                // Stays enabled so keyboard focus is kept; a second press while busy is ignored.
                 SetText(label, weatherBusy ? "Consultando…" : "Actualizar tiempo");
-                refresh.IsEnabled = !weatherBusy;
             }
         }
     }
