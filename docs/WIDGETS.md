@@ -31,6 +31,16 @@ Use these instead of writing local variants:
 - **Text and units.** Use Core `ByteFormat.Size/Rate(value, Ui.Spanish)` for sizes and rates, `ClockFormat.Time(time, twelveHour, seconds)` for clock text, `Ui.Spanish` for Spanish dates and decimal separators, and `TileTextFit.FontSize(text, size)` for value text in compact tiles (text longer than five characters shrinks).
 - **Tile motion.** `IDockTiles.Tile` builds content tiles: they lift slightly on hover and scale to 0.97 while pressed. Icon magnification (`DockSettings.Magnification`) applies only to bare icon tiles. The rules live in Core `DockTileMotion`.
 
+- **Page helpers.** `Ui.FocusSoon(control)` gives programmatic focus now or once the control is loaded, so focus survives a page rebuilt by an action. `LivePageLayout.FollowHeight(panels, page, body)` re-shows a live page after its body changes height (a list that grows or shrinks) so the panel keeps its anchor and fits its content.
+- **Small animations.** `Ui.Crossfade(element)` (140 ms) marks content changed in place, `Ui.Pulse(element)` is one 220 ms scale pulse to mark a completion, and `Ui.Slide(element, fromX, fromY, ...)` slides and fades an element in with an optional stagger. All do nothing under `Ui.ReducedMotion` and before the element is loaded; none loops.
+
+## Rules applied across the widgets
+
+- **Motion.** Animate content, never the window or panel anchors. One short animation per event (120-220 ms, ease-out). Unchanged values and per-second counters never animate; quota bars do not restart for an identical percentage, and a newly available meter appears at its value instead of filling. State changes still happen instantly under reduced motion.
+- **Accessibility.** Every control has a Spanish accessible name that includes its state ("en ejecución", values). Tiles expose live help text through `TileDescription`. Every action is reachable from the keyboard, and focus returns to a sensible control after an action (`Ui.FocusSoon`). Color is never the only cue and meters follow high contrast.
+- **Undo for destructive actions.** Removing user data (a task, a note archive, a calendar event or occurrence, a stopwatch reset, an unpinned shortcut or ungrouped folder, an imported calendar) is applied at once and offers "Deshacer" in the panel instead of asking for confirmation first. Keep the undo target focusable and name it ("Deshacer archivar nota").
+- **Calendar reminders.** A timed event is announced from 15 minutes before its start until 2 minutes after it (`ReminderRules.CalendarLead` and `CalendarGrace`); an all-day event is announced once, on its first day, from 09:00. Events already under way beyond the grace period are not announced. Core decides what is due from an injected clock; WinUI only notifies.
+
 Motion thresholds: meters and rings animate for 220 ms with ease-out (`MeterMotion.DurationMs`); meter changes under 0.5 percentage points or 1 pixel snap; unchanged values never animate; hover takes 130 ms in and 160 ms out and press feedback 90 ms.
 
 ## Example (documentation only)

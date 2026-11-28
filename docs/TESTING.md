@@ -37,6 +37,8 @@ Use `pwsh -File scripts/Start-Brisa.ps1 -Review`. It launches the isolated build
 
 For README screenshots, add `--review-docs --review-app-manager` or `--review-docs --review-appearance` when launching the test executable directly. `--review-light` starts the light theme. These flags only act in fixture mode, set isolated sample data and do not read accounts. Capture the test window without the desktop or floating tooltips.
 
+To see a particular set of widgets, write `qa-data/dock.json` in a temporary copy of the isolated build before launching (for example `{"Widgets":["music","weather"]}`; ids from `WidgetIds`, enum values lowercase). For a media tile with a session, run `tests/Brisa.MediaProbe` with `--hold <n>` and never invoke transport on other sessions. Look at the captured windows for cut-off or colliding text in both themes; `--review-docs` replaces the dock with its fixed layout.
+
 `--endurance` records local measurements every ten seconds in test mode. Report duration, open pages and whether real services were used. Never publish account caches or configurations.
 
 Endurance samples and exported health JSON include `WidgetTicks`: each active widget's sample count, mean, maximum and tick suspension status since its tile was built. A smoke launch checks that the isolated process survives and emits diagnostics; it does not check appearance, keyboard interaction or accessibility.
