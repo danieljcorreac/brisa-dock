@@ -114,7 +114,9 @@ public sealed partial class MainWindow
         string name = forward
             ? "Desplazar el dock a la derecha"
             : "Desplazar el dock a la izquierda";
-        var button = Ui.Button(Ui.Glyph(forward ? "" : "", 12), name, () => PageDock(forward));
+        var button = Ui.Button(Ui.Glyph(forward ? "\uE76C" : "\uE76B", 12), name, () =>
+            PageDock(forward)
+        );
         button.Width = 24;
         button.Height = 40;
         button.Padding = new Thickness(0);

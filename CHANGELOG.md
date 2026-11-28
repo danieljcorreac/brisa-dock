@@ -4,6 +4,9 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
+### Changed
+- The storage panel chooses the drive with cards instead of a drop-down list: each ready drive shows its letter, volume label, free of total space and a thin usage meter (with "Poco espacio" when space runs low), and the selected card is outlined and checked. The cards form a radio group: arrow keys, Home and End move the selection, the selected card has the initial focus, and each is announced as, for example, "C:, Sistema, 758 GB libres de 1,8 TB, seleccionada". A saved drive that is disconnected stays visible as "(no disponible)".
+
 ### Fixed
 - A dock narrower than its tiles can be scrolled with the mouse: the wheel moves it sideways (about one compact tile per notch), and a small chevron at each end that still hides tiles ("Desplazar el dock a la izquierda" / "…a la derecha") pages it by about one window width, over a soft edge fade. Moving keyboard focus to a hidden tile brings it into view clear of the chevrons, Home and End go to the first and last tiles, and a panel opened from a partly hidden tile points at its visible part. Reduced motion jumps instead of scrolling smoothly; high contrast drops the fade and keeps the outlined chevrons.
 
