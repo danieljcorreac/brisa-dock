@@ -51,8 +51,9 @@ public partial class DockSettings
             .Distinct()
             .Take(8)
             .ToList();
-        WorldTimeZone ??= "UTC";
-        if (!TimeZoneInfo.TryFindSystemTimeZoneById(WorldTimeZone, out _))
+        // A zone this computer lacks keeps its saved id: world time shows it as unavailable,
+        // and the choice survives a move back to a computer that has the zone.
+        if (string.IsNullOrWhiteSpace(WorldTimeZone))
             WorldTimeZone = "UTC";
         Widgets = (Widgets ?? []).Where(id => WidgetCatalog.Find(id) != null).Distinct().ToList();
         Apps = (Apps ?? [])

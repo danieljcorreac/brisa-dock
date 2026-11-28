@@ -85,12 +85,15 @@ internal sealed partial class UsageService
         for (int i = 0; i < 3; i++)
             grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
         string[] headers = [QuotaWindows.ShortSession, QuotaWindows.Week, QuotaWindows.Fable];
+        // Column headers only label readings: without any, the tile shows the status lines alone.
+        var headerLabels = new List<TextBlock>();
         for (int i = 0; i < headers.Length; i++)
         {
             var label = Ui.Text(headers[i], 10, Ui.MutedColor);
             label.TextAlignment = TextAlignment.Center;
             Grid.SetColumn(label, i + 1);
             grid.Children.Add(label);
+            headerLabels.Add(label);
         }
         var lines = new List<(string Id, AggregateCell[] Cells, TextBlock Status)>();
         int row = 1;
@@ -137,7 +140,8 @@ internal sealed partial class UsageService
                 return;
             redrawAt = DateTimeOffset.MaxValue;
             var parts = new List<string>();
-            bool anyPrevious = false;
+            bool anyPrevious = false,
+                anyReading = false;
             for (int i = 0; i < lines.Count; i++)
             {
                 var (id, cells, status) = lines[i];
@@ -152,6 +156,7 @@ internal sealed partial class UsageService
                 bool reading = state is QuotaDisplayState.Current or QuotaDisplayState.Previous;
                 bool previous = state == QuotaDisplayState.Previous;
                 anyPrevious |= previous;
+                anyReading |= reading;
                 var columns = reading
                     ? QuotaDisplay.AggregateColumns(snapshot.Windows)
                     : new QuotaWindow?[cells.Length];
@@ -170,6 +175,10 @@ internal sealed partial class UsageService
                 status.Visibility = reading ? Visibility.Collapsed : Visibility.Visible;
                 parts.Add(UsageText.AggregateDescription(id, snapshot, enabled, now));
             }
+            var headerVisibility = anyReading ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var label in headerLabels)
+                if (label.Visibility != headerVisibility)
+                    label.Visibility = headerVisibility;
             description.Set(
                 UsageText.Sentences(parts) + (anyPrevious ? " " + UsageText.PreviousMarkerHelp : "")
             );

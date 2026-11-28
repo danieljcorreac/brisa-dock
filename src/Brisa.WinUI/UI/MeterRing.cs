@@ -13,7 +13,8 @@ namespace Brisa.WinUI;
 /// Circular percentage meter with a track, modelled on <see cref="QuotaMeter"/>. It shows whole
 /// percentages and animates from the displayed value only when the whole percentage changes
 /// (<see cref="MeterMotion.Ring"/>); reduced motion and unloaded rings snap. Track and ink follow
-/// high contrast through <see cref="Ui.MeterTrack"/> and <see cref="Ui.MeterInk"/>.
+/// high contrast through <see cref="Ui.MeterTrackFill"/>, <see cref="Ui.MeterTrackEdge"/> and
+/// <see cref="Ui.MeterInk"/>.
 /// </summary>
 internal sealed class MeterRing : Grid
 {
@@ -44,10 +45,25 @@ internal sealed class MeterRing : Grid
             {
                 Width = size,
                 Height = size,
-                Stroke = Ui.MeterTrack(),
+                Stroke = Ui.MeterTrackFill(),
                 StrokeThickness = thickness,
             }
         );
+        // Outer and inner edges of the track: invisible in the normal themes, its outline in
+        // high contrast, so an empty ring never reads as a full one.
+        foreach (double edge in new[] { size, size - 2 * thickness })
+            if (edge > 2)
+                Children.Add(
+                    new Ellipse
+                    {
+                        Width = edge,
+                        Height = edge,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Stroke = Ui.MeterTrackEdge(),
+                        StrokeThickness = 1,
+                    }
+                );
         segment = new ArcSegment
         {
             Size = new Size(radius, radius),

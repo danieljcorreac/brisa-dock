@@ -246,7 +246,11 @@ public sealed partial class MainWindow
         string? focusedKey = appMotionTargets
             .FirstOrDefault(t => ReferenceEquals(t.Tile, focused))
             .Key;
-        bool focusInside = focusedKey != null || IsInside(focused as DependencyObject, host);
+        // Only while the dock is the active window: focusing a control of an inactive dock
+        // activates it, which would dismiss an open panel (closing one window from the previews
+        // panel rebuilds these tiles while the panel has focus).
+        bool focusInside =
+            dockActive && (focusedKey != null || IsInside(focused as DependencyObject, host));
         StopEditorTransitions();
         pinnedTargets.Clear();
         appMotionTargets.Clear();

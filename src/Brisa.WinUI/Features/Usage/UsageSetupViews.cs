@@ -147,7 +147,8 @@ internal sealed partial class UsageService
             SharedJsonOptions.Indented
         );
         var body = Ui.Stack(12);
-        if (!BridgeInstalled(bridgePath))
+        bool installed = BridgeInstalled(bridgePath);
+        if (!installed)
         {
             var warning = new Grid { ColumnSpacing = 10 };
             warning.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
@@ -157,7 +158,7 @@ internal sealed partial class UsageService
             glyph.VerticalAlignment = VerticalAlignment.Top;
             warning.Children.Add(glyph);
             var text = Ui.Text(
-                "No se encuentra el puente en esta instalación (bridge/BrisaBridge.exe). Reinstala Brisa o usa Claude Desktop como fuente.",
+                "No se encuentra el puente en esta instalación (bridge/BrisaBridge.exe), así que la configuración de abajo no funcionaría todavía. Reinstala Brisa o usa Claude Desktop como fuente.",
                 12
             );
             Grid.SetColumn(text, 1);
@@ -222,8 +223,10 @@ internal sealed partial class UsageService
                 copied.Stop();
                 copied.Start();
             },
-            true
+            installed
         );
+        // Copying a command that points at a missing executable would only fail later.
+        copy.IsEnabled = installed;
         body.Children.Add(copy);
         body.Children.Add(
             Ui.Button("Abrir documentación de Claude", "Abrir documentación de statusLine", () =>

@@ -10,6 +10,15 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - "Buscar o abrir" checks a typed local path after a pause in typing and its hint says "No se encuentra esa carpeta o archivo." before Intro is pressed; network paths are still checked only when opened.
 - "Añadir accesos" opens with its search box focused, also while the application list is still loading, instead of leaving focus on the panel.
 - "Añadir accesos" shows the installed applications when it is the first panel opened after Brisa starts, instead of staying on "Buscando aplicaciones en este equipo…" when the list was already read in the background. "Editar acceso" no longer waits forever on "Buscando ventanas…" for the same reason.
+- Closing one window from the window previews panel no longer closes the whole panel while the application still has other windows: refreshing the dock's application tiles no longer takes focus from the open panel.
+- The timer and focus countdowns round the remaining time up to whole seconds, so they reach 00:00 when the time is up instead of showing 00:00 "En marcha" for about a second first.
+- An empty task list says what is empty: every task archived under "Todas", no pending, completed or archived tasks, or no match for the search, instead of "No hay tareas que coincidan con este filtro." with no filter applied.
+- The AI limits tile hides its "5 h / Semana / Fable" column headers while neither provider has a reading, so a disconnected or unconfigured state shows only its status lines.
+- In the Claude panel, the highlighted "Configurar puente" step is announced as "Siguiente paso: configurar puente de Claude Code", so screen readers no longer hear two buttons with the same name.
+- When the bundled bridge is missing, the Claude Code setup page disables "Copiar configuración" and explains that the configuration would not work until Brisa is reinstalled.
+- In high contrast, meter bars and rings draw their track in the window color with a text-color outline instead of the gray-text color, so an empty ring no longer looks complete, low values stay readable and the fill never sits on a dark red track. Content tiles get a text-color outline so they stay distinct from the dock.
+- A world time zone that this computer lacks is no longer replaced with UTC when Brisa starts: the tile and panel show "Zona no disponible" and the saved choice is kept, for example when settings come from another computer.
+- In the light theme, the track of meter bars and rings (the focus ring among them) is a visible grey instead of nearly disappearing against the light background; every meter color stays clearly distinct from it.
 
 ## [0.19.0] - 2026-11-28
 

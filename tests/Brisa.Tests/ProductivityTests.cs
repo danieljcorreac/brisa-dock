@@ -738,4 +738,30 @@ public sealed class ProductivityTests
             "Timer completes once after deadline"
         );
     }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(-500, 0)]
+    [InlineData(1, 1000)]
+    [InlineData(400, 1000)]
+    [InlineData(999, 1000)]
+    [InlineData(1000, 1000)]
+    [InlineData(299_001, 300_000)]
+    public void Countdown_display_rounds_up_to_whole_seconds(int remainingMs, int shownMs) =>
+        Assert.Equal(
+            TimeSpan.FromMilliseconds(shownMs),
+            Countdown.Displayed(TimeSpan.FromMilliseconds(remainingMs))
+        );
+
+    [Fact]
+    public void Countdown_display_reaches_zero_only_when_due()
+    {
+        var countdown = new Countdown();
+        var start = DateTimeOffset.FromUnixTimeSeconds(1000);
+        countdown.Set(TimeSpan.FromSeconds(3));
+        countdown.Start(start);
+        var almost = start.AddMilliseconds(2900);
+        Assert.False(countdown.CompleteIfDue(almost));
+        Assert.Equal(TimeSpan.FromSeconds(1), Countdown.Displayed(countdown.Remaining(almost)));
+    }
 }

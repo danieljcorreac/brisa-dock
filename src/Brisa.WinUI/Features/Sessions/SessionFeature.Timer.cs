@@ -79,7 +79,7 @@ internal sealed partial class SessionFeature
             );
         var remaining = countdown.Remaining(now);
         return remaining < TimerDuration
-            ? ("EN PAUSA", "En pausa, quedan " + DurationText(remaining))
+            ? ("EN PAUSA", "En pausa, quedan " + CountdownText(remaining))
             : ("TEMPORIZADOR", "Listo para " + DurationWords(settings.TimerSeconds));
     }
 
@@ -342,7 +342,7 @@ internal sealed partial class SessionFeature
             var now = time.GetLocalNow();
             var remaining = countdown.Remaining(now);
             bool finished = timerFinished || finishedNotice;
-            SetText(timerCounter, DurationText(finished ? TimeSpan.Zero : remaining));
+            SetText(timerCounter, CountdownText(finished ? TimeSpan.Zero : remaining));
             timerProgress.Set(
                 finished ? 100 : Math.Clamp(100 - remaining / TimerDuration * 100, 0, 100),
                 Ui.Palette.ProductivityProgress,
@@ -394,7 +394,7 @@ internal sealed partial class SessionFeature
                 var now = time.GetLocalNow();
                 SetTileValue(
                     value,
-                    timerFinished ? "Listo ✓" : DurationText(countdown.Remaining(now))
+                    timerFinished ? "Listo ✓" : CountdownText(countdown.Remaining(now))
                 );
                 var state = TimerState(now);
                 SetText(caption, state.Caption);
