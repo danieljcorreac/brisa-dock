@@ -39,4 +39,103 @@ public sealed class SoundTests
     [Fact]
     public void Unique_names_stay_unchanged() =>
         Assert.Equal(["Chrome", "Spotify"], SoundLevels.Distinct(["Chrome", "Spotify"]));
+
+    [Fact]
+    public void Reading_step_follows_the_level() =>
+        Assert.Equal(VolumeStep.Medium, new SoundReading(50, false).Step);
+
+    [Fact]
+    public void Tile_starts_unknown() => Assert.False(new SoundTileReadings().Known);
+
+    [Fact]
+    public void First_tick_starts_a_delayed_read() =>
+        Assert.Equal(SoundTileReadings.FirstReadDelay, new SoundTileReadings().Tick()?.Delay);
+
+    [Fact]
+    public void Later_ticks_read_at_once()
+    {
+        var readings = new SoundTileReadings();
+        readings.Complete(readings.Tick()!.Value.Ticket, new SoundReading(40, false));
+        Assert.Equal(TimeSpan.Zero, readings.Tick()?.Delay);
+    }
+
+    [Fact]
+    public void Reads_never_overlap()
+    {
+        var readings = new SoundTileReadings();
+        readings.Tick();
+        Assert.Null(readings.Tick());
+    }
+
+    [Fact]
+    public void A_cancelled_read_releases_the_schedule()
+    {
+        var readings = new SoundTileReadings();
+        readings.Complete(readings.Tick()!.Value.Ticket, null, completed: false);
+        Assert.NotNull(readings.Tick());
+    }
+
+    [Fact]
+    public void A_cancelled_read_changes_nothing()
+    {
+        var readings = new SoundTileReadings();
+        Assert.False(readings.Complete(readings.Tick()!.Value.Ticket, null, completed: false));
+    }
+
+    [Fact]
+    public void First_reading_is_a_change()
+    {
+        var readings = new SoundTileReadings();
+        Assert.True(readings.Complete(readings.Tick()!.Value.Ticket, new SoundReading(40, false)));
+    }
+
+    [Fact]
+    public void Missing_output_is_a_known_change()
+    {
+        var readings = new SoundTileReadings();
+        Assert.True(readings.Complete(readings.Tick()!.Value.Ticket, null));
+    }
+
+    [Fact]
+    public void Identical_reading_is_not_a_change()
+    {
+        var readings = new SoundTileReadings();
+        readings.Complete(readings.Tick()!.Value.Ticket, new SoundReading(40, false));
+        Assert.False(readings.Complete(readings.Tick()!.Value.Ticket, new SoundReading(40, false)));
+    }
+
+    [Fact]
+    public void Mute_change_is_a_change()
+    {
+        var readings = new SoundTileReadings();
+        readings.Complete(readings.Tick()!.Value.Ticket, new SoundReading(40, false));
+        Assert.True(readings.Complete(readings.Tick()!.Value.Ticket, new SoundReading(40, true)));
+    }
+
+    [Fact]
+    public void Panel_report_supersedes_a_read_in_flight()
+    {
+        var readings = new SoundTileReadings();
+        var request = readings.Tick()!.Value;
+        readings.Report(new SoundReading(80, false));
+        readings.Complete(request.Ticket, new SoundReading(20, false));
+        Assert.Equal(new SoundReading(80, false), readings.Current);
+    }
+
+    [Fact]
+    public void Identical_panel_report_is_not_a_change()
+    {
+        var readings = new SoundTileReadings();
+        readings.Report(new SoundReading(80, false));
+        Assert.False(readings.Report(new SoundReading(80, false)));
+    }
+
+    [Fact]
+    public void Restart_delays_the_next_first_read()
+    {
+        var readings = new SoundTileReadings();
+        readings.Complete(readings.Tick()!.Value.Ticket, new SoundReading(40, false));
+        readings.Restart();
+        Assert.Equal(SoundTileReadings.FirstReadDelay, readings.Tick()?.Delay);
+    }
 }

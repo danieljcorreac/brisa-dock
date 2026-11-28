@@ -16,13 +16,14 @@ internal sealed class SoundFeature(
     TimeProvider time
 ) : IDockWidget
 {
+    readonly SoundTileReadings readings = new();
     string? soundOutput;
     Action? updateTile;
 
     public string Id => WidgetIds.Sound;
 
-    // A read-only look at the default output; changes made elsewhere appear within 5 seconds
-    // and changes made from the panel refresh the tile at once.
+    // A read-only look at the default output, read on a background thread; changes made
+    // elsewhere appear within 5 seconds and changes made from the panel reach the tile at once.
     public TimeSpan TickInterval => TimeSpan.FromSeconds(5);
 
     static string StepGlyph(VolumeStep? step) =>
@@ -45,24 +46,19 @@ internal sealed class SoundFeature(
         content.Face.Children.Add(glyph);
         var tile = tiles.Tile(content.Body, d.Name, openPanel, d.Width);
         var description = new TileDescription(tile);
-        void Update()
+        // Shows the cached reading only; until the first background reading arrives the tile
+        // keeps its neutral glyph and caption.
+        void Show()
         {
-            (int Volume, bool Muted)? reading;
-            try
-            {
-                reading = Read();
-            }
-            catch (Exception e) when (e is COMException or InvalidCastException)
-            {
-                reading = null;
-            }
-            var step = reading is { } r ? SoundLevels.Step(r.Volume, r.Muted) : (VolumeStep?)null;
-            string code = StepGlyph(step);
+            if (!readings.Known)
+                return;
+            var reading = readings.Current;
+            string code = StepGlyph(reading?.Step);
             if (glyph.Glyph != code)
                 glyph.Glyph = code;
             string caption =
                 reading == null ? "SIN SALIDA"
-                : step == VolumeStep.Muted ? "SILENCIO"
+                : reading.Value.Muted ? "SILENCIO"
                 : "SONIDO";
             if (content.Caption.Text != caption)
                 content.Caption.Text = caption;
@@ -72,16 +68,66 @@ internal sealed class SoundFeature(
                 : $"Sonido {value.Volume} %"
             );
         }
-        updateTile = Update;
-        Update();
+        updateTile = Show;
+        Show();
         return tile;
     }
 
     public void OpenPanel() => RenderSoundMixer(false);
 
-    public void Tick(DateTimeOffset now) => updateTile?.Invoke();
+    // The tick never touches audio: it only starts a background read when none is in flight.
+    public void Tick(DateTimeOffset now)
+    {
+        if (updateTile == null || readings.Tick() is not { } request)
+            return;
+        work.RunBackground("sound-reading", async token =>
+        {
+            SoundReading? value = null;
+            bool completed = false;
+            try
+            {
+                if (request.Delay > TimeSpan.Zero)
+                    await Task.Delay(request.Delay, token);
+                // The audio objects are created, used and released on this worker thread.
+                value = await Task.Run(ReadDefaultOutput, token);
+                completed = true;
+            }
+            finally
+            {
+                if (
+                    readings.Complete(request.Ticket, value, completed)
+                    && !token.IsCancellationRequested
+                )
+                    updateTile?.Invoke();
+            }
+        });
+    }
 
-    public void Deactivate() => updateTile = null;
+    static SoundReading? ReadDefaultOutput()
+    {
+        try
+        {
+            var (volume, muted) = Read();
+            return new SoundReading(volume, muted);
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Shows a level the panel already read or set, if it belongs to the default output.</summary>
+    void ReportPanelReading(bool defaultOutput, (int Volume, bool Muted) reading)
+    {
+        if (defaultOutput && readings.Report(new SoundReading(reading.Volume, reading.Muted)))
+            updateTile?.Invoke();
+    }
+
+    public void Deactivate()
+    {
+        updateTile = null;
+        readings.Restart();
+    }
 
     public void Dispose() => Deactivate();
 
@@ -165,6 +211,8 @@ internal sealed class SoundFeature(
         }
         soundOutput = selected.Id;
         var current = endpoint;
+        // Whether the controlled output is the one the tile shows, so user changes reach the tile.
+        bool defaultOutput = selected.Default;
         var picker = new ComboBox
         {
             Header = "Controlar salida",
@@ -232,6 +280,10 @@ internal sealed class SoundFeature(
             lastInteraction = time.GetLocalNow();
             SetText(number, $"{e.NewValue:0}");
             volumeWrites.Set(e.NewValue);
+            ReportPanelReading(
+                defaultOutput,
+                ((int)Math.Round(e.NewValue), output.ShownMuted ?? false)
+            );
         };
         void ToggleMute()
         {
@@ -240,8 +292,9 @@ internal sealed class SoundFeature(
                 if (controls == null)
                     return;
                 current.SetMute(!current.Read().Muted);
-                ShowOutput(controls, current.Read(), slider: false);
-                work.RefreshWidget(Id);
+                var reading = current.Read();
+                ShowOutput(controls, reading, slider: false);
+                ReportPanelReading(defaultOutput, reading);
             }
             catch (Exception e) when (e is COMException or InvalidCastException)
             {
@@ -346,6 +399,7 @@ internal sealed class SoundFeature(
             current.Dispose();
             current = next;
             soundOutput = next.Id;
+            defaultOutput = outputs[picker.SelectedIndex].Default;
             status.Text = "";
             rows.Clear();
             activeHost.Children.Clear();
