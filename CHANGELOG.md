@@ -4,7 +4,13 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
-No additional changes recorded.
+### Changed
+- Dock tiles give brief press feedback, and hover is consistent by tile kind: application and dock-control icons magnify by the chosen amount, while widget tiles such as search, keyboard, recycle bin and sound lift slightly instead of jumping.
+- The CPU and RAM tiles show a ring with a track that eases to new whole percentages (instant with reduced motion), fit "100" inside the ring, and expose their current reading to screen readers and the tooltip.
+- Progress meters no longer animate changes too small to see, and meters, rings, the focus ring and the calendar's today marker follow high-contrast colors.
+- The search panel opens with the text box focused.
+- Sizes and speeds use consistent units with a decimal comma, up to TB (for example "1,8 TB" instead of "1862 GB", "512 MB" instead of "0 GB"); the 12-hour clock and world time show "9:05 AM" regardless of the Windows region format, and long tile values shrink to fit.
+- The battery and storage tiles refresh every 10 and 15 seconds, and CPU, memory, battery and network readings pause while the dock is hidden, the session is locked or the computer is suspended.
 
 ## [0.18.0] - 2026-11-28
 

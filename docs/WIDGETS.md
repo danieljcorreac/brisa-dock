@@ -18,6 +18,21 @@ Scheduled ticks respect `TickInterval`; explicit refresh can run immediately. Do
 
 Use the shared `Ui`, `QuotaMeter` and panel navigation helpers. Write user-facing text in Spanish in the UI layer (Core returns codes or typed values; see `FailureText` and `CoreText`) and keep diagnostics in English. Provide accessible names, support keyboard invocation, and preserve reduced motion and high contrast. Prefer pure state helpers and fake clocks in Core tests; read time from the `now` passed to `Tick` or from an injected `TimeProvider`, never from `DateTime.Now`. Prefer events over polling when a source provides them, and keep any backup poll at a long interval that runs only while the tile or panel is active. Do not move an existing widget's fields into `WidgetOptions`; for future options, use the typed accessors and call `IDockSettings.Save` after a real change. The dock sends this and session checkpoints through the same save queue.
 
+## Shared building blocks
+
+Use these instead of writing local variants:
+
+- **Cadence.** `IDockWidget.TickInterval` sets the scheduled cadence; widgets built on `UpdatingWidget` pass it to the base constructor (`UpdatingWidget(id, TimeSpan.FromSeconds(10))`). Use one second only for values that change every second.
+- **Refreshing one tile.** After a feature changes data that only its own tile shows, call `IDockWork.RefreshWidget(id)`. `IDockWork.Refresh()` runs the whole dock tick and is for changes that affect several tiles. A live page is refreshed separately with `IDockPanels.RefreshLivePage(pageId)`.
+- **Initial focus.** `IDockPanels.ShowPage(..., initialFocus: control)` and `LiveDockPage(..., InitialFocus: control)` focus that control when the page is newly opened, with programmatic focus so the keyboard focus visual appears only for keyboard users. Without it the close button is focused. Use it for the page's primary input (the search box, for example), not for destructive actions.
+- **Live tile description.** `new TileDescription(tileButton).Set(text)` writes the current reading to the tile's help text and, when hover names are enabled (`Ui.HoverNames`), to its tooltip, only when the text changes. The accessible name stays the widget name. Example: "RAM 62 %, 19,8 de 31,8 GB".
+- **Meters.** `QuotaMeter.Set(value, ink)` animates only visible changes from the displayed value; `Set(value, ink, animate: false)` snaps, for per-second readings. `MeterRing` (34 px in `CaptionedTile.AddRing`) shows whole percentages and animates only when the whole percentage changes; write the number inside it without the percent sign. Both take their decisions from Core `MeterMotion` and snap under `Ui.ReducedMotion` or when not loaded.
+- **High contrast.** Create meter, ring and marker brushes with `Ui.MeterInk(color)` and `Ui.MeterTrack()`, not `Ui.Brush`: they keep the theme colors normally and switch to the system highlight and gray-text colors in high contrast.
+- **Text and units.** Use Core `ByteFormat.Size/Rate(value, Ui.Spanish)` for sizes and rates, `ClockFormat.Time(time, twelveHour, seconds)` for clock text, `Ui.Spanish` for Spanish dates and decimal separators, and `TileTextFit.FontSize(text, size)` for value text in compact tiles (text longer than five characters shrinks).
+- **Tile motion.** `IDockTiles.Tile` builds content tiles: they lift slightly on hover and scale to 0.97 while pressed. Icon magnification (`DockSettings.Magnification`) applies only to bare icon tiles. The rules live in Core `DockTileMotion`.
+
+Motion thresholds: meters and rings animate for 220 ms with ease-out (`MeterMotion.DurationMs`); meter changes under 0.5 percentage points or 1 pixel snap; unchanged values never animate; hover takes 130 ms in and 160 ms out and press feedback 90 ms.
+
 ## Example (documentation only)
 
 This hypothetical local status tile is not registered. Its data callback reads a cached value, not a network or native API.
