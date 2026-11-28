@@ -56,6 +56,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 ### Fixed
 - Widgets can be reordered by touch and pen while organizing the dock, and shortcuts by dragging their handle in the applications page; the dock and the list no longer pan instead. Panning from elsewhere still scrolls them.
 - World time names the place as the Windows zone list spells it ("TOKIO", "PARÍS"), falling back to the zone's own city name when the list does not include it.
+- "Buscar o abrir" checks a typed local path after a pause in typing and its hint says "No se encuentra esa carpeta o archivo." before Intro is pressed; network paths are still checked only when opened.
 
 ## [0.18.0] - 2026-11-28
 
