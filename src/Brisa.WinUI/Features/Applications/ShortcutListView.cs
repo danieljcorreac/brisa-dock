@@ -512,6 +512,9 @@ public sealed partial class MainWindow
                             rows.Move(from, destination);
                             list.SelectedItem = row;
                             Commit();
+                            // Moving the item re-creates its container: keep focus on the
+                            // dropped row's handle instead of the next control on the page.
+                            Ui.FocusSoon(row.Handle);
                         }
                         Trace("drop", apply ? $"{from}->{destination}" : "cancelled");
                     }
