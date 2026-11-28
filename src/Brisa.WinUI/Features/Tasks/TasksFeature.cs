@@ -722,26 +722,12 @@ internal sealed class TasksFeature(
         // The panel is sized when shown. When the content height settles at a new value (rows
         // added or removed, the reminder form opened or closed), show the same page again so the
         // panel height follows; the content is not rebuilt.
-        var relayout = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
-        relayout.Tick += (_, _) =>
+        LivePageLayout.FollowHeight(panels, page, body, () =>
         {
-            relayout.Stop();
-            if (!panels.IsPageVisible(PageIds.Tasks) || showUndo == null)
-                return;
-            panels.ShowLivePage(page);
+            // Showing the page again released it; reconnect the undo bar.
             showUndo = ShowUndo;
             focusUndo = () => Ui.FocusSoon(undoButton);
-        };
-        body.SizeChanged += (_, e) =>
-        {
-            if (
-                Math.Abs(e.NewSize.Height - e.PreviousSize.Height) < 1
-                || e.PreviousSize.Height == 0
-            )
-                return;
-            relayout.Stop();
-            relayout.Start();
-        };
+        });
         panels.ShowLivePage(page);
         if (returning is { } back)
             panels.RestorePageScroll(PageIds.Tasks, back.Offset, () =>

@@ -360,8 +360,17 @@ internal static partial class Ui
     /// </summary>
     public static void FocusSoon(Control target)
     {
-        if (target.Focus(FocusState.Programmatic) || target.IsLoaded)
+        if (target.Focus(FocusState.Programmatic))
             return;
+        if (target.IsLoaded)
+        {
+            // Just made visible or enabled: try once more after the next layout pass.
+            target.DispatcherQueue.TryEnqueue(
+                Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                () => target.Focus(FocusState.Programmatic)
+            );
+            return;
+        }
         void Loaded(object sender, RoutedEventArgs e)
         {
             target.Loaded -= Loaded;
