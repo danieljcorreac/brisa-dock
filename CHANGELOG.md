@@ -6,6 +6,10 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ### Changed
 - The notes panel is now a list with an editor instead of a picker and one text box. The list shows each note's title, a one-line preview and when it was last changed, with a prominent "Nueva nota" button, a "Notas / Archivadas" switch and, past eight notes, an accent-insensitive search. Choosing a note opens it in an editor with a back button ("Notas", also Escape) that saves and returns to the list on that note; each row's "…" menu archives it (with "Deshacer") or, in the archived view, restores it or deletes it after a confirmation. With no notes, the panel opens straight in a new note. Saving, the 100-note and 10,000-character limits and the stored format are unchanged.
+- Claude connects with one button, "Conectar Claude", on the panel and on the tile's not-connected face, like the ChatGPT widget. It looks on this computer for a Claude Code bridge reading, then for Claude Desktop's local history, uses the first it finds and says where readings come from ("Lectura desde Claude Desktop"); otherwise it explains in one sentence what is missing and offers the next step ("Configurar puente" or "Descargar Claude Desktop"). The manual choice moved to "Conexión y opciones › Elegir otra fuente". Saved sources and consent are kept, and the Desktop direct query is never turned on automatically.
+
+### Fixed
+- Claude could stay on "Pendiente de lectura" after choosing a source: a check dropped because another refresh was running or because of the manual-check budget was never retried when no Claude tile was on the dock, and review fixtures never answered at all. A connection now shows its reading or, within 35 seconds, the reason and the next step; review fixtures say "Datos de ejemplo: en este modo no se consulta a Claude.".
 
 ## [0.19.2] - 2026-11-28
 
