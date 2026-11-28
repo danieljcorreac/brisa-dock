@@ -7,12 +7,12 @@ namespace Brisa.Tests;
 public sealed class ClaudeBridgeSetupTests
 {
     const string Bridge = @"C:\Program Files\Brisa\bridge\BrisaBridge.exe";
-    const string Data = @"C:\Users\Ana Núñez\Brisa\data";
+    const string Data = @"D:\Datos de Núñez\Brisa\data";
 
     [Fact]
     public void The_command_quotes_both_paths_with_forward_slashes() =>
         Assert.Equal(
-            "\"C:/Program Files/Brisa/bridge/BrisaBridge.exe\" --data-dir \"C:/Users/Ana Núñez/Brisa/data\"",
+            "\"C:/Program Files/Brisa/bridge/BrisaBridge.exe\" --data-dir \"D:/Datos de Núñez/Brisa/data\"",
             ClaudeBridgeSetup.Command(Bridge, Data)
         );
 
