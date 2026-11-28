@@ -470,7 +470,8 @@ public sealed partial class MainWindow : Window
                 doneContent,
                 "Terminar edición del dock",
                 () => SetDockEditing(false),
-                84
+                84,
+                DockTileKind.Content
             );
             done.Background = Ui.Brush(Ui.Surface);
             row.Children.Add(done);
@@ -555,7 +556,18 @@ public sealed partial class MainWindow : Window
             }
         );
 
-    Button Tile(UIElement content, string name, Action action, double width)
+    /// <summary>
+    /// Builds a dock tile. Icon tiles (applications, groups, dock controls) magnify on hover by
+    /// the user's magnification setting; content tiles (widgets) lift slightly. Both scale down
+    /// briefly while pressed. All motion is skipped under reduced motion.
+    /// </summary>
+    Button Tile(
+        UIElement content,
+        string name,
+        Action action,
+        double width,
+        DockTileKind kind = DockTileKind.Icon
+    )
     {
         Button? button = null;
         button = Ui.Button(content, name, () =>
@@ -583,21 +595,60 @@ public sealed partial class MainWindow : Window
         var transform = new CompositeTransform();
         button.RenderTransform = transform;
         button.RenderTransformOrigin = new(.5, .5);
+        bool hovered = false,
+            pressed = false;
+        void Move(int milliseconds)
+        {
+            double scale = DockTileMotion.Scale(kind, settings.Magnification, hovered, pressed);
+            Ui.Animate(transform, "ScaleX", scale, milliseconds);
+            Ui.Animate(transform, "ScaleY", scale, milliseconds);
+            Ui.Animate(
+                transform,
+                "TranslateY",
+                !hovered ? 0
+                    : settings.Edge == Edge.Bottom ? -2
+                    : 2,
+                milliseconds
+            );
+        }
         button.PointerEntered += (_, _) =>
         {
+            hovered = true;
             if (!Ui.ReducedMotion)
-            {
-                Ui.Animate(transform, "ScaleX", width < 70 ? settings.Magnification : 1.025, 130);
-                Ui.Animate(transform, "ScaleY", width < 70 ? settings.Magnification : 1.025, 130);
-                Ui.Animate(transform, "TranslateY", settings.Edge == Edge.Bottom ? -2 : 2, 130);
-            }
+                Move(DockTileMotion.HoverInMs);
         };
         button.PointerExited += (_, _) =>
         {
-            Ui.Animate(transform, "ScaleX", 1, 160);
-            Ui.Animate(transform, "ScaleY", 1, 160);
-            Ui.Animate(transform, "TranslateY", 0, 160);
+            hovered = pressed = false;
+            Move(DockTileMotion.HoverOutMs);
         };
+        // Buttons handle pointer presses themselves, so listen to handled events too.
+        void Press(bool down)
+        {
+            if (pressed == down)
+                return;
+            pressed = down;
+            if (!Ui.ReducedMotion)
+                Move(DockTileMotion.PressMs);
+        }
+        button.AddHandler(
+            UIElement.PointerPressedEvent,
+            new PointerEventHandler(
+                (_, e) =>
+                {
+                    if (e.GetCurrentPoint(button).Properties.IsLeftButtonPressed)
+                        Press(true);
+                }
+            ),
+            true
+        );
+        button.AddHandler(
+            UIElement.PointerReleasedEvent,
+            new PointerEventHandler((_, _) => Press(false)),
+            true
+        );
+        button.PointerCanceled += (_, _) => Press(false);
+        button.PointerCaptureLost += (_, _) => Press(false);
         return button;
     }
 

@@ -125,7 +125,7 @@ public sealed partial class MainWindow
     void IDockWork.RebuildDock() => BuildDock();
 
     Button IDockTiles.Tile(UIElement content, string name, Action action, double width) =>
-        Tile(content, name, action, width);
+        Tile(content, name, action, width, DockTileKind.Content);
 
     void IDockPanels.ShowPage(
         string id,
