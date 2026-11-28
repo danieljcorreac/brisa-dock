@@ -16,6 +16,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - The AI limits tile hides its "5 h / Semana / Fable" column headers while neither provider has a reading, so a disconnected or unconfigured state shows only its status lines.
 - In the Claude panel, the highlighted "Configurar puente" step is announced as "Siguiente paso: configurar puente de Claude Code", so screen readers no longer hear two buttons with the same name.
 - When the bundled bridge is missing, the Claude Code setup page disables "Copiar configuración" and explains that the configuration would not work until Brisa is reinstalled.
+- In high contrast, meter bars and rings draw their track in the window color with a text-color outline instead of the gray-text color, so an empty ring no longer looks complete, low values stay readable and the fill never sits on a dark red track. Content tiles get a text-color outline so they stay distinct from the dock.
 
 ## [0.19.0] - 2026-11-28
 

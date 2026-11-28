@@ -267,4 +267,17 @@ public sealed class DockPaletteTests
         bool midnight,
         string expected
     ) => Assert.Equal(expected, new DockPalette(light, midnight, false).Background);
+
+    [Theory]
+    [InlineData(MeterPart.Ink, SystemColorRole.Highlight)]
+    [InlineData(MeterPart.Track, SystemColorRole.Window)]
+    [InlineData(MeterPart.TrackEdge, SystemColorRole.WindowText)]
+    public void High_contrast_meters_outline_a_window_colored_track(
+        MeterPart part,
+        SystemColorRole expected
+    ) => Assert.Equal(expected, MeterContrast.For(part));
+
+    [Fact]
+    public void High_contrast_meter_track_never_shares_the_fill_color() =>
+        Assert.NotEqual(MeterContrast.For(MeterPart.Ink), MeterContrast.For(MeterPart.Track));
 }

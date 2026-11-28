@@ -36,6 +36,8 @@ internal static partial class Ui
         Border,
         Ink,
         Track,
+        MeterTrack,
+        MeterTrackEdge,
     }
 
     static readonly List<(
@@ -52,6 +54,22 @@ internal static partial class Ui
             ContrastRole.Highlight or ContrastRole.Ink => ContrastColors.Highlight,
             ContrastRole.Track => ContrastColors.GrayText,
             ContrastRole.HighlightText => ContrastColors.HighlightText,
+            ContrastRole.MeterTrack => SystemColor(
+                Brisa.Core.MeterContrast.For(Brisa.Core.MeterPart.Track)
+            ),
+            ContrastRole.MeterTrackEdge => SystemColor(
+                Brisa.Core.MeterContrast.For(Brisa.Core.MeterPart.TrackEdge)
+            ),
+            _ => ContrastColors.Foreground,
+        };
+
+    static string SystemColor(Brisa.Core.SystemColorRole role) =>
+        role switch
+        {
+            Brisa.Core.SystemColorRole.Window => ContrastColors.Background,
+            Brisa.Core.SystemColorRole.Highlight => ContrastColors.Highlight,
+            Brisa.Core.SystemColorRole.HighlightText => ContrastColors.HighlightText,
+            Brisa.Core.SystemColorRole.GrayText => ContrastColors.GrayText,
             _ => ContrastColors.Foreground,
         };
 
@@ -72,7 +90,11 @@ internal static partial class Ui
                 brush.Color = Color(
                     HighContrast ? ContrastColor(entry.Role)
                     : !entry.CreatedInContrast
-                    || entry.Role is ContrastRole.Ink or ContrastRole.Track
+                    || entry.Role
+                        is ContrastRole.Ink
+                            or ContrastRole.Track
+                            or ContrastRole.MeterTrack
+                            or ContrastRole.MeterTrackEdge
                         ? entry.Original
                     : entry.Role switch
                     {
@@ -92,11 +114,24 @@ internal static partial class Ui
     public static SolidColorBrush MeterInk(string color) => Adaptive(color, ContrastRole.Ink);
 
     /// <summary>
-    /// Track behind a meter or ring: <paramref name="color"/> (the shared meter track by
-    /// default) in the normal themes and the system gray text color in high contrast.
+    /// Quiet guide line (a graph baseline, a grid, a dimmed marker): <paramref name="color"/>
+    /// (the shared meter track by default) in the normal themes and the system gray text color
+    /// in high contrast. Meter bars and rings use <see cref="MeterTrackFill"/> instead.
     /// </summary>
     public static SolidColorBrush MeterTrack(string? color = null) =>
         Adaptive(color ?? Brisa.Core.DockColors.MeterTrack, ContrastRole.Track);
+
+    /// <summary>
+    /// Track of a meter bar or ring: the shared meter track in the normal themes and the window
+    /// color in high contrast, where <see cref="MeterTrackEdge"/> outlines it
+    /// (<see cref="Brisa.Core.MeterContrast"/>).
+    /// </summary>
+    public static SolidColorBrush MeterTrackFill() =>
+        Adaptive(Brisa.Core.DockColors.MeterTrack, ContrastRole.MeterTrack);
+
+    /// <summary>Outline of a meter track: invisible normally, window text in high contrast.</summary>
+    public static SolidColorBrush MeterTrackEdge() =>
+        Adaptive(Brisa.Core.DockColors.Transparent, ContrastRole.MeterTrackEdge);
 
     public static bool Light { get; set; }
     public static bool Midnight { get; set; }
