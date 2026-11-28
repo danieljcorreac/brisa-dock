@@ -147,12 +147,7 @@ public sealed partial class MainWindow
                     if (shortcut)
                         appLibrary.UnpinShortcut(key[4..], true);
                     else
-                    {
-                        settings.AppGroups.RemoveAll(g => g.Id == key[6..]);
-                        Save();
-                        BuildDock();
-                        ShowAppsManager();
-                    }
+                        UngroupApps(key[6..]);
                 }
             );
             remove.Padding = new Thickness(10, 8, 10, 8);

@@ -262,6 +262,7 @@ public sealed partial class MainWindow
             && (
                 appMotionTargets.FirstOrDefault(t => t.Key == focusedKey).Tile
                 ?? appMotionTargets.FirstOrDefault().Tile
+                ?? Microsoft.UI.Xaml.Input.FocusManager.FindFirstFocusableElement(host)
             )
                 is Control target
         )
@@ -326,11 +327,24 @@ public sealed partial class MainWindow
             );
         foreach (var group in unpinned)
             AddAppTile(group.Name, group.LaunchTarget, group.Key, null);
+        // With nothing pinned or running, the add tile says what it is for.
+        bool empty = apps.Children.Count == 0;
+        object addContent = Ui.Glyph("\uE710", 16, Ui.MutedColor);
+        if (empty)
+        {
+            var label = Ui.Stack(6, true);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            label.Children.Add((UIElement)addContent);
+            var caption = Ui.Text("A\u00f1adir aplicaciones", 12, Ui.MutedColor);
+            caption.VerticalAlignment = VerticalAlignment.Center;
+            label.Children.Add(caption);
+            addContent = label;
+        }
         var add = Tile(
-            Ui.Glyph("\uE710", 16, Ui.MutedColor),
+            (UIElement)addContent,
             "A\u00f1adir aplicaci\u00f3n",
             appLibrary.ShowInstalledApps,
-            30
+            empty ? 150 : 30
         );
         var addMenu = new MenuFlyout();
         var choose = new MenuFlyoutItem
