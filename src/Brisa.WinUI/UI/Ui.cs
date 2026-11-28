@@ -355,6 +355,22 @@ internal static partial class Ui
     public static SolidColorBrush TextBrush(string color) => Adaptive(color, ContrastRole.Text);
 
     /// <summary>
+    /// Gives <paramref name="target"/> programmatic focus now, or once it is loaded when it was
+    /// just added to a rebuilt page, so focus is not lost after an action.
+    /// </summary>
+    public static void FocusSoon(Control target)
+    {
+        if (target.Focus(FocusState.Programmatic) || target.IsLoaded)
+            return;
+        void Loaded(object sender, RoutedEventArgs e)
+        {
+            target.Loaded -= Loaded;
+            target.Focus(FocusState.Programmatic);
+        }
+        target.Loaded += Loaded;
+    }
+
+    /// <summary>
     /// One short scale pulse (1 → <paramref name="to"/> → 1, about 220 ms) to mark a completion.
     /// Never loops; nothing under reduced motion or before the element is loaded.
     /// </summary>

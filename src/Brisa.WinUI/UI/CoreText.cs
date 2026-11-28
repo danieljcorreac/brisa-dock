@@ -15,8 +15,31 @@ internal static class CoreText
             _ => throw new ArgumentOutOfRangeException(nameof(warning)),
         };
 
-    public static string NoteTitle(string text) =>
-        NoteText.Title(text) is { Length: > 0 } title ? title : "Sin titulo";
+    // Display-only fallback: it is never written to a note or to the legacy note field.
+    public static string NoteTitle(string text, int maxLength = NoteText.TitleLength) =>
+        NoteText.Title(text, maxLength) is { Length: > 0 } title ? title : "Sin título";
+
+    /// <summary>How long ago something changed: "ahora", "hace 5 min", "hace 2 h", "ayer", "hace 3 días", "12 nov".</summary>
+    public static string Age(
+        DateTimeOffset at,
+        DateTimeOffset now,
+        System.Globalization.CultureInfo culture
+    )
+    {
+        var span = now - at;
+        if (span < TimeSpan.FromMinutes(1))
+            return "ahora";
+        if (span < TimeSpan.FromHours(1))
+            return $"hace {(int)span.TotalMinutes} min";
+        int days = (now.Date - at.ToOffset(now.Offset).Date).Days;
+        if (days == 0)
+            return $"hace {(int)span.TotalHours} h";
+        if (days == 1)
+            return "ayer";
+        if (days < 7)
+            return $"hace {days} días";
+        return at.ToOffset(now.Offset).ToString("d MMM", culture).TrimEnd('.');
+    }
 
     public static string PageTitle(string id, string title) =>
         id switch

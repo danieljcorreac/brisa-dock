@@ -45,8 +45,8 @@ public sealed class CoreTextTests
         Assert.Equal("Custom", CoreText.PageTitle(PageIds.Settings, "Custom"));
 
     [Theory]
-    [InlineData("", "Sin titulo")]
-    [InlineData(" \r\n\t\n", "Sin titulo")]
+    [InlineData("", "Sin título")]
+    [InlineData(" \r\n\t\n", "Sin título")]
     [InlineData("\r\nFirst line\rSecond line", "First line")]
     public void Note_titles_keep_the_original_fallback(string text, string expected) =>
         Assert.Equal(expected, CoreText.NoteTitle(text));

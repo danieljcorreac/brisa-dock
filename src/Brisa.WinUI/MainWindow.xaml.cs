@@ -353,6 +353,8 @@ public sealed partial class MainWindow : Window
 
     void PersistSessionCheckpoint(bool flush, bool propagateFailure)
     {
+        // A note being typed is part of every checkpoint (closing, backups, updates, failures).
+        notes?.ApplyPendingEdit();
         try
         {
             QueueSettingsChange();
