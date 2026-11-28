@@ -47,8 +47,23 @@ public readonly record struct DockPalette(bool Light, bool Midnight, bool Transl
     public string HistoryTrace => Light ? "#34705D" : "#B8E5D4";
     public string QuotaWarning => Light ? "#966019" : "#E9B16C";
     public string MetricWarning => Light ? "#9A5A14" : "#F0B46E";
-    public string ClaudeQuota => Light ? "#A35D3E" : "#EAB494";
-    public string CodexQuota => Light ? "#326E62" : "#A8DECE";
+
+    /// <summary>
+    /// Quota meter inks by level (<see cref="QuotaDisplay.Level"/>): green, amber and red. Each
+    /// keeps at least 3:1 against the meter track and the tile and panel surfaces in its theme.
+    /// </summary>
+    public string QuotaLow => Light ? "#276B43" : "#8FD9A0";
+    public string QuotaMedium => Light ? "#8A5A00" : "#F2C46D";
+    public string QuotaHigh => Light ? "#B3261E" : "#FF9A8F";
+
+    public string QuotaInk(QuotaLevel level) =>
+        level switch
+        {
+            QuotaLevel.High => QuotaHigh,
+            QuotaLevel.Medium => QuotaMedium,
+            _ => QuotaLow,
+        };
+
     public string ApplicationBadge => Light ? "#367669" : "#B9E9D6";
     public string HighlightFill => Light ? "#326E62" : "#C1DACF";
     public string HighlightText => Light ? "#FFFFFF" : "#162D29";

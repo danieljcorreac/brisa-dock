@@ -9,8 +9,7 @@ namespace Brisa.WinUI;
 
 internal sealed partial class UsageService
 {
-    internal static string UsageInk(string id, double percent) =>
-        ProviderPresentation.Ink(id, percent, previous: false);
+    internal static string UsageInk(double percent) => ProviderPresentation.Ink(percent);
 
     /// <summary>Whether the provider has a source the user connected (or did not turn off).</summary>
     bool Enabled(string id) =>

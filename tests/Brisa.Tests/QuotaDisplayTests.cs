@@ -16,6 +16,26 @@ public sealed class QuotaDisplayTests
     static QuotaWindow Session(double percent = 40, DateTimeOffset? reset = null) =>
         new(QuotaWindows.Session, percent, reset ?? Now.AddHours(2), 300);
 
+    [Theory]
+    [InlineData(0, QuotaLevel.Low)]
+    [InlineData(59.9, QuotaLevel.Low)]
+    [InlineData(60, QuotaLevel.Medium)]
+    [InlineData(84.9, QuotaLevel.Medium)]
+    [InlineData(85, QuotaLevel.High)]
+    [InlineData(100, QuotaLevel.High)]
+    [InlineData(130, QuotaLevel.High)]
+    [InlineData(-5, QuotaLevel.Low)]
+    [InlineData(double.NaN, QuotaLevel.Low)]
+    public void Quota_level_follows_the_usage_thresholds(double percent, QuotaLevel expected) =>
+        Assert.Equal(expected, QuotaDisplay.Level(percent));
+
+    [Fact]
+    public void The_red_level_starts_with_the_near_limit_warning() =>
+        Assert.Equal(
+            QuotaDisplay.NearLimit(QuotaDisplay.NearLimitPercent),
+            QuotaDisplay.Level(QuotaDisplay.NearLimitPercent) == QuotaLevel.High
+        );
+
     [Fact]
     public void A_fresh_connected_reading_is_current() =>
         Assert.Equal(

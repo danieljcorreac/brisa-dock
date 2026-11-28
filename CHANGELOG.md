@@ -11,6 +11,8 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 - "Buscar o abrir" lets you choose the web search engine: Bing (the default, as before), Google, DuckDuckGo or Brave, as compact choice cards under the search button that the arrow keys move through. The choice is saved with the search widget's options, and the hint ("Intro busca en la web con Google, en tu navegador.") and the button ("Buscar con Google") follow it; the search box keeps the initial focus. Queries are encoded as a single value for every engine.
 
+- Quota bars in the Claude, ChatGPT and AI limits tiles and panels are colored by usage: green below 60 %, amber from 60 % and red from 85 %, where the "casi al límite" warning sign and text still appear, so color is never the only cue. The new green, amber and red tokens keep at least 3:1 against the meter track and the tile and panel surfaces in both themes; high contrast keeps the system highlight color. A previous reading keeps its level color, dimmed. Providers are told apart by their logo and name, and the aggregate tile's numbers now use the text color.
+
 ### Fixed
 - A dock narrower than its tiles can be scrolled with the mouse: the wheel moves it sideways (about one compact tile per notch), and a small chevron at each end that still hides tiles ("Desplazar el dock a la izquierda" / "…a la derecha") pages it by about one window width, over a soft edge fade. Moving keyboard focus to a hidden tile brings it into view clear of the chevrons, Home and End go to the first and last tiles, and a panel opened from a partly hidden tile points at its visible part. Reduced motion jumps instead of scrolling smoothly; high contrast drops the fade and keeps the outlined chevrons.
 
