@@ -122,6 +122,15 @@ public sealed class Countdown
             ? (deadline.Value > now ? deadline.Value - now : TimeSpan.Zero)
             : remaining;
 
+    /// <summary>
+    /// The remaining time as a countdown shows it: whole seconds rounded up, so the display
+    /// reaches zero only when the countdown is due instead of a second early.
+    /// </summary>
+    public static TimeSpan Displayed(TimeSpan remaining) =>
+        remaining <= TimeSpan.Zero
+            ? TimeSpan.Zero
+            : TimeSpan.FromSeconds(Math.Ceiling(remaining.TotalSeconds));
+
     public void Set(TimeSpan value)
     {
         remaining = value < TimeSpan.Zero ? TimeSpan.Zero : value;

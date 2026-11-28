@@ -11,6 +11,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - "Añadir accesos" opens with its search box focused, also while the application list is still loading, instead of leaving focus on the panel.
 - "Añadir accesos" shows the installed applications when it is the first panel opened after Brisa starts, instead of staying on "Buscando aplicaciones en este equipo…" when the list was already read in the background. "Editar acceso" no longer waits forever on "Buscando ventanas…" for the same reason.
 - Closing one window from the window previews panel no longer closes the whole panel while the application still has other windows: refreshing the dock's application tiles no longer takes focus from the open panel.
+- The timer and focus countdowns round the remaining time up to whole seconds, so they reach 00:00 when the time is up instead of showing 00:00 "En marcha" for about a second first.
 
 ## [0.19.0] - 2026-11-28
 

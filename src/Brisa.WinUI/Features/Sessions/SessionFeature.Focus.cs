@@ -24,7 +24,7 @@ internal sealed partial class SessionFeature
     string FocusInk =>
         focusSession.Phase == FocusPhase.Work ? Ui.Palette.FocusRing : Ui.Palette.FocusBreakRing;
 
-    string FormatFocus() => DurationText(focusSession.Remaining(time.GetLocalNow()));
+    string FormatFocus() => CountdownText(focusSession.Remaining(time.GetLocalNow()));
 
     void TickProductivity()
     {
@@ -98,7 +98,7 @@ internal sealed partial class SessionFeature
                     + ClockFormat.Time(now + remaining, settings.Clock12Hour, seconds: false)
             );
         return remaining < focusSession.Duration
-            ? ("EN PAUSA", phase + ", en pausa, quedan " + DurationText(remaining))
+            ? ("EN PAUSA", phase + ", en pausa, quedan " + CountdownText(remaining))
             : (
                 focusSession.Phase == FocusPhase.Work ? "FOCO" : "DESCANSO",
                 phase + ", lista para empezar"

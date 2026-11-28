@@ -55,6 +55,9 @@ internal sealed partial class SessionFeature(
             ? $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}"
             : $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
 
+    /// <summary>Remaining countdown time, rounded up so 00:00 coincides with completion.</summary>
+    static string CountdownText(TimeSpan remaining) => DurationText(Countdown.Displayed(remaining));
+
     /// <summary>
     /// Writes a compact tile value only when it changed, shrinking the font for text longer than
     /// five characters ("01:00:00") so it fits the 18 pt face.
