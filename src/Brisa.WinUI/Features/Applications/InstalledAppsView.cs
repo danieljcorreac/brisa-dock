@@ -84,15 +84,17 @@ internal sealed partial class AppLibraryFeature
             PageIds.InstalledApps,
             "Añadir accesos",
             "APLICACIONES · ARCHIVOS · CARPETAS",
-            body
+            body,
+            initialFocus: search
         );
         try
         {
             var installed = await InstalledApplications.Read(force);
+            // A cached catalog can arrive before a newly created panel window has loaded the
+            // page, so staleness is judged by the request and the visible page, not XamlRoot.
             if (
                 work.Closing
                 || request != installedRequest
-                || body.XamlRoot == null
                 || !panels.IsPageVisible(PageIds.InstalledApps)
             )
                 return;
@@ -399,7 +401,6 @@ internal sealed partial class AppLibraryFeature
             if (
                 work.Closing
                 || request != shortcutRequest
-                || body.XamlRoot == null
                 || !panels.IsPageVisible(PageIds.ShortcutEditor)
             )
                 return;

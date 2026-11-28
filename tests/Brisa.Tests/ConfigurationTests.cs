@@ -346,11 +346,34 @@ public sealed class ConfigurationTests
     }
 
     [Fact]
-    public void Unknown_timezone_uses_utc()
+    public void Unknown_timezone_keeps_the_saved_id()
     {
         var settings = new DockSettings { WorldTimeZone = "not-a-zone" };
         settings.Normalize();
+        Assert.Equal("not-a-zone", settings.WorldTimeZone);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Missing_timezone_uses_utc(string? saved)
+    {
+        var settings = new DockSettings { WorldTimeZone = saved! };
+        settings.Normalize();
         Assert.Equal("UTC", settings.WorldTimeZone);
+    }
+
+    [Fact]
+    public void Unknown_timezone_survives_a_save_and_load()
+    {
+        var settings = new DockSettings { WorldTimeZone = "not-a-zone" };
+        settings.Normalize();
+        var loaded = System.Text.Json.JsonSerializer.Deserialize<DockSettings>(
+            System.Text.Json.JsonSerializer.Serialize(settings)
+        )!;
+        loaded.Normalize();
+        Assert.Equal("not-a-zone", loaded.WorldTimeZone);
     }
 
     [Fact]

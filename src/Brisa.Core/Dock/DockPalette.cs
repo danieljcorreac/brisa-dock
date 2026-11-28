@@ -37,6 +37,13 @@ public readonly record struct DockPalette(bool Light, bool Midnight, bool Transl
     public string WindowPreviewBackground => Light ? "#E3E9F1" : "#111824";
     public string ProcessorReading => Light ? "#426D62" : "#B9E9D6";
     public string HistoryGrid => Light ? "#D1DDD8" : "#3B4C48";
+
+    /// <summary>
+    /// Track of meter bars and rings. The light value stands out from the light background
+    /// (about 1.6:1 instead of 1.06:1) while every meter ink keeps at least 2.5:1 against it, so
+    /// the fill boundary stays the clearer edge.
+    /// </summary>
+    public string MeterTrack => Light ? "#B9C2CD" : DockColors.MeterTrack;
     public string HistoryTrace => Light ? "#34705D" : "#B8E5D4";
     public string QuotaWarning => Light ? "#966019" : "#E9B16C";
     public string MetricWarning => Light ? "#9A5A14" : "#F0B46E";

@@ -112,26 +112,72 @@ public sealed class TimeTileTests
     public void Display_names_give_their_first_place(string display, string expected) =>
         Assert.Equal(expected, WorldClock.PlaceFromDisplayName(display));
 
+    // Zones with a fixed display name, so the result does not depend on the Windows language.
+    static TimeZoneInfo Zone(string id, int hours, string displayName) =>
+        TimeZoneInfo.CreateCustomTimeZone(id, TimeSpan.FromHours(hours), displayName, displayName);
+
+    [Fact]
+    public void The_utc_zone_is_called_utc() =>
+        Assert.Equal("UTC", WorldClock.Place(TimeZoneInfo.FindSystemTimeZoneById("UTC")));
+
     [Theory]
-    [InlineData("UTC", "UTC")]
-    [InlineData("Tokyo Standard Time", "Tokyo")]
-    [InlineData("Asia/Tokyo", "Tokyo")]
-    public void System_zones_get_a_short_place(string id, string expected) =>
-        Assert.Equal(expected, WorldClock.Place(TimeZoneInfo.FindSystemTimeZoneById(id)));
+    [InlineData("(UTC+09:00) Osaka, Sapporo, Tokyo", "Tokyo")]
+    [InlineData("(UTC+09:00) Osaka, Sapporo, Tokio", "Tokio")]
+    public void A_windows_zone_gets_its_city_as_the_display_name_spells_it(
+        string displayName,
+        string expected
+    ) => Assert.Equal(expected, WorldClock.Place(Zone("Tokyo Standard Time", 9, displayName)));
+
+    [Fact]
+    public void A_city_missing_from_the_display_name_keeps_the_iana_spelling() =>
+        Assert.Equal(
+            "London",
+            WorldClock.Place(
+                Zone("GMT Standard Time", 0, "(UTC+00:00) Dublín, Edimburgo, Lisboa, Londres")
+            )
+        );
 
     [Theory]
     [InlineData("ES", "Madrid")]
-    [InlineData("FR", "Paris")]
+    [InlineData("FR", "París")]
     public void A_region_picks_its_own_city_for_a_shared_zone(string region, string expected) =>
         Assert.Equal(
             expected,
-            WorldClock.Place(TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time"), region)
+            WorldClock.Place(
+                Zone("Romance Standard Time", 1, "(UTC+01:00) Bruselas, Copenhague, Madrid, París"),
+                region
+            )
         );
 
     [Fact]
     public void A_region_without_its_own_mapping_keeps_the_zone_city() =>
         Assert.Equal(
             "Tokyo",
-            WorldClock.Place(TimeZoneInfo.FindSystemTimeZoneById("Tokyo Standard Time"), "ES")
+            WorldClock.Place(
+                Zone("Tokyo Standard Time", 9, "(UTC+09:00) Osaka, Sapporo, Tokyo"),
+                "ES"
+            )
         );
+
+    [Theory]
+    [InlineData("Tokyo", "(UTC+09:00) Osaka, Sapporo, Tokio", "Tokio")]
+    [InlineData("Paris", "(UTC+01:00) Bruselas, Copenhague, Madrid, París", "París")]
+    [InlineData("Madrid", "(UTC+01:00) Bruselas, Copenhague, Madrid, París", "Madrid")]
+    [InlineData("Sydney", "(UTC+10:00) Canberra, Melbourne, Sídney", "Sídney")]
+    [InlineData("Moscow", "(UTC+03:00) Moscú, San Petersburgo", "Moscú")]
+    [InlineData("Bogota", "(UTC-05:00) Bogotá, Lima, Quito, Río Branco", "Bogotá")]
+    public void A_display_name_gives_its_spelling_of_the_city(
+        string city,
+        string displayName,
+        string expected
+    ) => Assert.Equal(expected, WorldClock.DisplaySpelling(city, displayName));
+
+    [Theory]
+    [InlineData("London", "(UTC+00:00) Dublín, Edimburgo, Lisboa, Londres")]
+    [InlineData("New York", "(UTC-05:00) Hora del este (EE. UU. y Canadá)")]
+    [InlineData("Lima", "(UTC-05:00) Bogotá, Quito, Río Branco")]
+    public void A_display_name_without_the_city_gives_no_spelling(
+        string city,
+        string displayName
+    ) => Assert.Null(WorldClock.DisplaySpelling(city, displayName));
 }

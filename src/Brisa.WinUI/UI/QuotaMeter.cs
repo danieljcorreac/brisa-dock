@@ -30,10 +30,21 @@ internal sealed class QuotaMeter : Grid
     {
         Height = height;
         VerticalAlignment = VerticalAlignment.Center;
-        Background = Ui.MeterTrack();
+        Background = Ui.MeterTrackFill();
         CornerRadius = new CornerRadius(2);
         ink.RenderTransform = scale;
         ink.RenderTransformOrigin = new Point(0, .5);
+        // Under the ink and without taking space: invisible in the normal themes, the outline
+        // of the empty track in high contrast, while the fill stays solid.
+        Children.Add(
+            new Border
+            {
+                BorderThickness = new Thickness(1),
+                BorderBrush = Ui.MeterTrackEdge(),
+                CornerRadius = new CornerRadius(2),
+                IsHitTestVisible = false,
+            }
+        );
         Children.Add(ink);
         Unloaded += (_, _) => SnapToValue();
         Set(value, foreground);

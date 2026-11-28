@@ -592,7 +592,9 @@ public sealed partial class MainWindow : Window
         button.Height = Ui.DockTileHeight;
         button.Padding = new Thickness(6);
         button.Background = Ui.Brush(width > 50 ? Ui.TileSurface : DockColors.Transparent);
-        button.BorderThickness = new Thickness(0);
+        // High contrast draws tiles in the window color: the outline keeps each content tile
+        // distinct from the dock and its neighbours. The dock rebuilds when contrast changes.
+        button.BorderThickness = new Thickness(Ui.HighContrast && width > 50 ? 1 : 0);
         button.CornerRadius = new(14);
         if (!Ui.HoverNames)
             ToolTipService.SetToolTip(button, null);

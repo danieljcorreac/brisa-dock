@@ -90,6 +90,13 @@ public sealed partial class MainWindow
         var motion = new TranslateTransform();
         var host = new WidgetDragButton
         {
+            // Any mode other than System keeps the dock's ScrollViewer from claiming touch and
+            // pen contacts that start on a widget, so they drag it instead of panning the dock
+            // (and the host keeps its pointer capture). Panning from outside widgets still works.
+            ManipulationMode = settings.DockLocked
+                ? Microsoft.UI.Xaml.Input.ManipulationModes.System
+                : Microsoft.UI.Xaml.Input.ManipulationModes.TranslateX
+                    | Microsoft.UI.Xaml.Input.ManipulationModes.TranslateY,
             Content = tile,
             Height = Ui.DockTileHeight,
             Padding = new Thickness(0),
