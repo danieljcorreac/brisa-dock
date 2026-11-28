@@ -33,7 +33,7 @@ After `scripts/New-ReleasePackage.ps1`, run `tests/Distribution.Checks.ps1 -Requ
 
 ## Interface
 
-Use `pwsh -File scripts/Start-Brisa.ps1 -Review`. It launches the isolated build with `--check-visual --review-fixtures`. `--review-claude` combines with `--review-usage-error`, `--review-usage-empty` or `--review-usage-expired`; `--review-backups`, `--review-health` and `--review-app-manager` open other panels.
+Use `pwsh -File scripts/Start-Brisa.ps1 -Review`. It launches the isolated build with `--check-visual --review-fixtures`. `--review-claude` combines with `--review-usage-error`, `--review-usage-empty` or `--review-usage-expired`; `--review-usage-loading` shows a query under way over a 40-minute-old Claude reading and a first Codex query, `--review-usage-stale` ages the Codex reading by 18 minutes, `--review-usage-missing` shows a missing Claude Code bridge reading and a missing `codex.exe`, and `--review-bridge-missing` makes the bridge setup page report that `bridge/BrisaBridge.exe` is absent; `--review-backups`, `--review-health` and `--review-app-manager` open other panels.
 
 For README screenshots, add `--review-docs --review-app-manager` or `--review-docs --review-appearance` when launching the test executable directly. `--review-light` starts the light theme. These flags only act in fixture mode, set isolated sample data and do not read accounts. Capture the test window without the desktop or floating tooltips.
 
