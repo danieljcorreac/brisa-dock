@@ -70,7 +70,11 @@ internal interface IDockWork
 
 internal interface IDockWindow
 {
+    /// <summary>Opens an address, Windows page, folder or file; says so in a message if it fails.</summary>
     void Launch(string target);
+
+    /// <summary>Opens <paramref name="target"/> without a message; false when Windows refused.</summary>
+    bool TryLaunch(string target);
     nint WindowHandle { get; }
     Task<T?> PickForPanel<T>(object picker, Func<Windows.Foundation.IAsyncOperation<T>> choose)
         where T : class;

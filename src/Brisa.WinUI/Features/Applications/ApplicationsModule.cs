@@ -44,30 +44,19 @@ internal sealed class ApplicationsModule(
             tiles,
             definition,
             () => utilities().ShowSearch(),
-            _ => new("", "BUSCAR"),
+            _ =>
+                new(
+                    "",
+                    "BUSCAR",
+                    Description: "Busca en la web o abre una carpeta, un archivo o una dirección."
+                ),
             glyph: true
         ));
         registry.Add(ApplicationWidgets.RecycleBin, _ => new RecycleBinWidget(metrics()));
-        registry.Add(ApplicationWidgets.Keyboard, definition => new SimpleWidget(
+        registry.Add(ApplicationWidgets.Keyboard, definition => new KeyboardWidget(
             tiles,
-            definition,
-            OpenKeyboard,
-            _ => new("", "TECLADO"),
-            glyph: true
+            panels,
+            definition
         ));
-    }
-
-    void OpenKeyboard()
-    {
-        try
-        {
-            DesktopUtilities.Keyboard();
-        }
-        catch (Exception error)
-            when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            BackgroundDiagnostics.Record("desktop-keyboard", error);
-            panels.ShowMessage("Teclado", "Windows no ha permitido abrir el teclado en pantalla.");
-        }
     }
 }

@@ -279,7 +279,7 @@ public sealed partial class MainWindow
         );
         body.Children.Add(
             Ui.Button("Aplicaciones de inicio de Windows", "Abrir aplicaciones de inicio", () =>
-                Launch("ms-settings:startupapps")
+                Launch("ms-settings:startupapps", shortcut: false)
             )
         );
         var shortcuts = new ToggleSwitch

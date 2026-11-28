@@ -40,8 +40,9 @@ internal sealed class SimpleWidget(
 
     public string Id => definition.Id;
 
+    // A glyph tile's face never changes: it is written once when built and on explicit refreshes.
     public TimeSpan TickInterval =>
-        interval?.Invoke() ?? (glyph ? TimeSpan.FromMinutes(1) : TimeSpan.FromSeconds(2));
+        interval?.Invoke() ?? (glyph ? TimeSpan.MaxValue : TimeSpan.FromSeconds(2));
 
     public void Deactivate() => Dispose();
 
@@ -69,12 +70,15 @@ internal sealed class SimpleWidget(
         var next = read(now);
         if (previous == next)
             return;
-        if (previous?.Value != next.Value)
-            value.Text = next.Value;
-        // Long values (progress "100,0 %", 12-hour clocks with seconds) shrink to fit the tile.
-        double size = TileTextFit.FontSize(next.Value, next.FontSize);
-        if (value.FontSize != size)
-            value.FontSize = size;
+        if (!glyph)
+        {
+            if (previous?.Value != next.Value)
+                value.Text = next.Value;
+            // Long values (progress "100,0 %", 12-hour clocks with seconds) shrink to fit the tile.
+            double size = TileTextFit.FontSize(next.Value, next.FontSize);
+            if (value.FontSize != size)
+                value.FontSize = size;
+        }
         if (previous?.Caption != next.Caption)
             caption.Text = next.Caption;
         // Percent is already rounded to what the value shows: identical text, no motion.

@@ -262,40 +262,131 @@ internal sealed class LocalUtilitiesFeature(
         };
     }
 
+    /// <summary>
+    /// Whether a typed path exists, read off the interface thread: a dead network share can
+    /// block for many seconds. Null when it did not answer in time.
+    /// </summary>
+    static async Task<bool?> PathExists(string path)
+    {
+        try
+        {
+            return await Task.Run(() => Directory.Exists(path) || File.Exists(path))
+                .WaitAsync(TimeSpan.FromSeconds(2));
+        }
+        catch (TimeoutException)
+        {
+            return null;
+        }
+    }
+
+    static string SearchHint(SearchTargetKind kind) =>
+        kind switch
+        {
+            SearchTargetKind.Web => "Intro busca en la web con Bing, en tu navegador.",
+            SearchTargetKind.Address => "Intro abre la dirección en tu navegador.",
+            SearchTargetKind.Path => "Intro abre la carpeta o el archivo.",
+            SearchTargetKind.Shell => "Intro abre esa ubicación de Windows.",
+            _ => "Escribe una búsqueda, una dirección web o la ruta de una carpeta o un archivo.",
+        };
+
     public void ShowSearch()
     {
-        var body = Ui.Stack(12);
+        var body = Ui.Stack(10);
         var input = new TextBox
         {
-            PlaceholderText = "Busca en la web o escribe una carpeta",
+            PlaceholderText = "Busca en la web o escribe una ruta",
             CornerRadius = new CornerRadius(12),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
             input,
-            "Buscar en la web o abrir carpeta"
+            "Buscar en la web o abrir una ruta"
         );
-        body.Children.Add(input);
-        void Open()
+        var hint = Ui.Text(SearchHint(SearchTargetKind.Empty), 12, Ui.MutedColor);
+        var status = Ui.Status(12, Ui.TextColor);
+        status.Visibility = Visibility.Collapsed;
+        bool busy = false;
+        Button? go = null;
+        SearchTarget Current() =>
+            SearchTarget.Classify(input.Text, Environment.ExpandEnvironmentVariables);
+        void Say(string text)
         {
-            var query = input.Text.Trim();
-            if (query.Length == 0)
-                return;
-            if (Directory.Exists(query))
-                windowServices.Launch(Path.GetFullPath(query));
-            else
-                windowServices.Launch(
-                    "https://www.bing.com/search?q=" + Uri.EscapeDataString(query)
+            SetText(status, text);
+            status.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+        void Describe()
+        {
+            var target = Current();
+            SetText(hint, SearchHint(target.Kind));
+            if (go?.Content is TextBlock label)
+                SetText(label, target.Opens ? "Abrir" : "Buscar");
+            if (go != null)
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
+                    go,
+                    target.Opens ? "Abrir" : "Buscar en la web"
                 );
         }
-        input.KeyDown += (_, e) =>
+        async Task Open()
         {
-            if (e.Key == Windows.System.VirtualKey.Enter)
-                Open();
+            if (busy)
+                return;
+            var target = Current();
+            if (target.Kind == SearchTargetKind.Empty)
+            {
+                Say("Escribe algo primero.");
+                Ui.FocusSoon(input);
+                return;
+            }
+            if (target.Kind == SearchTargetKind.Path)
+            {
+                busy = true;
+                go!.IsEnabled = false;
+                bool? exists;
+                try
+                {
+                    exists = await PathExists(target.Target);
+                }
+                finally
+                {
+                    busy = false;
+                    go.IsEnabled = true;
+                }
+                if (exists != true)
+                {
+                    Say(
+                        exists == null
+                            ? "Esa ruta no responde. Comprueba la conexión o la unidad."
+                            : "No se encuentra esa carpeta o archivo."
+                    );
+                    Ui.FocusSoon(input);
+                    return;
+                }
+            }
+            if (!windowServices.TryLaunch(target.Target))
+            {
+                Say("Windows no ha podido abrirlo.");
+                return;
+            }
+            // Done: the box is ready for the next search if the panel stays open.
+            input.Text = "";
+            Say("");
+        }
+        go = Ui.ButtonAsync("Buscar", "Buscar en la web", Open, true);
+        input.TextChanged += (_, _) =>
+        {
+            Describe();
+            Say("");
         };
-        body.Children.Add(Ui.Button("Buscar / abrir", "Buscar o abrir carpeta", Open, true));
-        body.Children.Add(
-            Ui.Text("Las búsquedas web se abren en el navegador predeterminado.", 12, Ui.MutedColor)
-        );
-        panels.ShowPage(PageIds.Search, "Encuentra algo", "BÚSQUEDA", body, initialFocus: input);
+        input.KeyDown += async (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter)
+                return;
+            e.Handled = true;
+            await ((App)Application.Current).RunUiActionAsync(Open);
+        };
+        body.Children.Add(input);
+        body.Children.Add(hint);
+        body.Children.Add(status);
+        body.Children.Add(go);
+        panels.ShowPage(PageIds.Search, "Buscar o abrir", "BÚSQUEDA", body, initialFocus: input);
     }
 }

@@ -70,7 +70,7 @@ public sealed partial class MainWindow
             body.Children.Add(Ui.Text("Disponible: Brisa " + release.Version, 16, bold: true));
             body.Children.Add(
                 Ui.Button("Ver notas de la versión", "Abrir la publicación oficial en GitHub", () =>
-                    Launch(release.ReleaseUrl)
+                    Launch(release.ReleaseUrl, shortcut: false)
                 )
             );
             var download = Ui.Button(

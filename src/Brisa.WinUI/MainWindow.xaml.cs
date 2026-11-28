@@ -835,22 +835,51 @@ public sealed partial class MainWindow : Window
         ShowPage(PageIds.Message, title, "BRISA", Ui.Text(message, 14));
     }
 
-    void Launch(string target)
+    /// <summary>
+    /// Opens <paramref name="target"/>. A failed pinned shortcut suggests re-adding it; other
+    /// targets (addresses, Windows pages, folders and files) say what could not be opened.
+    /// </summary>
+    void Launch(string target, bool shortcut = true)
+    {
+        if (TryLaunch(target))
+            return;
+        ShowMessage(
+            "No se pudo abrir",
+            shortcut
+                ? "El acceso ya no está disponible. Puedes quitarlo y añadirlo de nuevo."
+                : SearchTarget.Classify(target).Kind switch
+                {
+                    SearchTargetKind.Address =>
+                        "Windows no ha podido abrir la dirección en el navegador predeterminado.",
+                    SearchTargetKind.Shell
+                        when target.StartsWith(
+                            "ms-settings:",
+                            StringComparison.OrdinalIgnoreCase
+                        ) => "Windows no ha podido abrir Configuración.",
+                    SearchTargetKind.Shell => "Windows no ha podido abrir esa ubicación.",
+                    SearchTargetKind.Path => "La carpeta o el archivo ya no está disponible.",
+                    _ => "Windows no ha podido abrirlo.",
+                }
+        );
+    }
+
+    bool TryLaunch(string target)
     {
         try
         {
             if (target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 target = AppLaunchers.PreferredTarget(target);
-            if (AppTargets.AppId(target) != null)
-                Process.Start(
-                    new ProcessStartInfo("explorer.exe")
-                    {
-                        Arguments = "\"" + target + "\"",
-                        UseShellExecute = true,
-                    }
-                );
-            else
-                Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+            using var process =
+                AppTargets.AppId(target) != null
+                    ? Process.Start(
+                        new ProcessStartInfo("explorer.exe")
+                        {
+                            Arguments = "\"" + target + "\"",
+                            UseShellExecute = true,
+                        }
+                    )
+                    : Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+            return true;
         }
         catch (Exception error)
             when (error
@@ -860,10 +889,7 @@ public sealed partial class MainWindow : Window
                         or System.Runtime.InteropServices.COMException
             )
         {
-            ShowMessage(
-                "No se pudo abrir",
-                "El acceso ya no está disponible. Puedes quitarlo y añadirlo de nuevo."
-            );
+            return false;
         }
     }
 

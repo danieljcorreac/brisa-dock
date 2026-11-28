@@ -171,17 +171,27 @@ internal static class DesktopUtilities
 
     public static void TimerAlert() => MessageBeep(0x40);
 
+    /// <summary>Whether the Windows on-screen keyboard window exists.</summary>
+    public static bool KeyboardOpen => FindWindow("OSKMainClass", null) != 0;
+
     public static void Keyboard()
     {
         var existing = FindWindow("OSKMainClass", null);
         if (existing != 0)
-            PostMessage(existing, 0x10, 0, 0);
+        {
+            // The keyboard runs with UI access, so Windows usually refuses WM_CLOSE from the
+            // dock; its UI Automation window pattern closes it instead.
+            if (!PostMessage(existing, 0x10, 0, 0) && !WindowAutomation.Close(existing))
+                throw new InvalidOperationException("The on-screen keyboard did not close.");
+        }
         else
-            Process.Start(
-                new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "osk.exe"))
-                {
-                    UseShellExecute = true,
-                }
-            );
+            using (
+                Process.Start(
+                    new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "osk.exe"))
+                    {
+                        UseShellExecute = true,
+                    }
+                )
+            ) { }
     }
 }

@@ -61,7 +61,9 @@ public sealed partial class MainWindow
     )
         where T : class => PickForPanel(picker, choose);
 
-    void IDockWindow.Launch(string target) => Launch(target);
+    void IDockWindow.Launch(string target) => Launch(target, shortcut: false);
+
+    bool IDockWindow.TryLaunch(string target) => TryLaunch(target);
 
     void IDockPanels.ShowMessage(string title, string message) => ShowMessage(title, message);
 

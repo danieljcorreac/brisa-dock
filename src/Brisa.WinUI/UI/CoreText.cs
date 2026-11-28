@@ -136,7 +136,7 @@ internal static class CoreText
             PageIds.WorldTime => "Hora mundial",
             PageIds.Storage => "Almacenamiento",
             PageIds.Network => "Red",
-            PageIds.Search => "Buscar",
+            PageIds.Search => "Buscar o abrir",
             PageIds.RecycleBin => "Papelera",
             _ => title,
         };

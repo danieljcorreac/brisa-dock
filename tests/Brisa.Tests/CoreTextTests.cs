@@ -35,7 +35,7 @@ public sealed class CoreTextTests
     [InlineData(PageIds.WorldTime, "Hora mundial")]
     [InlineData(PageIds.Storage, "Almacenamiento")]
     [InlineData(PageIds.Network, "Red")]
-    [InlineData(PageIds.Search, "Buscar")]
+    [InlineData(PageIds.Search, "Buscar o abrir")]
     [InlineData(PageIds.RecycleBin, "Papelera")]
     public void Page_titles_keep_their_original_Spanish_text(string id, string expected) =>
         Assert.Equal(expected, CoreText.PageTitle(id, "ignored"));
