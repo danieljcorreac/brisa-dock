@@ -33,6 +33,7 @@ public readonly record struct DockPalette(bool Light, bool Midnight, bool Transl
     public string MediaPanelPlaceholder => Light ? "#52766E" : "#B9E9D6";
     public string ProductivityProgress => Light ? "#467C6C" : "#B9E9D6";
     public string FocusRing => Light ? "#477F6E" : "#B9E9D6";
+    public string FocusBreakRing => Light ? "#3F6A9A" : "#A9C8F0";
     public string WindowPreviewBackground => Light ? "#E3E9F1" : "#111824";
     public string ProcessorReading => Light ? "#426D62" : "#B9E9D6";
     public string HistoryGrid => Light ? "#D1DDD8" : "#3B4C48";

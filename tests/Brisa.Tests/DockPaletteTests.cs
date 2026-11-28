@@ -194,6 +194,8 @@ public sealed class DockPaletteTests
             { false, false, nameof(DockPalette.WeatherCloud), "#D5DCE8" },
             { true, false, nameof(DockPalette.WeatherRain), "#2E6A96" },
             { false, false, nameof(DockPalette.WeatherRain), "#A3CFF0" },
+            { true, false, nameof(DockPalette.FocusBreakRing), "#3F6A9A" },
+            { false, false, nameof(DockPalette.FocusBreakRing), "#A9C8F0" },
         };
 
     [Theory]
