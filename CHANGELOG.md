@@ -4,6 +4,10 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
+No additional changes recorded.
+
+## [0.19.0] - 2026-11-28
+
 ### Dock
 - Dock tiles give brief press feedback, and hover follows the tile kind: application and dock-control icons magnify by the chosen amount, while widget tiles lift slightly instead of jumping.
 - With reduced motion, button backgrounds (hover, press, the selected calendar day) change at once instead of fading.
