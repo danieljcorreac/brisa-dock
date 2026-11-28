@@ -4,7 +4,8 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
-No additional changes recorded.
+### Fixed
+- A dock narrower than its tiles can be scrolled with the mouse: the wheel moves it sideways (about one compact tile per notch), and a small chevron at each end that still hides tiles ("Desplazar el dock a la izquierda" / "…a la derecha") pages it by about one window width, over a soft edge fade. Moving keyboard focus to a hidden tile brings it into view clear of the chevrons, Home and End go to the first and last tiles, and a panel opened from a partly hidden tile points at its visible part. Reduced motion jumps instead of scrolling smoothly; high contrast drops the fade and keeps the outlined chevrons.
 
 ## [0.19.2] - 2026-11-28
 
