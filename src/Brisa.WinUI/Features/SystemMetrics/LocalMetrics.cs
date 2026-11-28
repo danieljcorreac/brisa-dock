@@ -48,14 +48,6 @@ internal sealed class LocalMetrics(TimeProvider time)
         }
     }
 
-    public static string Rate(double value) =>
-        value >= 1048576 ? $"{value / 1048576:0.0} MB/s"
-        : value >= 1024 ? $"{value / 1024:0} KB/s"
-        : $"{value:0} B/s";
-
-    public static string Size(long value) =>
-        value >= 1073741824 ? $"{value / 1073741824d:0.0} GB" : $"{value / 1048576d:0.0} MB";
-
     public static DiskReading? Drive(string? selected)
     {
         try

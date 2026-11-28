@@ -50,8 +50,7 @@ internal sealed class LocalUtilitiesFeature(
             value.Text = $"{percent:0.00}%";
             meter.Set(percent, Ui.MetricAccent);
             detail.Text =
-                id == WidgetIds.DayProgress
-                    ? now.ToString("dddd d MMMM · HH:mm", CultureInfo.GetCultureInfo("es-ES"))
+                id == WidgetIds.DayProgress ? now.ToString("dddd d MMMM · HH:mm", Ui.Spanish)
                 : id == WidgetIds.MonthProgress
                     ? $"Día {now.Day} de {DateTime.DaysInMonth(now.Year, now.Month)} · {now:MMMM yyyy}"
                 : $"Día {now.DayOfYear} de {(DateTime.IsLeapYear(now.Year) ? 366 : 365)} · {now.Year}";
@@ -111,12 +110,8 @@ internal sealed class LocalUtilitiesFeature(
         void Update()
         {
             var world = WorldNow();
-            time.Text = world.ToString(
-                settings.Clock12Hour
-                    ? (settings.ClockSeconds ? "hh:mm:ss tt" : "hh:mm tt")
-                    : (settings.ClockSeconds ? "HH:mm:ss" : "HH:mm")
-            );
-            date.Text = world.ToString("dddd d MMMM", CultureInfo.GetCultureInfo("es-ES"));
+            time.Text = ClockFormat.Time(world, settings.Clock12Hour, settings.ClockSeconds);
+            date.Text = world.ToString("dddd d MMMM", Ui.Spanish);
             var difference = world.Offset - timeSource.GetLocalNow().Offset;
             offset.Text =
                 $"UTC{(world.Offset < TimeSpan.Zero ? "−" : "+")}{world.Offset.Duration():hh\\:mm} · {(difference.TotalHours >= 0 ? "+" : "")}{difference.TotalHours:0.##} h respecto a tu hora";

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -22,7 +21,6 @@ internal sealed class SimpleWidget(
         double Percent = 0
     );
 
-    static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
     TextBlock? value,
         caption;
     QuotaMeter? progress;
@@ -82,26 +80,22 @@ internal sealed class SimpleWidget(
     public static Face Clock(DockSettings settings, DateTimeOffset now) =>
         new(
             TimeText(settings, now),
-            now.ToString("ddd d MMM", Spanish).ToUpperInvariant(),
+            now.ToString("ddd d MMM", Ui.Spanish).ToUpperInvariant(),
             settings.Clock12Hour && settings.ClockSeconds ? 13 : 16
         );
 
     static string TimeText(DockSettings settings, DateTimeOffset now) =>
-        now.ToString(
-            settings.Clock12Hour
-                ? (settings.ClockSeconds ? "hh:mm:ss tt" : "hh:mm tt")
-                : (settings.ClockSeconds ? "HH:mm:ss" : "HH:mm")
-        );
+        ClockFormat.Time(now, settings.Clock12Hour, settings.ClockSeconds);
 
     public static Face Date(DateTimeOffset now) =>
         new(
-            now.ToString("d MMM yyyy", Spanish),
-            now.ToString("dddd", Spanish).ToUpperInvariant(),
+            now.ToString("d MMM yyyy", Ui.Spanish),
+            now.ToString("dddd", Ui.Spanish).ToUpperInvariant(),
             13
         );
 
     public static Face DayNumber(DateTimeOffset now) =>
-        new(now.Day.ToString(), now.ToString("MMM", Spanish).ToUpperInvariant(), 24);
+        new(now.Day.ToString(), now.ToString("MMM", Ui.Spanish).ToUpperInvariant(), 24);
 
     public static Face WorldTime(DockSettings settings, DateTimeOffset world) =>
         new(

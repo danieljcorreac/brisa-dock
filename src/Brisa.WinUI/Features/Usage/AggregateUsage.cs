@@ -148,10 +148,7 @@ internal sealed partial class UsageService
                         SetUsageText(
                             row.Reset,
                             "Reinicio: "
-                                + resetAt.LocalDateTime.ToString(
-                                    "ddd d MMM HH:mm",
-                                    System.Globalization.CultureInfo.GetCultureInfo("es-ES")
-                                )
+                                + resetAt.LocalDateTime.ToString("ddd d MMM HH:mm", Ui.Spanish)
                         );
                 }
                 reading.Visibility = snapshot.UpdatedAt.HasValue

@@ -27,22 +27,13 @@ internal sealed partial class CalendarFeature(
     public void ShowCalendar()
     {
         var body = Ui.Stack(12);
-        body.Children.Add(
-            Ui.Text(
-                time.GetLocalNow().DateTime.ToString("D", CultureInfo.GetCultureInfo("es-ES")),
-                15
-            )
-        );
+        body.Children.Add(Ui.Text(time.GetLocalNow().DateTime.ToString("D", Ui.Spanish), 15));
         var navigation = new Grid { ColumnSpacing = 6 };
         navigation.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
         navigation.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         navigation.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         navigation.Children.Add(
-            Ui.Text(
-                calendarMonth.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("es-ES")),
-                17,
-                bold: true
-            )
+            Ui.Text(calendarMonth.ToString("MMMM yyyy", Ui.Spanish), 17, bold: true)
         );
         var previous = Ui.Button("‹", "Mes anterior", () =>
         {
@@ -102,7 +93,7 @@ internal sealed partial class CalendarFeature(
             );
             var day = Ui.Button(
                 text,
-                date.ToString("D", CultureInfo.GetCultureInfo("es-ES")),
+                date.ToString("D", Ui.Spanish),
                 () =>
                 {
                     selectedCalendarDate = date;
@@ -124,11 +115,7 @@ internal sealed partial class CalendarFeature(
         }
         body.Children.Add(calendar);
         body.Children.Add(
-            Ui.Text(
-                selectedCalendarDate.ToString("D", CultureInfo.GetCultureInfo("es-ES")),
-                12,
-                Ui.MutedColor
-            )
+            Ui.Text(selectedCalendarDate.ToString("D", Ui.Spanish), 12, Ui.MutedColor)
         );
         body.Children.Add(Ui.Button("Volver a hoy", "Ir a hoy", () =>
             {

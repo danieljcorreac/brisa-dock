@@ -15,6 +15,11 @@ internal static partial class Ui
     private static partial System.Text.RegularExpressions.Regex ContextNamePattern();
 
     public const double DockTileHeight = 64;
+
+    /// <summary>The culture for Spanish UI text: dates, month names and decimal commas.</summary>
+    public static readonly System.Globalization.CultureInfo Spanish =
+        System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+
     public static bool HighContrast { get; set; }
 
     internal static Brisa.Core.DockPalette Palette => new(Light, Midnight, Translucent);
@@ -141,9 +146,7 @@ internal static partial class Ui
 
     public static string Context(string description)
     {
-        string value = description.ToLower(
-            System.Globalization.CultureInfo.GetCultureInfo("es-ES")
-        );
+        string value = description.ToLower(Spanish);
         value = ContextNamePattern()
             .Replace(value, m => m.Value switch
                 {

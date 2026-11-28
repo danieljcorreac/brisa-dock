@@ -562,7 +562,7 @@ internal sealed partial class UsageService
                             : "Se restablece "
                                 + window.DisplayReset!.Value.LocalDateTime.ToString(
                                     "ddd d MMM, HH:mm",
-                                    System.Globalization.CultureInfo.GetCultureInfo("es-ES")
+                                    Ui.Spanish
                                 )
                         : "Reinicio no facilitado por el proveedor"
                 );

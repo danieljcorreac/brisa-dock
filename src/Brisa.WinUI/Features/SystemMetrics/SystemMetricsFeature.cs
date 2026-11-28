@@ -116,11 +116,13 @@ internal sealed class SystemMetricsFeature(
         {
             var reading = ReadStorage();
             value.Text =
-                reading == null ? "Sin unidad" : LocalMetrics.Size(reading.AvailableFreeSpace);
+                reading == null
+                    ? "Sin unidad"
+                    : ByteFormat.Size(reading.AvailableFreeSpace, Ui.Spanish);
             detail.Text =
                 reading == null
                     ? "La unidad seleccionada ya no está disponible."
-                    : "disponibles de " + LocalMetrics.Size(reading.TotalSize);
+                    : "disponibles de " + ByteFormat.Size(reading.TotalSize, Ui.Spanish);
             meter.Visibility = reading == null ? Visibility.Collapsed : Visibility.Visible;
             meter.Set(
                 reading == null
@@ -187,8 +189,8 @@ internal sealed class SystemMetricsFeature(
         );
         void Update()
         {
-            down.Text = "↓ " + LocalMetrics.Rate(localMetrics.Download);
-            up.Text = "↑ " + LocalMetrics.Rate(localMetrics.Upload);
+            down.Text = "↓ " + ByteFormat.Rate(localMetrics.Download, Ui.Spanish);
+            up.Text = "↑ " + ByteFormat.Rate(localMetrics.Upload, Ui.Spanish);
         }
         Update();
         panels.ShowPage(PageIds.Network, "En movimiento", "RED · EN DIRECTO", body);
@@ -203,7 +205,9 @@ internal sealed class SystemMetricsFeature(
             Ui.Text(info.HasValue ? $"{info.Value.Items} elementos" : "Papelera", 30, bold: true)
         );
         if (info.HasValue)
-            body.Children.Add(Ui.Text(LocalMetrics.Size(info.Value.Bytes), 14, Ui.MutedColor));
+            body.Children.Add(
+                Ui.Text(ByteFormat.Size(info.Value.Bytes, Ui.Spanish), 14, Ui.MutedColor)
+            );
         body.Children.Add(
             Ui.Button("Abrir papelera", "Abrir papelera de Windows", () =>
                 windowServices.Launch("shell:RecycleBinFolder")
@@ -374,7 +378,8 @@ internal sealed class SystemMetricsFeature(
             (value, caption, progress, graph, ring, bin) =>
             {
                 var drive = ReadStorage();
-                value.Text = drive == null ? "—" : $"{drive.AvailableFreeSpace / 1073741824d:0} GB";
+                value.Text =
+                    drive == null ? "—" : ByteFormat.Size(drive.AvailableFreeSpace, Ui.Spanish);
                 caption.Text =
                     drive == null ? "SIN UNIDAD" : "LIBRES · " + drive.Name.TrimEnd('\\');
                 progress!.Visibility = drive == null ? Visibility.Collapsed : Visibility.Visible;
@@ -397,9 +402,9 @@ internal sealed class SystemMetricsFeature(
             MetricShape.Network,
             (value, caption, progress, graph, ring, bin) =>
             {
-                value.Text = "↓ " + LocalMetrics.Rate(localMetrics.Download);
+                value.Text = "↓ " + ByteFormat.Rate(localMetrics.Download, Ui.Spanish);
                 value.FontSize = 12;
-                caption.Text = "↑ " + LocalMetrics.Rate(localMetrics.Upload);
+                caption.Text = "↑ " + ByteFormat.Rate(localMetrics.Upload, Ui.Spanish);
                 if (graph != null)
                 {
                     var samples = localMetrics.DownloadHistory.ToArray();
@@ -425,9 +430,7 @@ internal sealed class SystemMetricsFeature(
             MetricShape.RecycleBin,
             (value, caption, progress, graph, ring, bin) =>
             {
-                caption.Text = bin.HasValue
-                    ? bin.Value.ToString("N0", CultureInfo.GetCultureInfo("es-ES"))
-                    : "PAPELERA";
+                caption.Text = bin.HasValue ? bin.Value.ToString("N0", Ui.Spanish) : "PAPELERA";
             }
         );
 }
