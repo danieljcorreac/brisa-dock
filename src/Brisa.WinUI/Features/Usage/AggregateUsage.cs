@@ -61,10 +61,12 @@ internal sealed partial class UsageService
             if (warning.Visibility != near)
                 warning.Visibility = near;
             var shown = window == null ? Visibility.Collapsed : Visibility.Visible;
+            // A meter that was hidden appears at its value; it never fills from zero.
+            bool wasShown = meter.Visibility == Visibility.Visible;
             if (meter.Visibility != shown)
                 meter.Visibility = shown;
             if (window != null)
-                meter.Set(window.UsedPercent, color);
+                meter.Set(window.UsedPercent, color, animate: wasShown);
         }
     }
 
