@@ -6,6 +6,28 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 No additional changes recorded.
 
+## [0.18.0] - 2026-11-28
+
+### Changed
+- Shrink the isolated package from about 251 MiB to about 186 MiB (659 to 468 files) by publishing the Claude Code quota bridge as one trimmed self-contained executable of about 13 MiB, without changing its cache format.
+- Do less work while the dock is hidden, the session is locked or the computer is suspended: tile refreshes pause, while reminders and timers keep running. No quota refresh task is queued when no quota tile is active.
+- Keep keyboard focus and list position in the task panel when tasks are added, completed, archived, filtered or searched, and when returning from the task editor. The media tile keeps its artwork in place between updates, and quota, weather and health panels update in place during routine refreshes.
+- Update media from the current session's property and playback events, keeping a 10-second check for new sessions instead of polling every 2 seconds. The sound panel still reads volumes every 2 seconds, only while it is visible.
+- Refresh the running-application list from Windows window events, with a periodic check as a fallback.
+- Preserve quota history and the weather reading after rolling back to an older version and updating again: the two caches are merged instead of the older cache file replacing the newer data.
+- Keep running after a recoverable unhandled UI exception, sharing the existing failure limit with UI actions; when the limit is reached, save pending settings before exiting.
+- Isolate tile build and refresh failures so a failing widget does not interrupt the other tiles.
+- Coalesce settings writes while preserving the existing file format and synchronous recovery checkpoints; keep replaceable weather and quota history in a separate cache file that stays compatible with rollback.
+- Include per-widget refresh timings in local health diagnostics.
+
+### Maintenance
+- Declare widget descriptors in one Core file per domain and bind their factories in one WinUI module per domain behind narrow dock capability interfaces, with one composition point and no conditional compilation. Adding a widget touches a descriptor, a class, one registration line and its text resources.
+- Mark features that must outlive tiles as resident and create all others on first use.
+- Read time through an injected `TimeProvider` in Core, Windows access and WinUI features, so time-dependent rules can be tested with a fixed clock.
+- Report Core failures as codes and typed values, with Spanish text resolved in the UI layer, and take the remaining hard-coded colors from the dock palette tokens. User-visible text and colors are unchanged.
+- Split the large test classes into one case per test grouped by topic, run them with xUnit through `dotnet test`, and pin the shipped widget order. Split deployment checks into independent scenarios.
+- Pin C# formatting, record test results and coverage in Windows CI, and attach provenance attestations when the release workflow runs.
+
 ## [0.17.7] - 2026-11-19
 
 ### Fixed

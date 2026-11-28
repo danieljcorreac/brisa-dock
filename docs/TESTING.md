@@ -2,8 +2,16 @@
 
 ## Automated checks
 
+Run the C# formatting check from the repository root before the Core checks:
+
 ```powershell
-dotnet run --project tests/Brisa.Checks -c Release
+dotnet tool restore
+$sources = @(git ls-files -- 'src/*.cs' 'tests/*.cs' 'tools/*.cs')
+dotnet csharpier check @sources
+```
+
+```powershell
+dotnet test --project tests/Brisa.Tests -c Release
 pwsh -File scripts/Build-Brisa.ps1
 pwsh -File tests/Update.Checks.ps1
 pwsh -File tests/Deployment.Checks.ps1
@@ -17,6 +25,8 @@ Update and deployment checks default to `artifacts/build`; pass `-SourceDirector
 
 Codex protocol checks use the check executable as a simulated service. They need no account and never start conversations. Claude failures use fictitious credentials and an in-process HTTP handler.
 
+`dotnet test` uses the .NET SDK's Microsoft.Testing.Platform runner. Each xUnit test covers one case and owns its inputs and assertions; tables of cases are `[Theory]`s and shared setup lives in helper classes beside the tests, with test files grouped by topic. To run one domain without executing the others, use `dotnet test --project tests/Brisa.Tests -c Release -- --filter-class Brisa.Tests.DockTests`.
+
 Update and rollback tests create `qa` directories, file locks and inert metadata. They do not register the user's applications. Deployment tests may create Shell shortcuts only in their isolated directories.
 
 After `scripts/New-ReleasePackage.ps1`, run `tests/Distribution.Checks.ps1 -RequireRelease` to verify installer/ZIP hashes and embedded payload validation. A child Windows PowerShell with an empty PATH verifies self-contained installation without global .NET, user registration or personal data import.
@@ -28,6 +38,18 @@ Use `pwsh -File scripts/Start-Brisa.ps1 -Review`. It launches the isolated build
 For README screenshots, add `--review-docs --review-app-manager` or `--review-docs --review-appearance` when launching the test executable directly. `--review-light` starts the light theme. These flags only act in fixture mode, set isolated sample data and do not read accounts. Capture the test window without the desktop or floating tooltips.
 
 `--endurance` records local measurements every ten seconds in test mode. Report duration, open pages and whether real services were used. Never publish account caches or configurations.
+
+Endurance samples and exported health JSON include `WidgetTicks`: each active widget's sample count, mean, maximum and tick suspension status since its tile was built. A smoke launch checks that the isolated process survives and emits diagnostics; it does not check appearance, keyboard interaction or accessibility.
+
+The application writes error, background, window and endurance diagnostics to `data/logs` (or `qa-data/logs` in review mode). Append-only logs rotate at 256 KiB; the window diagnostic is a single replaced snapshot.
+
+Run the isolated build with `--check-visual --review-fixtures --check-ui-failure-budget` to exercise the shared UI failure limit without touching normal settings. The fixture injects two failures through the UI action wrapper and two from a timer tick that reach the global unhandled-exception handler. The process should exit after the fourth failure, flush the queued settings and report `{"Attempts":4,"Persisted":true,"Unhandled":2,"Exited":true}` in `qa-data/logs/brisa-ui-failure-check.jsonl`; the two timer failures are also written to `brisa-error.log`.
+
+Run the isolated build with `--check-visual --review-fixtures --check-window-events` to check delivery of native show, hide, title-change, and destruction events for a fixture window. The result is `qa-data/logs/brisa-window-event-check.jsonl`. This probe does not switch the foreground application.
+
+Run the isolated build with `--check-visual --review-fixtures --check-widget-scale` to compare 28 and 200 synthetic WinUI tiles through the production registry. The probe builds and lays out each row, then forces 20 ticks with changing values. Read `qa-data/logs/brisa-widget-scale.jsonl` for build time and tick time per tile. The probe does not add widgets to the catalog, measure desktop rendering, or start provider polling.
+
+`tests/Brisa.MediaProbe` publishes a muted, silent media session of its own. Without arguments it checks pause, play, seek and toggle on that session. With `--hold <n>` it keeps the session published and renames it `n` times, seven seconds apart, printing each change time as JSON, so an isolated build with the media panel open can show how quickly a property change reaches the panel. It never controls other sessions.
 
 Review a normal state, a relevant empty/error state and a second theme/scale for UI changes. An accessibility tree alone does not prove visual quality. Quota bars must not restart animation for identical percentages.
 

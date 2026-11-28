@@ -1,0 +1,256 @@
+using Brisa.Core;
+using Xunit;
+
+namespace Brisa.Tests;
+
+public sealed class DockPaletteTests
+{
+    [Theory]
+    [InlineData(true, "#55376F66", "#18FFFFFF", "#22000000")]
+    [InlineData(false, "#557EBBA8", "#122D5148", "#30FFFFFF")]
+    public void Dock_organization_preserves_group_and_separator_colors(
+        bool light,
+        string outline,
+        string surface,
+        string divider
+    )
+    {
+        var palette = new DockPalette(light, Midnight: false, Translucent: !light);
+        Assert.Equal(
+            (outline, surface, divider),
+            (palette.GroupOutline, palette.GroupSurface, palette.WidgetDivider)
+        );
+    }
+
+    [Theory]
+    [InlineData(true, "#966019", "#A35D3E", "#326E62")]
+    [InlineData(false, "#E9B16C", "#EAB494", "#A8DECE")]
+    public void Quota_tokens_preserve_the_existing_palette(
+        bool light,
+        string warning,
+        string claude,
+        string codex
+    )
+    {
+        var palette = new DockPalette(light, Midnight: false, Translucent: !light);
+        Assert.Equal(
+            (warning, claude, codex),
+            (palette.QuotaWarning, palette.ClaudeQuota, palette.CodexQuota)
+        );
+    }
+
+    [Theory]
+    [InlineData(true, "#987122", "#49796A", "#52766E", "#467C6C", "#477F6E", "#34705D")]
+    [InlineData(false, "#E8CE8A", "#B9E9D6", "#B9E9D6", "#B9E9D6", "#B9E9D6", "#B8E5D4")]
+    public void Weather_media_productivity_and_history_keep_their_original_inks(
+        bool light,
+        string weather,
+        string mediaTile,
+        string mediaPanel,
+        string productivity,
+        string focus,
+        string history
+    )
+    {
+        var palette = new DockPalette(light, Midnight: false, Translucent: !light);
+        Assert.Equal(
+            (weather, mediaTile, mediaPanel, productivity, focus, history),
+            (
+                palette.WeatherIcon,
+                palette.MediaTilePlaceholder,
+                palette.MediaPanelPlaceholder,
+                palette.ProductivityProgress,
+                palette.FocusRing,
+                palette.HistoryTrace
+            )
+        );
+    }
+
+    public static TheoryData<bool, bool, bool, string[]> ThemedColorContracts =>
+        new()
+        {
+            {
+                true,
+                false,
+                false,
+                [
+                    "#EEF3FA",
+                    "#192234",
+                    "#59677D",
+                    "#C8FFFFFF",
+                    "#326E62",
+                    "#60FFFFFF",
+                    "#467C6C",
+                    "#AE3535",
+                ]
+            },
+            {
+                false,
+                false,
+                true,
+                [
+                    "#26364A",
+                    "#F1F3FA",
+                    "#D0D7E5",
+                    "#68202A3A",
+                    "#B9E9D6",
+                    "#13FFFFFF",
+                    "#B8E5D4",
+                    "#F4ABAB",
+                ]
+            },
+            {
+                false,
+                true,
+                false,
+                [
+                    "#111722",
+                    "#F1F3FA",
+                    "#A8B2C5",
+                    "#FF1B2331",
+                    "#B9E9D6",
+                    "#13FFFFFF",
+                    "#B8E5D4",
+                    "#F4ABAB",
+                ]
+            },
+            {
+                false,
+                false,
+                false,
+                [
+                    "#26364A",
+                    "#F1F3FA",
+                    "#A8B2C5",
+                    "#FF304155",
+                    "#B9E9D6",
+                    "#13FFFFFF",
+                    "#B8E5D4",
+                    "#F4ABAB",
+                ]
+            },
+        };
+
+    // Expected order: background, text, muted, surface, accent, tile, metric accent, validation ink.
+    [Theory]
+    [MemberData(nameof(ThemedColorContracts))]
+    public void Themed_colors_match_the_existing_visual_contract(
+        bool light,
+        bool midnight,
+        bool translucent,
+        string[] expected
+    )
+    {
+        var palette = new DockPalette(light, midnight, translucent);
+        Assert.Equal(
+            expected,
+            new[]
+            {
+                palette.Background,
+                palette.Text,
+                palette.Muted,
+                palette.Surface,
+                palette.Accent,
+                palette.Tile,
+                palette.MetricAccent,
+                palette.ValidationInk,
+            }
+        );
+    }
+
+    public static TheoryData<bool, bool, string, string> ThemedTokens =>
+        new()
+        {
+            { true, false, nameof(DockPalette.HighlightFill), "#326E62" },
+            { false, false, nameof(DockPalette.HighlightFill), "#C1DACF" },
+            { true, false, nameof(DockPalette.HighlightText), "#FFFFFF" },
+            { false, false, nameof(DockPalette.HighlightText), "#162D29" },
+            { true, false, nameof(DockPalette.Hairline), "#10000000" },
+            { false, false, nameof(DockPalette.Hairline), "#10FFFFFF" },
+            { true, false, nameof(DockPalette.AccentWash), "#E6F1EC" },
+            { false, false, nameof(DockPalette.AccentWash), "#203F766A" },
+            { true, false, nameof(DockPalette.ChoiceOutline), "#16000000" },
+            { false, false, nameof(DockPalette.ChoiceOutline), "#16FFFFFF" },
+            { true, false, nameof(DockPalette.IconChip), "#D5E9E1" },
+            { false, false, nameof(DockPalette.IconChip), "#314E48" },
+            { true, false, nameof(DockPalette.SampleCard), "#E0EAE7" },
+            { false, true, nameof(DockPalette.SampleCard), "#202A39" },
+            { false, false, nameof(DockPalette.SampleCard), "#354A5C" },
+            { true, false, nameof(DockPalette.FolderGlyph), "#9A6835" },
+            { false, false, nameof(DockPalette.FolderGlyph), "#E5BE85" },
+            { true, false, nameof(DockPalette.SelectedDayText), "#FFFFFF" },
+            { false, false, nameof(DockPalette.SelectedDayText), "#142B24" },
+            { true, false, nameof(DockPalette.BatteryLow), "#A53E32" },
+            { false, false, nameof(DockPalette.BatteryLow), "#F2A995" },
+            { true, false, nameof(DockPalette.SwatchInk), "#486D63" },
+            { false, false, nameof(DockPalette.SwatchInk), "#B9E9D6" },
+            { true, false, nameof(DockPalette.EditingAccent), "#376F66" },
+            { false, false, nameof(DockPalette.EditingAccent), "#B9E9D6" },
+        };
+
+    [Theory]
+    [MemberData(nameof(ThemedTokens))]
+    public void Moved_themed_tokens_keep_their_exact_values(
+        bool light,
+        bool midnight,
+        string token,
+        string expected
+    )
+    {
+        var palette = new DockPalette(light, midnight, Translucent: !light && !midnight);
+        string actual = (string)typeof(DockPalette).GetProperty(token)!.GetValue(palette)!;
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData(nameof(DockColors.Transparent), "#00FFFFFF")]
+    [InlineData(nameof(DockColors.White), "#FFFFFF")]
+    [InlineData(nameof(DockColors.MeterTrack), "#33A0AAB8")]
+    [InlineData(nameof(DockColors.FolderGroupGlyph), "#24364A")]
+    [InlineData(nameof(DockColors.FilesShortcutGlyph), "#F5C565")]
+    [InlineData(nameof(DockColors.ShortcutGlyph), "#9DC6FF")]
+    [InlineData(nameof(DockColors.ClaudeMark), "#A66142")]
+    [InlineData(nameof(DockColors.CodexMark), "#275E53")]
+    [InlineData(nameof(DockColors.ClaudeMarkBackground), "#FFE9DB")]
+    [InlineData(nameof(DockColors.CodexMarkBackground), "#ECF7F3")]
+    [InlineData(nameof(DockColors.ClaudeTileAccent), "#EAB494")]
+    [InlineData(nameof(DockColors.CodexTileAccent), "#A8DECE")]
+    [InlineData(nameof(DockColors.SwatchSkyStart), "#596B9A")]
+    [InlineData(nameof(DockColors.SwatchSkyEnd), "#D9A68B")]
+    [InlineData(nameof(DockColors.SwatchSun), "#6FAACCBF")]
+    [InlineData(nameof(DockColors.SwatchPane), "#60FFFFFF")]
+    [InlineData(nameof(DockColors.SwatchWarmChip), "#D3A283")]
+    [InlineData(nameof(DockColors.SwatchWarmGlyph), "#332A27")]
+    [InlineData(nameof(DockColors.SwatchCoolChip), "#A9D8C6")]
+    [InlineData(nameof(DockColors.SwatchCoolGlyph), "#243B35")]
+    [InlineData(nameof(DockColors.ChoiceSkyStart), "#627DA0")]
+    [InlineData(nameof(DockColors.ChoiceSkyMiddle), "#B48E98")]
+    [InlineData(nameof(DockColors.ChoiceSkyEnd), "#A6C0A6")]
+    [InlineData(nameof(DockColors.ChoicePane), "#40FFFFFF")]
+    public void Fixed_colors_keep_their_exact_values(string name, string expected) =>
+        Assert.Equal(expected, (string)typeof(DockColors).GetField(name)!.GetValue(null)!);
+
+    [Theory]
+    [InlineData("blue", "#88BCFF")]
+    [InlineData("peach", "#F2BE93")]
+    [InlineData("violet", "#BAA6EE")]
+    [InlineData("rose", "#EBA8BD")]
+    [InlineData("mint", "#A7D8C5")]
+    [InlineData("", "#A7D8C5")]
+    public void Group_accents_keep_their_exact_values(string accent, string expected) =>
+        Assert.Equal(expected, DockColors.GroupAccent(accent));
+
+    [Fact]
+    public void Choice_chips_keep_their_order() =>
+        Assert.Equal(["#E2B797", "#B0D6C5", "#BAC9E8"], DockColors.ChoiceChips);
+
+    [Theory]
+    [InlineData(false, false, "#26364A")]
+    [InlineData(false, true, "#111722")]
+    [InlineData(true, false, "#EEF3FA")]
+    public void Theme_swatches_equal_the_palette_background(
+        bool light,
+        bool midnight,
+        string expected
+    ) => Assert.Equal(expected, new DockPalette(light, midnight, false).Background);
+}

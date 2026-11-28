@@ -5,7 +5,7 @@ Windows C#/WinUI 3 application. Open `Brisa.slnx` or use the commands below. Rea
 ## Commands
 
 - Isolated build: `pwsh -File scripts/Build-Brisa.ps1`.
-- Core checks: `dotnet run --project tests/Brisa.Checks -c Release`.
+- Core checks: `dotnet test --project tests/Brisa.Tests -c Release`.
 - Sample-data UI: `pwsh -File scripts/Start-Brisa.ps1 -Review`.
 - Distribution: `pwsh -File scripts/Test-Repository.ps1`, then `pwsh -File scripts/New-ReleasePackage.ps1`.
 - Deployment sources live in `scripts/deployment`; prepared packages copy them to `maintenance/`.
@@ -25,6 +25,8 @@ Package a clean build, never a personal installation. Exclude accounts, private 
 ## Structure and language
 
 Keep file names, identifiers, comments, developer diagnostics and documentation in English. User-facing Spanish UI text and localized sample data are intentional; do not translate the product UI as an unrelated refactor. Feature directories organize the WinUI partial class without changing the app's persisted identifiers or assembly identity.
+
+`Brisa.Core`, `Brisa.Usage` and `Brisa.Windows` contain no Spanish user-facing text (persisted identifiers excepted) and read time only through `TimeProvider`; Core reports failures as codes that the WinUI layer turns into text. Read [the widget guide](docs/WIDGETS.md) before changing tile construction, lifecycle or cadence.
 
 Keep the repository root for solution/build configuration and community documents. Use `scripts/` for tooling, `scripts/deployment/` for distributable maintenance sources, and feature folders under `src`. Do not restore legacy output directories or unused template pages.
 

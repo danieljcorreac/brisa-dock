@@ -13,7 +13,7 @@ $parent = $null
 $success = $false
 $message = ''
 try {
-    if ($request.Action -notin @('update','restore') -or [IO.Path]::GetFullPath($request.Destination) -ne $root) { throw 'The request belongs to another Brisa installation.' }
+    if ($request.Action -notin @('update', 'restore') -or [IO.Path]::GetFullPath($request.Destination) -ne $root) { throw 'The request belongs to another Brisa installation.' }
     $parent = Get-Process -Id $request.ProcessId
     if ($parent.Path -ne (Get-BrisaPath $root 'BrisaDock.exe') -or $parent.StartTime.ToUniversalTime().Ticks -ne [long]$request.StartTicks) { throw 'The Brisa process no longer matches the request.' }
     if ($request.Action -eq 'update') {
@@ -33,7 +33,11 @@ try {
 }
 catch { $message = $_.Exception.Message }
 finally {
-    @{ Succeeded=$success; Message=$message; RequestId=$request.Id; Time=[DateTimeOffset]::UtcNow.ToString('O') } | ConvertTo-Json | Set-Content -LiteralPath $resultPath -Encoding utf8
+    @{ Succeeded = $success
+ Message = $message
+ RequestId = $request.Id
+ Time = [DateTimeOffset]::UtcNow.ToString('O')
+    } | ConvertTo-Json | Set-Content -LiteralPath $resultPath -Encoding utf8
     if ($null -ne $parent -and $parent.HasExited -and (Test-Path -LiteralPath (Get-BrisaPath $root 'BrisaDock.exe'))) {
         if ($request.Qa) { Start-Process -FilePath (Get-BrisaPath $root 'BrisaDock.exe') -ArgumentList '--check-visual' -WindowStyle Hidden }
         else { Start-Process -FilePath (Get-BrisaPath $root 'BrisaDock.exe') -WindowStyle Hidden }

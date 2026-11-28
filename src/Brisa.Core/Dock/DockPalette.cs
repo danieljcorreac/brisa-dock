@@ -1,0 +1,55 @@
+namespace Brisa.Core;
+
+public readonly record struct DockPalette(bool Light, bool Midnight, bool Translucent)
+{
+    public string Background =>
+        Light ? "#EEF3FA"
+        : Midnight ? "#111722"
+        : "#26364A";
+    public string Text => Light ? "#192234" : "#F1F3FA";
+    public string Muted =>
+        Light ? "#59677D"
+        : Translucent ? "#D0D7E5"
+        : "#A8B2C5";
+    public string Surface =>
+        Light ? "#C8FFFFFF"
+        : Translucent ? "#68202A3A"
+        : Midnight ? "#FF1B2331"
+        : "#FF304155";
+    public string Accent => Light ? "#326E62" : "#B9E9D6";
+    public string Tile => Light ? "#60FFFFFF" : "#13FFFFFF";
+    public string MetricAccent => Light ? "#467C6C" : "#B8E5D4";
+    public string ValidationInk => Light ? "#AE3535" : "#F4ABAB";
+    public string SelectionOutline => Light ? "#60778B" : "#748194";
+    public string EditingAccent => Light ? "#376F66" : "#B9E9D6";
+    public string GroupOutline => Light ? "#55376F66" : "#557EBBA8";
+    public string GroupSurface => Light ? "#18FFFFFF" : "#122D5148";
+    public string WidgetDivider => Light ? "#22000000" : "#30FFFFFF";
+    public string WeatherIcon => Light ? "#987122" : "#E8CE8A";
+    public string MediaTilePlaceholder => Light ? "#49796A" : "#B9E9D6";
+    public string MediaPanelPlaceholder => Light ? "#52766E" : "#B9E9D6";
+    public string ProductivityProgress => Light ? "#467C6C" : "#B9E9D6";
+    public string FocusRing => Light ? "#477F6E" : "#B9E9D6";
+    public string WindowPreviewBackground => Light ? "#E3E9F1" : "#111824";
+    public string ProcessorReading => Light ? "#426D62" : "#B9E9D6";
+    public string HistoryGrid => Light ? "#D1DDD8" : "#3B4C48";
+    public string HistoryTrace => Light ? "#34705D" : "#B8E5D4";
+    public string QuotaWarning => Light ? "#966019" : "#E9B16C";
+    public string ClaudeQuota => Light ? "#A35D3E" : "#EAB494";
+    public string CodexQuota => Light ? "#326E62" : "#A8DECE";
+    public string ApplicationBadge => Light ? "#367669" : "#B9E9D6";
+    public string HighlightFill => Light ? "#326E62" : "#C1DACF";
+    public string HighlightText => Light ? "#FFFFFF" : "#162D29";
+    public string Hairline => Light ? "#10000000" : "#10FFFFFF";
+    public string AccentWash => Light ? "#E6F1EC" : "#203F766A";
+    public string ChoiceOutline => Light ? "#16000000" : "#16FFFFFF";
+    public string IconChip => Light ? "#D5E9E1" : "#314E48";
+    public string SampleCard =>
+        Light ? "#E0EAE7"
+        : Midnight ? "#202A39"
+        : "#354A5C";
+    public string FolderGlyph => Light ? "#9A6835" : "#E5BE85";
+    public string SelectedDayText => Light ? "#FFFFFF" : "#142B24";
+    public string BatteryLow => Light ? "#A53E32" : "#F2A995";
+    public string SwatchInk => Light ? "#486D63" : "#B9E9D6";
+}

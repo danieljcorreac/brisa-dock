@@ -12,8 +12,8 @@ if (Test-Path -LiteralPath $runtimeConfig) {
     }
 }
 [IO.Directory]::CreateDirectory((Get-BrisaPath $root 'maintenance')) | Out-Null
-foreach ($name in @('Install-Brisa.ps1','Update-Brisa.ps1','Restore-Brisa.ps1','Uninstall-Brisa.ps1','Common.ps1','Invoke-Maintenance.ps1')) {
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('deployment/'+$name)) -Destination (Get-BrisaPath $root ('maintenance/'+$name)) -Force
+foreach ($name in @('Install-Brisa.ps1', 'Update-Brisa.ps1', 'Restore-Brisa.ps1', 'Uninstall-Brisa.ps1', 'Common.ps1', 'Invoke-Maintenance.ps1')) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('deployment/' + $name)) -Destination (Get-BrisaPath $root ('maintenance/' + $name)) -Force
 }
 $manifest = Write-BrisaPackage $root (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
 $null = Read-BrisaPackage $root

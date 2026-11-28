@@ -2,13 +2,15 @@
 
 ## Maintained files
 
-`Brisa.slnx` groups the application, Core library, bridge, setup tool and checks. The root contains solution/build configuration, licensing and community documents, with no operational PowerShell scripts.
+`Brisa.slnx` groups the application, the Core, Usage and Windows libraries, the bridge, the setup tool, the tests and the check projects. The root contains solution/build configuration, licensing and community documents, with no operational PowerShell scripts.
 
 ```text
 src/
   Brisa.Core/
-    Applications/ Configuration/ Deployment/ Dock/
-    Infrastructure/ Productivity/ System/ Usage/
+    Applications/ Configuration/ Deployment/ Dock/ Failures/
+    Infrastructure/ Productivity/ Strings/ System/ Usage/ Widgets/
+  Brisa.Usage/
+  Brisa.Windows/
   Brisa.WinUI/
     App.xaml, MainWindow.xaml
     Assets/ Properties/
@@ -24,12 +26,14 @@ scripts/
     Install-Brisa.ps1, Update-Brisa.ps1
     Restore-Brisa.ps1, Uninstall-Brisa.ps1
 tests/
+  Brisa.Tests/, Brisa.Checks/, Brisa.MediaProbe/
+  Update.Checks.ps1, Deployment.Checks.ps1, Distribution.Checks.ps1
 docs/
 ```
 
-WinUI features are grouped into Applications, Appearance, Maintenance, Productivity, Settings, System and Usage. Shared UI belongs in `UI`, native adapters in `Platform`, and the dock's interaction code in `Dock`. WinUI feature files contribute to the same partial `MainWindow`; moving a file does not create a new runtime component or settings identity.
+WinUI features have dedicated folders for Calendar, Notes, Tasks, Sessions, Productivity, Weather, Media, Sound, SystemMetrics, LocalUtilities and Usage, alongside Applications, Appearance, Maintenance and Settings. Shared UI belongs in `UI`, native adapters in `Platform`, and dock interaction in `Dock`. A widget's implementation belongs to its feature; its descriptor lives in the domain file under `src/Brisa.Core/Widgets` and its factory in the domain's `*Module.cs` (for example `Features/Calendar/CalendarModule.cs`). Appearance, Maintenance, Settings and dock-integrated apps and groups still use host partials. These boundaries do not rename persisted identifiers.
 
-Core folders group related pure models and services. They retain the `Brisa.Core` namespace. The application uses `Brisa.WinUI`; the executable name remains `BrisaDock.exe`.
+Core folders group related pure models and services, including settings persistence under `Configuration` and quota models and parsing under `Usage`. They retain the `Brisa.Core` namespace. The application uses `Brisa.WinUI`; the executable name remains `BrisaDock.exe`. System feature files follow their owning class names; quota panel rendering lives in the `UsageService.Views.cs` partial. The CsWin32 generator input is `Platform/NativeMethods.txt`; existing handwritten bindings are still present. `tests/Brisa.Tests` runs logic tests; `tests/Brisa.Checks` holds subprocess fixtures and opt-in probes. See the [widget guide](WIDGETS.md) before changing lifecycle or cadence.
 
 ## Generated and private directories
 

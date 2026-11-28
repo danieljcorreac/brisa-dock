@@ -8,7 +8,7 @@ Use Windows 11 x64, Git, PowerShell 7 and the SDK pinned in `global.json`. Insta
 
 ```powershell
 dotnet build Brisa.slnx -c Release -p:Platform=x64
-dotnet run --project tests/Brisa.Checks -c Release
+dotnet test --project tests/Brisa.Tests -c Release
 pwsh -File scripts/Build-Brisa.ps1
 pwsh -File tests/Update.Checks.ps1
 pwsh -File tests/Deployment.Checks.ps1
@@ -16,6 +16,8 @@ pwsh -File scripts/Test-Repository.ps1
 ```
 
 Update and deployment checks default to `artifacts/build` and operate only in generated `qa` directories. They do not need a personal installation or account. Read [verification](docs/TESTING.md) before hardware tests.
+
+Restore the pinned formatter with `dotnet tool restore`. To format tracked C# sources, run `dotnet csharpier format @(git ls-files -- 'src/*.cs' 'tests/*.cs' 'tools/*.cs')` in PowerShell. Use `check` instead of `format` to run the same check as CI.
 
 ## Branches and pull requests
 
@@ -31,7 +33,7 @@ Describe the problem, resulting behavior and actual verification. Attach sample-
 
 ## Organization and scope
 
-Follow [the layout guide](docs/LAYOUT.md). Keep developer-facing material in English; preserve existing localized UI text. Reuse shared presentation and navigation controls. Do not rebuild quota bars or make network calls on every visual tick.
+Follow [the layout guide](docs/LAYOUT.md) and [the widget guide](docs/WIDGETS.md). Keep developer-facing material in English; preserve existing localized UI text. Reuse shared presentation and navigation controls. Do not rebuild quota bars or make network calls on every visual tick.
 
 New widgets, providers, permissions and synchronization require a separate scoped proposal. Never trigger real account failures or disconnect user hardware to test recovery.
 

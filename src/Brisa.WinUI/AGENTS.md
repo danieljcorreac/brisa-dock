@@ -4,7 +4,7 @@ Read the root AGENTS.md and docs/LAYOUT.md first. WinApp CLI is optional; use th
 
 Build through scripts/Build-Brisa.ps1 into an isolated artifacts directory. Never mix self-contained and framework-dependent outputs or publish over a running personal installation.
 
-Keep App/MainWindow entry points at the project root. Add behavior to the relevant Features, Dock, Platform, UI or Diagnostics folder. Partial MainWindow feature files intentionally share the Brisa.WinUI namespace; folder organization must not rename persisted settings or the executable.
+Keep App/MainWindow entry points at the project root. Add behavior to the relevant Features, Dock, Platform, UI or Diagnostics folder. Partial MainWindow feature files intentionally share the Brisa.WinUI namespace; folder organization must not rename persisted settings or the executable. Widgets are not MainWindow partials: bind them in their domain's `*Module.cs` through the capability interfaces in `Dock/DockCapabilities.cs`, as described in docs/WIDGETS.md. Take a `TimeProvider` instead of reading `DateTime.Now`, and resolve Spanish text for Core failure codes through `FailureText` and `CoreText`.
 
 Reuse Ui, QuotaMeter and PanelAnchor. Preserve panel position through navigation, effective Windows/application scaling, focus, contrast and reduced motion.
 
