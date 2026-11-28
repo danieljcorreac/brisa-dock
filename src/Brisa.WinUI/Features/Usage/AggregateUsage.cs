@@ -57,7 +57,7 @@ internal sealed partial class UsageService
         {
             foreach (var (id, cells) in numbers)
             {
-                var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
+                var snapshot = data[id].WithFreshness(time.GetLocalNow());
                 var windows = new[]
                 {
                     snapshot.Windows.FirstOrDefault(w => w.DurationMinutes == 300),
@@ -108,7 +108,7 @@ internal sealed partial class UsageService
             updates.Add(Update);
             void Update()
             {
-                var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
+                var snapshot = data[id].WithFreshness(time.GetLocalNow());
                 SetUsageText(message, UsageNoticeText.Describe(snapshot));
                 while (rows.Count > snapshot.Windows.Count)
                 {

@@ -42,6 +42,7 @@ internal sealed partial class StartupDiagnostics
             stage = "shell-registration";
             integration = new(
                 WinRT.Interop.WindowNative.GetWindowHandle(owner),
+                TimeProvider.System,
                 () => { },
                 () => { },
                 () => { },

@@ -94,7 +94,15 @@ public sealed partial class MainWindow
 
     SystemMetricsFeature CreateSystemMetrics()
     {
-        var feature = new SystemMetricsFeature(this, this, this, this, this, new SystemStats());
+        var feature = new SystemMetricsFeature(
+            this,
+            this,
+            this,
+            this,
+            this,
+            new SystemStats(),
+            clock
+        );
         feature.RegisterPeriodicWork(periodic);
         return feature;
     }

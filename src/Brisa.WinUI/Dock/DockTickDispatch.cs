@@ -13,7 +13,8 @@ internal sealed class DockTickDispatch(
     DispatcherQueue dispatcher,
     Func<bool> closing,
     Func<bool?> tilesVisible,
-    Action refresh
+    Action refresh,
+    TimeProvider clock
 )
 {
     bool powerSuspended;
@@ -29,7 +30,7 @@ internal sealed class DockTickDispatch(
             periodic.Run(DockTickSlot.ApplicationIndicators, DockTickSlot.ApplicationIndicators);
         periodic.Run(DockTickSlot.LocalWidgets, DockTickSlot.LocalWidgets);
         if (!TilesPaused && (immediate || tilesVisible() != false))
-            widgets.Tick(DateTimeOffset.Now, immediate);
+            widgets.Tick(clock.GetLocalNow(), immediate);
         periodic.Run(DockTickSlot.Productivity, DockTickSlot.CalendarReminders);
     }
 

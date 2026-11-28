@@ -106,7 +106,7 @@ internal sealed partial class UsageService
         IReadOnlyList<QuotaWindow>? lastWindowsReference = null;
         void Update()
         {
-            var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
+            var snapshot = data[id].WithFreshness(time.GetLocalNow());
             if (
                 displayedState == snapshot.State
                 && ReferenceEquals(lastWindowsReference, snapshot.Windows)
@@ -182,7 +182,7 @@ internal sealed partial class UsageService
 
     public void ShowUsage(string id)
     {
-        var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
+        var snapshot = data[id].WithFreshness(time.GetLocalNow());
         var body = Ui.Stack(12);
         string accent =
             id == WidgetIds.Claude ? DockColors.ClaudeTileAccent : DockColors.CodexTileAccent;
@@ -528,7 +528,7 @@ internal sealed partial class UsageService
                 else if (focusInActions)
                     history?.Focus(FocusState.Programmatic);
             }
-            var now = DateTimeOffset.Now;
+            var now = time.GetLocalNow();
             var current = data[id].WithFreshness(now);
             SetUsageText(stateLabel, Status(current.State));
             SetUsageText(message, UsageNoticeText.Describe(current));

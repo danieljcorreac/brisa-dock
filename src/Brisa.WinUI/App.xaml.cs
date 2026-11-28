@@ -10,7 +10,8 @@ public partial class App : Application
     Mutex? singleton;
 
     // One budget for UI actions and the global handler, so a failure is counted once.
-    readonly UiFailureBudget uiFailures = new(TimeProvider.System);
+    readonly TimeProvider clock = TimeProvider.System;
+    readonly UiFailureBudget uiFailures;
     bool exiting;
     FailureProbe? failureProbe;
 
@@ -69,7 +70,7 @@ public partial class App : Application
         {
             DiagnosticFiles.Append(
                 "brisa-error.log",
-                DateTime.Now + " " + e.Exception + Environment.NewLine
+                clock.GetLocalNow().DateTime + " " + e.Exception + Environment.NewLine
             );
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -95,6 +96,7 @@ public partial class App : Application
 
     public App()
     {
+        uiFailures = new(clock);
         InitializeComponent();
         UnhandledException += (_, e) => HandleUnhandledException(e);
     }

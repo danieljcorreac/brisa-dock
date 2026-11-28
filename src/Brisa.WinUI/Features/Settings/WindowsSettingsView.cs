@@ -37,6 +37,7 @@ public sealed partial class MainWindow
                     });
             windowsIntegration = new(
                 WinRT.Interop.WindowNative.GetWindowHandle(this),
+                clock,
                 Deferred(RevealFromWindows),
                 Deferred(() =>
                 {
@@ -94,9 +95,9 @@ public sealed partial class MainWindow
 
     void RecoverWindowsSession()
     {
-        if (closing || DateTimeOffset.Now - lastWindowsRecovery < TimeSpan.FromSeconds(1))
+        if (closing || clock.GetLocalNow() - lastWindowsRecovery < TimeSpan.FromSeconds(1))
             return;
-        lastWindowsRecovery = DateTimeOffset.Now;
+        lastWindowsRecovery = clock.GetLocalNow();
         usageFeature.ResetPoll();
         weather?.ResetPoll();
         media?.ResetPoll();
@@ -361,7 +362,7 @@ public sealed partial class MainWindow
         body.Children.Add(
             Ui.Button("Probar notificación", "Enviar una notificación silenciosa de prueba", () =>
             {
-                notificationTest = DateTimeOffset.Now;
+                notificationTest = clock.GetLocalNow();
                 bool accepted =
                     windowsIntegration?.Notify(
                         "Brisa · Prueba de avisos",
@@ -441,7 +442,7 @@ public sealed partial class MainWindow
             if (windowsIntegration?.LastNotificationShown >= requested)
                 notificationStatus.Text = "Windows confirmó que mostró el aviso de prueba.";
             else if (
-                DateTimeOffset.Now - requested > TimeSpan.FromSeconds(15)
+                clock.GetLocalNow() - requested > TimeSpan.FromSeconds(15)
                 && windowsIntegration?.LastNotificationAccepted >= requested
             )
                 notificationStatus.Text =

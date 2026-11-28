@@ -7,6 +7,9 @@ namespace Brisa.WinUI;
 
 internal static partial class DesktopWindows
 {
+    // Process-wide cache without an owning instance; cache lifetimes read this time source.
+    internal static TimeProvider Clock { get; set; } = TimeProvider.System;
+
     static string? ProcessAppId(uint pid)
     {
         nint process = OpenProcess(0x1000, false, pid);
@@ -31,13 +34,13 @@ internal static partial class DesktopWindows
     {
         if (
             identities.TryGetValue((window, pid), out var found)
-            && DateTimeOffset.Now - found.Stamp < TimeSpan.FromMinutes(1)
+            && Clock.GetLocalNow() - found.Stamp < TimeSpan.FromMinutes(1)
         )
             return found.Id;
         string? id = RecentDocuments.AppId(window, null);
         if (identities.Count > 512)
             identities.Clear();
-        identities[(window, pid)] = (DateTimeOffset.Now, id);
+        identities[(window, pid)] = (Clock.GetLocalNow(), id);
         return id;
     }
 

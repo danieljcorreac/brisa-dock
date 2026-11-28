@@ -9,7 +9,7 @@ namespace Brisa.WinUI;
 
 internal record DiskReading(string Name, long AvailableFreeSpace, long TotalSize);
 
-internal sealed class LocalMetrics
+internal sealed class LocalMetrics(TimeProvider time)
 {
     readonly NetworkMeter network = new();
     public double Download { get; private set; }
@@ -37,7 +37,7 @@ internal sealed class LocalMetrics
                 down += s.BytesReceived;
                 up += s.BytesSent;
             }
-            (Download, Upload) = network.Sample(down, up, DateTimeOffset.Now);
+            (Download, Upload) = network.Sample(down, up, time.GetLocalNow());
             DownloadHistory.Enqueue(Download);
             while (DownloadHistory.Count > 45)
                 DownloadHistory.Dequeue();

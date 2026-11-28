@@ -19,6 +19,8 @@ namespace Brisa.WinUI;
 
 public sealed partial class MainWindow : Window
 {
+    // Composition point for the dock's time source; features receive it through their constructors.
+    readonly TimeProvider clock = TimeProvider.System;
     readonly SettingsStore store;
     readonly SettingsSaveQueue saves;
     readonly BackgroundWork background = new(BackgroundDiagnostics.Record);
@@ -28,18 +30,17 @@ public sealed partial class MainWindow : Window
     WeatherFeature? weather;
     MediaFeature? media;
     SoundFeature? sound;
-    WeatherFeature weatherFeature =>
-        weather ??= new(this, this, this, this, this, TimeProvider.System);
-    MediaFeature mediaFeature => media ??= new(this, this, this, TimeProvider.System);
-    SoundFeature soundFeature => sound ??= new(this, this, this);
+    WeatherFeature weatherFeature => weather ??= new(this, this, this, this, this, clock);
+    MediaFeature mediaFeature => media ??= new(this, this, this, clock);
+    SoundFeature soundFeature => sound ??= new(this, this, this, clock);
     readonly TasksFeature tasksFeature;
     NotesFeature? notes;
-    NotesFeature notesFeature => notes ??= new(this, this, this, this);
+    NotesFeature notesFeature => notes ??= new(this, this, this, this, clock);
     readonly SessionFeature sessions;
     readonly CalendarFeature calendarFeature;
     readonly UsageService usageFeature;
     LocalUtilitiesFeature? utilities;
-    LocalUtilitiesFeature localUtilities => utilities ??= new(this, this, this);
+    LocalUtilitiesFeature localUtilities => utilities ??= new(this, this, this, clock);
     AppLibraryFeature? library;
     AppLibraryFeature appLibrary =>
         library ??= new(
@@ -56,7 +57,7 @@ public sealed partial class MainWindow : Window
         );
     bool QuietNow =>
         AlertPolicy.IsQuiet(
-            DateTime.Now,
+            clock.GetLocalNow().DateTime,
             settings.QuietHours,
             settings.QuietStart,
             settings.QuietEnd
@@ -94,7 +95,13 @@ public sealed partial class MainWindow : Window
 
     public MainWindow(string? dataDirectory = null)
     {
-        widgets = new();
+        updateStartup = clock.GetUtcNow();
+        AppLaunchers.Clock =
+            DesktopWindows.Clock =
+            SteamApplications.Clock =
+            InstalledApplications.Clock =
+                clock;
+        widgets = new(clock: clock);
         InitializeComponent();
         ticks = new(
             periodic,
@@ -102,13 +109,15 @@ public sealed partial class MainWindow : Window
             DispatcherQueue,
             () => closing,
             () => dockBehavior?.TilesVisible,
-            () => Tick()
+            () => Tick(),
+            clock
         );
         Title = "Brisa Dock";
         Native.SetAppIcon(this);
         store = new(
             dataDirectory ?? System.IO.Path.Combine(AppContext.BaseDirectory, "data"),
-            BackgroundDiagnostics.Record
+            BackgroundDiagnostics.Record,
+            clock
         );
         settings = store.Load();
         saves = new(store, _ => DispatcherQueue.TryEnqueue(() =>
@@ -118,11 +127,11 @@ public sealed partial class MainWindow : Window
             }));
         // Only IResidentFeature implementations are created here: reminders, session checkpoints
         // and quota readings work without tiles. Other features are created on first use.
-        tasksFeature = new(this, this, this, this, this, TimeProvider.System);
-        sessions = new(this, this, this, this, TimeProvider.System, PersistSessionCheckpoint);
+        tasksFeature = new(this, this, this, this, this, clock);
+        sessions = new(this, this, this, this, clock, PersistSessionCheckpoint);
         sessions.Restore();
-        calendarFeature = new(this, this, this, this, this, TimeProvider.System);
-        usageFeature = new(this, this, this, this, this, this, store.DirectoryPath);
+        calendarFeature = new(this, this, this, this, this, clock);
+        usageFeature = new(this, this, this, this, this, this, store.DirectoryPath, clock);
         RegisterWidgets();
         RegisterPeriodicWork();
         ApplyPreferences();
@@ -213,7 +222,8 @@ public sealed partial class MainWindow : Window
                 || openDockMenus > 0
                 || panel?.AppWindow.IsVisible == true
                 || DockHasKeyboardFocus(),
-            () => panel?.AppWindow.Hide()
+            () => panel?.AppWindow.Hide(),
+            clock
         );
         dockBehavior.TilesRevealed += ticks.QueueVisibleTileRefresh;
         SetupWindowsIntegration();

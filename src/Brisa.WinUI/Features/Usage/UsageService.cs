@@ -11,6 +11,7 @@ internal sealed partial class UsageService : IResidentFeature
     readonly IDockTiles tiles;
     readonly string directoryPath;
     readonly UsageData data;
+    readonly TimeProvider time;
     DockSettings settings => preferences.Settings;
 
     public UsageService(
@@ -20,7 +21,8 @@ internal sealed partial class UsageService : IResidentFeature
         IDockWork work,
         IDockWindow windowServices,
         IDockTiles tiles,
-        string directoryPath
+        string directoryPath,
+        TimeProvider time
     )
     {
         this.preferences = preferences;
@@ -29,7 +31,8 @@ internal sealed partial class UsageService : IResidentFeature
         this.windowServices = windowServices;
         this.tiles = tiles;
         this.directoryPath = directoryPath;
-        data = new(preferences, notifications, work, directoryPath, TimeProvider.System);
+        this.time = time;
+        data = new(preferences, notifications, work, directoryPath, time);
         data.CodexLoading += work.Refresh;
         data.ReadingsChanged += work.Refresh;
     }

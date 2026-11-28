@@ -10,13 +10,16 @@ internal record InstalledApplication(string Name, string Target, string Source)
 
 internal static class InstalledApplications
 {
+    // Process-wide cache without an owning instance; cache lifetimes read this time source.
+    internal static TimeProvider Clock { get; set; } = TimeProvider.System;
+
     static IReadOnlyList<InstalledApplication>? cached;
     static DateTimeOffset stamp;
 
     public static Task<IReadOnlyList<InstalledApplication>> Read(bool force = false) =>
         ShellWorker.Run(() =>
         {
-            if (!force && cached != null && DateTimeOffset.Now - stamp < TimeSpan.FromMinutes(10))
+            if (!force && cached != null && Clock.GetLocalNow() - stamp < TimeSpan.FromMinutes(10))
                 return cached;
             var result = new List<InstalledApplication>();
             object? shell = null,
@@ -134,7 +137,7 @@ internal static class InstalledApplications
                 .DistinctBy(app => app.Identity, StringComparer.OrdinalIgnoreCase)
                 .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToArray();
-            stamp = DateTimeOffset.Now;
+            stamp = Clock.GetLocalNow();
             return cached;
         });
 }

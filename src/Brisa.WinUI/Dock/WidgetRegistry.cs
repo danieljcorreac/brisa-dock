@@ -22,7 +22,10 @@ internal interface IDockWidget : IDisposable
     void Deactivate() { }
 }
 
-internal sealed class WidgetRegistry(IEnumerable<WidgetDefinition>? catalog = null) : IDisposable
+internal sealed class WidgetRegistry(
+    IEnumerable<WidgetDefinition>? catalog = null,
+    TimeProvider? clock = null
+) : IDisposable
 {
     const int FailureLimit = 3;
 
@@ -139,7 +142,7 @@ internal sealed class WidgetRegistry(IEnumerable<WidgetDefinition>? catalog = nu
     public void Refresh(string id)
     {
         if (activeIds.Contains(id) && instances.TryGetValue(id, out var widget))
-            TickWidget(widget, DateTimeOffset.Now);
+            TickWidget(widget, (clock ?? TimeProvider.System).GetLocalNow());
     }
 
     public Dictionary<string, WidgetTickSnapshot> CaptureTickHealth() =>

@@ -17,14 +17,21 @@ internal sealed partial class CalendarFeature(
 ) : IResidentFeature
 {
     DockSettings settings => preferences.Settings;
-    DateTime calendarMonth = new(DateTime.Now.Year, DateTime.Now.Month, 1);
-    DateTime selectedCalendarDate = DateTime.Today;
+    DateTime calendarMonth = new(
+        time.GetLocalNow().DateTime.Year,
+        time.GetLocalNow().DateTime.Month,
+        1
+    );
+    DateTime selectedCalendarDate = time.GetLocalNow().Date;
 
     public void ShowCalendar()
     {
         var body = Ui.Stack(12);
         body.Children.Add(
-            Ui.Text(DateTime.Now.ToString("D", CultureInfo.GetCultureInfo("es-ES")), 15)
+            Ui.Text(
+                time.GetLocalNow().DateTime.ToString("D", CultureInfo.GetCultureInfo("es-ES")),
+                15
+            )
         );
         var navigation = new Grid { ColumnSpacing = 6 };
         navigation.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
@@ -91,7 +98,7 @@ internal sealed partial class CalendarFeature(
                 selected ? Ui.Palette.SelectedDayText
                     : date.Month == calendarMonth.Month ? Ui.TextColor
                     : Ui.MutedColor,
-                date.Date == DateTime.Today
+                date.Date == time.GetLocalNow().Date
             );
             var day = Ui.Button(
                 text,
@@ -106,7 +113,7 @@ internal sealed partial class CalendarFeature(
             day.Padding = new Thickness(3);
             day.Height = 35;
             day.CornerRadius = new CornerRadius(10);
-            if (date.Date == DateTime.Today && !selected)
+            if (date.Date == time.GetLocalNow().Date && !selected)
             {
                 day.BorderBrush = Ui.Brush(Ui.MetricAccent);
                 day.BorderThickness = new Thickness(1);
@@ -125,8 +132,12 @@ internal sealed partial class CalendarFeature(
         );
         body.Children.Add(Ui.Button("Volver a hoy", "Ir a hoy", () =>
             {
-                selectedCalendarDate = DateTime.Today;
-                calendarMonth = new(DateTime.Now.Year, DateTime.Now.Month, 1);
+                selectedCalendarDate = time.GetLocalNow().Date;
+                calendarMonth = new(
+                    time.GetLocalNow().DateTime.Year,
+                    time.GetLocalNow().DateTime.Month,
+                    1
+                );
                 ShowCalendar();
             }));
         var remaining = settings.Tasks.Where(t => !t.Done).Take(3).ToList();

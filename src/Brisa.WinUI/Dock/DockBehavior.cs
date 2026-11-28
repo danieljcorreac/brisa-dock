@@ -14,13 +14,14 @@ internal sealed class DockBehavior : IDisposable
     readonly Func<RectInt32> monitorBounds;
     readonly Func<bool> panelOpen;
     readonly Action hidePanel;
+    readonly TimeProvider clock;
     readonly DispatcherTimer poll = new() { Interval = TimeSpan.FromMilliseconds(200) };
     readonly DispatcherTimer animation = new() { Interval = TimeSpan.FromMilliseconds(16) };
     PointInt32 visible,
         destination,
         origin;
     DateTimeOffset animationStart,
-        holdUntil = DateTimeOffset.Now.AddSeconds(2);
+        holdUntil;
     DateTimeOffset explicitRevealUntil;
     bool revealed = true;
     bool fullscreenSuppressed;
@@ -33,9 +34,12 @@ internal sealed class DockBehavior : IDisposable
         DockSettings settings,
         Func<RectInt32> monitorBounds,
         Func<bool> panelOpen,
-        Action hidePanel
+        Action hidePanel,
+        TimeProvider clock
     )
     {
+        this.clock = clock;
+        holdUntil = clock.GetLocalNow().AddSeconds(2);
         this.window = window;
         this.settings = settings;
         this.monitorBounds = monitorBounds;
@@ -57,8 +61,8 @@ internal sealed class DockBehavior : IDisposable
     public void Reveal()
     {
         bool wasSuppressed = fullscreenSuppressed;
-        explicitRevealUntil = DateTimeOffset.Now.AddSeconds(8);
-        holdUntil = DateTimeOffset.Now.AddSeconds(2);
+        explicitRevealUntil = clock.GetLocalNow().AddSeconds(8);
+        holdUntil = clock.GetLocalNow().AddSeconds(2);
         if (fullscreenSuppressed)
         {
             fullscreenSuppressed = false;
@@ -84,7 +88,7 @@ internal sealed class DockBehavior : IDisposable
         bool fullscreen =
             settings.HideInFullscreen
             && !panel
-            && DateTimeOffset.Now >= explicitRevealUntil
+            && clock.GetLocalNow() >= explicitRevealUntil
             && DesktopState.Fullscreen(monitorBounds());
         if (fullscreen)
         {
@@ -103,7 +107,7 @@ internal sealed class DockBehavior : IDisposable
             revealed = true;
             window.AppWindow.Move(visible);
             window.AppWindow.Show(false);
-            holdUntil = DateTimeOffset.Now.AddSeconds(1);
+            holdUntil = clock.GetLocalNow().AddSeconds(1);
             TilesRevealed?.Invoke();
         }
         bool over = DesktopState.PointerIn(window.AppWindow.Position, window.AppWindow.Size);
@@ -114,7 +118,7 @@ internal sealed class DockBehavior : IDisposable
             window.AppWindow.Size.Width
         );
         if (over || edge || panel)
-            holdUntil = DateTimeOffset.Now.AddMilliseconds(1100);
+            holdUntil = clock.GetLocalNow().AddMilliseconds(1100);
         var c = new DockVisibilityContext(
             settings.AutoHide,
             settings.HideInFullscreen,
@@ -124,7 +128,7 @@ internal sealed class DockBehavior : IDisposable
             panel,
             settings.KeepOnDesktop,
             DesktopState.DesktopActive(),
-            DateTimeOffset.Now < holdUntil
+            clock.GetLocalNow() < holdUntil
         );
         Transition(DockVisibilityPolicy.ShouldReveal(c));
     }
@@ -144,7 +148,7 @@ internal sealed class DockBehavior : IDisposable
             window.AppWindow.Move(destination);
             return;
         }
-        animationStart = DateTimeOffset.Now;
+        animationStart = clock.GetLocalNow();
         animation.Start();
     }
 
@@ -152,7 +156,7 @@ internal sealed class DockBehavior : IDisposable
     {
         double t = Ui.ReducedMotion
             ? 1
-            : Math.Clamp((DateTimeOffset.Now - animationStart).TotalMilliseconds / 210, 0, 1);
+            : Math.Clamp((clock.GetLocalNow() - animationStart).TotalMilliseconds / 210, 0, 1);
         double eased = 1 - Math.Pow(1 - t, 3);
         window.AppWindow.Move(
             new PointInt32(

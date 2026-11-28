@@ -5,8 +5,12 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Brisa.WinUI;
 
-internal sealed class SoundFeature(IDockPanels panels, IDockWindow windowServices, IDockTiles tiles)
-    : IDockWidget
+internal sealed class SoundFeature(
+    IDockPanels panels,
+    IDockWindow windowServices,
+    IDockTiles tiles,
+    TimeProvider time
+) : IDockWidget
 {
     string? soundOutput;
 
@@ -92,7 +96,7 @@ internal sealed class SoundFeature(IDockPanels panels, IDockWindow windowService
                 {
                     if (syncing)
                         return;
-                    lastInteraction = DateTimeOffset.Now;
+                    lastInteraction = time.GetLocalNow();
                     try
                     {
                         Audio.SetVolume(selected.Id, (float)e.NewValue / 100);
@@ -188,7 +192,7 @@ internal sealed class SoundFeature(IDockPanels panels, IDockWindow windowService
                         {
                             if (updating)
                                 return;
-                            changed = DateTimeOffset.Now;
+                            changed = time.GetLocalNow();
                             try
                             {
                                 if (
@@ -217,7 +221,7 @@ internal sealed class SoundFeature(IDockPanels panels, IDockWindow windowService
                                 );
                             silence.Content = reading.Muted ? "Activar sonido" : "Silenciar";
                             if (
-                                DateTimeOffset.Now - changed > TimeSpan.FromSeconds(1)
+                                time.GetLocalNow() - changed > TimeSpan.FromSeconds(1)
                                 && !sessionInteraction.Active
                             )
                             {
@@ -245,16 +249,16 @@ internal sealed class SoundFeature(IDockPanels panels, IDockWindow windowService
                 var lastPoll = DateTimeOffset.MinValue;
                 void Update()
                 {
-                    if (DateTimeOffset.Now - lastPoll < TimeSpan.FromSeconds(2))
+                    if (time.GetLocalNow() - lastPoll < TimeSpan.FromSeconds(2))
                         return;
-                    lastPoll = DateTimeOffset.Now;
+                    lastPoll = time.GetLocalNow();
                     try
                     {
                         var reading = Audio.Read(selected.Id);
                         number.Text = $"{reading.Volume}%";
                         mute.Content = reading.Muted ? "Activar sonido" : "Silenciar salida";
                         if (
-                            DateTimeOffset.Now - lastInteraction > TimeSpan.FromSeconds(1)
+                            time.GetLocalNow() - lastInteraction > TimeSpan.FromSeconds(1)
                             && !outputInteraction.Active
                         )
                         {

@@ -10,6 +10,9 @@ internal record SteamApplication(string Id, string Name, string Directory, strin
 
 internal static class SteamApplications
 {
+    // Process-wide cache without an owning instance; cache lifetimes read this time source.
+    internal static TimeProvider Clock { get; set; } = TimeProvider.System;
+
     static IReadOnlyList<SteamApplication> games = [];
     static DateTimeOffset stamp;
     static readonly object sync = new();
@@ -77,9 +80,9 @@ internal static class SteamApplications
     {
         lock (sync)
         {
-            if (!force && DateTimeOffset.Now - stamp < TimeSpan.FromMinutes(5))
+            if (!force && Clock.GetLocalNow() - stamp < TimeSpan.FromMinutes(5))
                 return games;
-            stamp = DateTimeOffset.Now;
+            stamp = Clock.GetLocalNow();
             var result = new List<SteamApplication>();
             if (Root is not string root)
                 return games = [];

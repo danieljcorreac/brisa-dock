@@ -10,7 +10,7 @@ public sealed partial class MainWindow
     GitHubUpdate? availableRelease;
     string? preparedUpdateSource,
         preparedUpdateVersion;
-    readonly DateTimeOffset updateStartup = DateTimeOffset.UtcNow;
+    readonly DateTimeOffset updateStartup;
 
     void RegisterReleaseWork() =>
         periodic.Register(DockTickSlot.ReleaseUpdates, PollReleaseUpdates);
@@ -21,12 +21,12 @@ public sealed partial class MainWindow
             !settings.CheckForUpdates
             || checkingRelease
             || closing
-            || DateTimeOffset.UtcNow - updateStartup < TimeSpan.FromSeconds(30)
+            || clock.GetUtcNow() - updateStartup < TimeSpan.FromSeconds(30)
             || LaunchOptions.Current.CheckVisual
             || !File.Exists(Path.Combine(AppContext.BaseDirectory, "brisa-install.json"))
         )
             return;
-        var elapsed = DateTimeOffset.UtcNow - (settings.LastUpdateCheck ?? DateTimeOffset.MinValue);
+        var elapsed = clock.GetUtcNow() - (settings.LastUpdateCheck ?? DateTimeOffset.MinValue);
         if (elapsed >= TimeSpan.Zero && elapsed < TimeSpan.FromDays(1))
             return;
         _ = CheckReleaseUpdatesAsync(null);
@@ -145,7 +145,7 @@ public sealed partial class MainWindow
         if (checkingRelease || closing)
             return;
         checkingRelease = true;
-        settings.LastUpdateCheck = DateTimeOffset.UtcNow;
+        settings.LastUpdateCheck = clock.GetUtcNow();
         Save();
         availableRelease = null;
         if (status != null)

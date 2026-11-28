@@ -11,7 +11,7 @@ try
             : Path.Combine(AppContext.BaseDirectory, "data");
     string raw = await Console.In.ReadToEndAsync();
     using var doc = JsonDocument.Parse(raw);
-    var now = DateTimeOffset.Now;
+    var now = TimeProvider.System.GetLocalNow();
     var snapshot = UsageParser.ClaudeStatusLine(doc.RootElement, now);
     Directory.CreateDirectory(directory);
     // Unique temp file also works with multiple Claude sessions writing concurrently.

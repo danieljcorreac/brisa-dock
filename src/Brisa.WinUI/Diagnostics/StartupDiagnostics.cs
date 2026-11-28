@@ -336,6 +336,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
             probe.AppWindow.Hide();
             integration = new(
                 WinRT.Interop.WindowNative.GetWindowHandle(probe),
+                TimeProvider.System,
                 () => reveals++,
                 () => { },
                 () => { },
@@ -412,6 +413,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
             probe.AppWindow.Hide();
             integration = new WindowsIntegration(
                 WinRT.Interop.WindowNative.GetWindowHandle(probe),
+                TimeProvider.System,
                 () => { },
                 () => { },
                 () => { },

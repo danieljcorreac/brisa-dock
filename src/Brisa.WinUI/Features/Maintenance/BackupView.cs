@@ -54,7 +54,8 @@ public sealed partial class MainWindow
     {
         var picker = new FileSavePicker
         {
-            SuggestedFileName = "Brisa-copia-" + DateTime.Now.ToString("yyyyMMdd-HHmm"),
+            SuggestedFileName =
+                "Brisa-copia-" + clock.GetLocalNow().DateTime.ToString("yyyyMMdd-HHmm"),
             SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
         };
         picker.FileTypeChoices.Add("Copia de Brisa", new List<string> { ".json" });

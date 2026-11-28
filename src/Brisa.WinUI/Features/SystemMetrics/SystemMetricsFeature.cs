@@ -26,10 +26,11 @@ internal sealed class SystemMetricsFeature(
     IDockWork work,
     IDockWindow windowServices,
     IDockTiles tiles,
-    SystemStats stats
+    SystemStats stats,
+    TimeProvider time
 )
 {
-    readonly LocalMetrics localMetrics = new();
+    readonly LocalMetrics localMetrics = new(time);
     DockSettings settings => preferences.Settings;
 
     public void RegisterPeriodicWork(PeriodicWork periodic) =>

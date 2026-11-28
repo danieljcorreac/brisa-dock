@@ -11,7 +11,8 @@ internal sealed class NotesFeature(
     IDockSettings preferences,
     IDockPanels panels,
     IDockWork work,
-    IDockTiles tiles
+    IDockTiles tiles,
+    TimeProvider time
 ) : IDockWidget
 {
     DockSettings settings => preferences.Settings;
@@ -74,7 +75,7 @@ internal sealed class NotesFeature(
                 );
                 return;
             }
-            var note = new NoteItem(Guid.NewGuid().ToString("N"), "", DateTimeOffset.Now);
+            var note = new NoteItem(Guid.NewGuid().ToString("N"), "", time.GetLocalNow());
             settings.Notes.Add(note);
             selectedNoteId = note.Id;
             showArchivedNotes = false;
@@ -145,7 +146,7 @@ internal sealed class NotesFeature(
                 settings.Notes[i] = settings.Notes[i] with
                 {
                     Text = NoteText.Normalize(text.Text),
-                    UpdatedAt = DateTimeOffset.Now,
+                    UpdatedAt = time.GetLocalNow(),
                 };
                 settings.Note = NoteText.Normalize(text.Text);
                 preferences.Save();

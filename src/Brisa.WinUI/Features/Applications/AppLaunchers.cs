@@ -6,6 +6,9 @@ namespace Brisa.WinUI;
 
 internal static class AppLaunchers
 {
+    // Process-wide cache without an owning instance; cache lifetimes read this time source.
+    internal static TimeProvider Clock { get; set; } = TimeProvider.System;
+
     static readonly ConcurrentDictionary<string, (DateTimeOffset Stamp, string Target)> cache = new(
         StringComparer.OrdinalIgnoreCase
     );
@@ -146,7 +149,7 @@ internal static class AppLaunchers
             return executable;
         if (
             cache.TryGetValue(executable, out var found)
-            && DateTimeOffset.Now - found.Stamp < TimeSpan.FromMinutes(2)
+            && Clock.GetLocalNow() - found.Stamp < TimeSpan.FromMinutes(2)
         )
             return found.Target;
         string target = executable;
@@ -174,7 +177,7 @@ internal static class AppLaunchers
             ) { }
         if (cache.Count > 128)
             cache.Clear();
-        cache[executable] = (DateTimeOffset.Now, target);
+        cache[executable] = (Clock.GetLocalNow(), target);
         return target;
     }
 }

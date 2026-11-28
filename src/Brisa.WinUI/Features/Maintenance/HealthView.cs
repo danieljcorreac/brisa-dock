@@ -12,15 +12,19 @@ public sealed partial class MainWindow
 
     void SampleEndurance()
     {
-        if (!endurance || DateTimeOffset.UtcNow - lastEnduranceSample < TimeSpan.FromSeconds(10))
+        if (!endurance || clock.GetUtcNow() - lastEnduranceSample < TimeSpan.FromSeconds(10))
             return;
-        lastEnduranceSample = DateTimeOffset.UtcNow;
+        lastEnduranceSample = clock.GetUtcNow();
         try
         {
             DiagnosticFiles.Append(
                 "brisa-endurance.jsonl",
                 JsonSerializer.Serialize(
-                    RuntimeHealth.Capture(background.RunningCount, widgets.CaptureTickHealth())
+                    RuntimeHealth.Capture(
+                        clock,
+                        background.RunningCount,
+                        widgets.CaptureTickHealth()
+                    )
                 ) + Environment.NewLine
             );
         }
@@ -43,10 +47,14 @@ public sealed partial class MainWindow
         DateTimeOffset sampled = default;
         void Update()
         {
-            if (DateTimeOffset.UtcNow - sampled < TimeSpan.FromSeconds(5))
+            if (clock.GetUtcNow() - sampled < TimeSpan.FromSeconds(5))
                 return;
-            sampled = DateTimeOffset.UtcNow;
-            snapshot = RuntimeHealth.Capture(background.RunningCount, widgets.CaptureTickHealth());
+            sampled = clock.GetUtcNow();
+            snapshot = RuntimeHealth.Capture(
+                clock,
+                background.RunningCount,
+                widgets.CaptureTickHealth()
+            );
             cpu.Text = snapshot.CpuPercent is { } usage
                 ? $"CPU de Brisa · {usage:0.00} %"
                 : "CPU de Brisa · calculando…";
@@ -87,6 +95,7 @@ public sealed partial class MainWindow
                         {
                             Version = typeof(MainWindow).Assembly.GetName().Version?.ToString(),
                             Metrics = RuntimeHealth.Capture(
+                                clock,
                                 background.RunningCount,
                                 widgets.CaptureTickHealth()
                             ),

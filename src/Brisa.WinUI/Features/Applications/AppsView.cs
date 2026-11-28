@@ -94,14 +94,14 @@ public sealed partial class MainWindow
             || !widgets.IsActive(WidgetIds.Apps)
             || (
                 !windowChangePending
-                && DateTimeOffset.Now - lastAppPoll
+                && clock.GetLocalNow() - lastAppPoll
                     < TimeSpan.FromSeconds(windowChanges == null ? 2 : 45)
             )
         )
             return;
         readingApps = true;
         windowChangePending = false;
-        lastAppPoll = DateTimeOffset.Now;
+        lastAppPoll = clock.GetLocalNow();
         try
         {
             if (!appCatalogReady)

@@ -149,7 +149,7 @@ public sealed partial class MainWindow
 
     void CheckMonitorTopology()
     {
-        var now = DateTimeOffset.Now;
+        var now = clock.GetLocalNow();
         if (now - lastMonitorCheck < TimeSpan.FromSeconds(10))
             return;
         lastMonitorCheck = now;

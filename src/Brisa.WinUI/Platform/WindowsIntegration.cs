@@ -86,9 +86,11 @@ internal sealed class WindowsIntegration : IDisposable
     public event Action<bool>? SessionLockChanged;
     public event Action<PreviewRect>? QuickMenuRequested;
     readonly bool sessionNotifications;
+    readonly TimeProvider clock;
 
     public WindowsIntegration(
         nint hwnd,
+        TimeProvider clock,
         Action reveal,
         Action settings,
         Action tasks,
@@ -102,6 +104,7 @@ internal sealed class WindowsIntegration : IDisposable
     )
     {
         this.hwnd = hwnd;
+        this.clock = clock;
         this.reveal = reveal;
         this.settings = settings;
         this.tasks = tasks;
@@ -238,7 +241,7 @@ internal sealed class WindowsIntegration : IDisposable
         data.InfoFlags = silent ? 0x11u : 1u;
         bool accepted = Shell_NotifyIcon(1, ref data);
         if (accepted)
-            LastNotificationAccepted = DateTimeOffset.Now;
+            LastNotificationAccepted = clock.GetLocalNow();
         return accepted;
     }
 
@@ -332,7 +335,7 @@ internal sealed class WindowsIntegration : IDisposable
             {
                 uint action = (uint)(lParam.ToInt64() & 0xFFFF);
                 if (action == 0x402)
-                    LastNotificationShown = DateTimeOffset.Now;
+                    LastNotificationShown = clock.GetLocalNow();
                 // v4 sends NIN_SELECT/NIN_KEYSELECT; legacy shells send mouse messages.
                 if (trayVersion4 ? action is 0x400 or 0x401 : action is 0x202 or 0x203)
                     reveal();

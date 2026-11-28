@@ -39,6 +39,7 @@ internal static class RuntimeHealth
     }
 
     public static HealthSnapshot Capture(
+        TimeProvider clock,
         int jobs,
         IReadOnlyDictionary<string, WidgetTickSnapshot> widgetTicks
     )
@@ -66,7 +67,7 @@ internal static class RuntimeHealth
         }
         double? percent = lastCpuPercent;
         return new(
-            DateTimeOffset.UtcNow,
+            clock.GetUtcNow(),
             percent.HasValue ? Math.Round(percent.Value, 3) : null,
             process.PrivateMemorySize64,
             process.WorkingSet64,

@@ -93,7 +93,8 @@ internal sealed partial class CalendarFeature
     {
         var picker = new FileSavePicker
         {
-            SuggestedFileName = "Brisa-calendario-" + DateTime.Now.ToString("yyyyMMdd"),
+            SuggestedFileName =
+                "Brisa-calendario-" + time.GetLocalNow().DateTime.ToString("yyyyMMdd"),
             SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
         };
         picker.FileTypeChoices.Add("Calendario iCalendar", new List<string> { ".ics" });

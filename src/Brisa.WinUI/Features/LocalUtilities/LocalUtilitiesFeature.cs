@@ -14,7 +14,8 @@ namespace Brisa.WinUI;
 internal sealed class LocalUtilitiesFeature(
     IDockSettings preferences,
     IDockPanels panels,
-    IDockWindow windowServices
+    IDockWindow windowServices,
+    TimeProvider timeSource
 )
 {
     DockSettings settings => preferences.Settings;
@@ -41,7 +42,7 @@ internal sealed class LocalUtilitiesFeature(
         );
         void Update()
         {
-            var now = DateTime.Now;
+            var now = timeSource.GetLocalNow().DateTime;
             double percent =
                 id == WidgetIds.DayProgress ? CalendarProgress.Day(now)
                 : id == WidgetIds.MonthProgress ? CalendarProgress.Month(now)
@@ -72,13 +73,13 @@ internal sealed class LocalUtilitiesFeature(
         try
         {
             return TimeZoneInfo.ConvertTime(
-                DateTimeOffset.Now,
+                timeSource.GetLocalNow(),
                 TimeZoneInfo.FindSystemTimeZoneById(settings.WorldTimeZone)
             );
         }
         catch (TimeZoneNotFoundException)
         {
-            return DateTimeOffset.UtcNow;
+            return timeSource.GetUtcNow();
         }
     }
 
@@ -116,7 +117,7 @@ internal sealed class LocalUtilitiesFeature(
                     : (settings.ClockSeconds ? "HH:mm:ss" : "HH:mm")
             );
             date.Text = world.ToString("dddd d MMMM", CultureInfo.GetCultureInfo("es-ES"));
-            var difference = world.Offset - DateTimeOffset.Now.Offset;
+            var difference = world.Offset - timeSource.GetLocalNow().Offset;
             offset.Text =
                 $"UTC{(world.Offset < TimeSpan.Zero ? "−" : "+")}{world.Offset.Duration():hh\\:mm} · {(difference.TotalHours >= 0 ? "+" : "")}{difference.TotalHours:0.##} h respecto a tu hora";
         }
