@@ -13,7 +13,25 @@ public record WidgetDefinition(
 
 public static class WidgetCatalog
 {
-    public static IReadOnlyList<WidgetDefinition> All { get; } = WidgetDeclarations.BuildCatalog();
+    // Explicit domain list; each domain file declares its descriptors. No reflection discovery.
+    public static IReadOnlyList<IReadOnlyList<WidgetDescriptor>> Domains { get; } =
+    [
+        ApplicationWidgets.All,
+        UsageWidgets.All,
+        SystemWidgets.All,
+        MediaWidgets.All,
+        ProductivityWidgets.All,
+        CalendarWidgets.All,
+        WeatherWidgets.All,
+    ];
+
+    public static IReadOnlyList<WidgetDescriptor> Descriptors { get; } =
+        Array.AsReadOnly(
+            Domains.SelectMany(domain => domain).OrderBy(widget => widget.GalleryOrder).ToArray()
+        );
+
+    public static IReadOnlyList<WidgetDefinition> All { get; } =
+        Array.AsReadOnly(Descriptors.Select(widget => widget.Describe()).ToArray());
 
     static readonly FrozenDictionary<string, WidgetDefinition> byId = All.ToFrozenDictionary(
         widget => widget.Id,

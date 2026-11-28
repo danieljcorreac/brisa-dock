@@ -4,11 +4,13 @@ Widget additions need a scoped product decision. Until one is approved, use fixt
 
 ## Composition
 
-`WidgetDeclarations.cs` groups registrations by feature domain. Each entry contains its gallery order, descriptor and WinUI factory. Core builds the settings catalog from the descriptors and sorts by gallery order; WinUI compiles the same declarations with factory bindings enabled. There is no reflection discovery. Add the implementation in its feature folder and add one registration entry to its domain. Keep persisted IDs and existing gallery positions stable.
+Each feature domain has a Core descriptor file in `src/Brisa.Core/Widgets` (for example `SystemWidgets.cs`) with one static `WidgetDescriptor` per widget: ID, gallery order, category key, glyph and width. `WidgetCatalog` lists the domains explicitly and sorts their descriptors by gallery order. There is no reflection discovery and no conditional compilation.
+
+Each domain has one WinUI module in its feature folder (for example `Features/SystemMetrics/SystemMetricsModule.cs`). A module implements `IWidgetModule` and binds every descriptor of its domain to a factory with `registry.Add(descriptor, definition => ...)`. It receives the capability interfaces and features it needs through its constructor and is not part of `MainWindow`. Pass non-resident features as accessors (`Func<T>`) and resolve them inside the factory, so a feature is created only when its first tile is built. `MainWindow.RegisterWidgets` in `Dock/WidgetHost.cs` is the single composition point and lists the modules explicitly.
 
 Catalog names, descriptions and category labels use the neutral Spanish resource at `src/Brisa.Core/Strings/es/WidgetCatalog.resw`. Add catalog text there, keyed by stable widget or category ID, instead of embedding it in the factory. Existing panel text remains in the feature until migrated separately.
 
-The domain entry is the only registration for a new widget. The implementation and its resource entries are still separate: the gallery, factories, and settings validation do not require additional lists. Use a constant for the ID if other code needs to reference it, for example to support a default layout or a widget-specific page.
+Adding a widget touches four places: one descriptor in its Core domain file, the widget class in its feature folder, one `registry.Add` line in its domain module, and its `.Name` and `.Description` entries in the `.resw`. A new domain also adds its descriptor list to `WidgetCatalog.Domains` and its module to the composition point. `WidgetCatalogTests` pins the shipped order and presentation; `WidgetDomainTests` fails when a descriptor has no module registration or a module is not composed, and the app validates factory coverage at startup. Keep persisted IDs and existing gallery positions stable. Add the ID to `WidgetIds` if other code needs to reference it, for example to support a default layout or a widget-specific page.
 
 `IDockWidget.BuildTile` receives a guarded panel callback. Pass it to the shared tile button instead of calling `OpenPanel` from the button directly. The registry calls activation after the first successful build and deactivation when a rebuild removes the widget. Rebuilds can replace the tile without deactivating a widget that remains registered and displayed. Drop references to the old controls and release widget-only subscriptions on deactivation. Keep work that must outlive the tile, such as reminders, in its owning feature.
 
@@ -56,4 +58,8 @@ internal sealed class ExampleWidget(
     public void Deactivate() => label = null;
     public void Dispose() => Deactivate();
 }
+
+// The matching line in the domain module's Register method:
+// registry.Add(ExampleWidgets.Status, definition =>
+//     new ExampleWidget(tiles, panels, definition, readCachedStatus));
 ```

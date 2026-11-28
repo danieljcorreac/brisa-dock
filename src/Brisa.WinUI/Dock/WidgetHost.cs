@@ -10,9 +10,29 @@ public sealed partial class MainWindow
         IDockNotifications,
         IDockWork,
         IDockWindow,
-        IDockTiles
+        IDockTiles,
+        IDockApplications
 {
     readonly PeriodicWork periodic = new();
+
+    // The single widget composition point: one module per domain, listed explicitly. Lazy
+    // features are passed as accessors so registration does not create them.
+    void RegisterWidgets()
+    {
+        IWidgetModule[] modules =
+        [
+            new ApplicationsModule(this, this, this, () => localUtilities, () => metrics),
+            new UsageModule(usageFeature),
+            new SystemMetricsModule(() => metrics),
+            new MediaModule(() => soundFeature, () => mediaFeature),
+            new ProductivityModule(tasksFeature, () => notesFeature, sessions),
+            new CalendarModule(this, this, calendarFeature, () => localUtilities),
+            new WeatherModule(() => weatherFeature),
+        ];
+        foreach (var module in modules)
+            module.Register(widgets);
+        widgets.ValidateRegistration();
+    }
 
     void RegisterPeriodicWork()
     {

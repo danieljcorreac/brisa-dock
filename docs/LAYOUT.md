@@ -8,7 +8,7 @@
 src/
   Brisa.Core/
     Applications/ Configuration/ Deployment/ Dock/
-    Infrastructure/ Productivity/ System/ Usage/
+    Infrastructure/ Productivity/ System/ Usage/ Widgets/
   Brisa.WinUI/
     App.xaml, MainWindow.xaml
     Assets/ Properties/
@@ -27,7 +27,7 @@ tests/
 docs/
 ```
 
-WinUI features have dedicated folders for Calendar, Notes, Tasks, Sessions, Weather, Media, Sound, SystemMetrics, LocalUtilities and Usage, alongside Applications, Appearance, Maintenance and Settings. Shared UI belongs in `UI`, native adapters in `Platform`, and dock interaction in `Dock`. A widget's implementation belongs to its feature; its descriptor and factory are declared together in the shared `WidgetDeclarations.cs`. Appearance, Maintenance, Settings and dock-integrated apps and groups still use host partials. These boundaries do not rename persisted identifiers.
+WinUI features have dedicated folders for Calendar, Notes, Tasks, Sessions, Productivity, Weather, Media, Sound, SystemMetrics, LocalUtilities and Usage, alongside Applications, Appearance, Maintenance and Settings. Shared UI belongs in `UI`, native adapters in `Platform`, and dock interaction in `Dock`. A widget's implementation belongs to its feature; its descriptor lives in the domain file under `src/Brisa.Core/Widgets` and its factory in the domain's `*Module.cs` (for example `Features/Calendar/CalendarModule.cs`). Appearance, Maintenance, Settings and dock-integrated apps and groups still use host partials. These boundaries do not rename persisted identifiers.
 
 Core folders group related pure models and services, including settings persistence under `Configuration` and quota models and parsing under `Usage`. They retain the `Brisa.Core` namespace. The application uses `Brisa.WinUI`; the executable name remains `BrisaDock.exe`. System feature files follow their owning class names; quota panel rendering lives in the `UsageService.Views.cs` partial. The CsWin32 generator input is `Platform/NativeMethods.txt`; existing handwritten bindings are still present. `tests/Brisa.Tests` runs logic tests; `tests/Brisa.Checks` holds subprocess fixtures and opt-in probes. See the [widget guide](WIDGETS.md) before changing lifecycle or cadence.
 

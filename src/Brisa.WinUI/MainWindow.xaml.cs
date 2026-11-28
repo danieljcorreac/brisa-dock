@@ -111,7 +111,6 @@ public sealed partial class MainWindow : Window
         calendarFeature = new(this, this, this, this, this, TimeProvider.System);
         usageFeature = new(this, this, this, this, this, this, store.DirectoryPath);
         RegisterWidgets();
-        widgets.ValidateRegistration();
         RegisterPeriodicWork();
         ApplyPreferences();
         SetReviewQuotas();

@@ -43,6 +43,11 @@ internal sealed class WidgetRegistry(IEnumerable<WidgetDefinition>? catalog = nu
     readonly WidgetCadence cadence = new();
     readonly long origin = Stopwatch.GetTimestamp();
 
+    /// <summary>Binds a catalog descriptor to the factory that creates its widget on first use.</summary>
+    public void Add(WidgetDescriptor descriptor, Func<WidgetDefinition, IDockWidget> factory) =>
+        factories.Register(descriptor.Id, factory);
+
+    /// <summary>Registers a factory for a fixture catalog that has no Core descriptors.</summary>
     public void Register(string id, Func<IDockWidget> factory) => factories.Register(id, factory);
 
     public void ValidateRegistration() => factories.ValidateRegistration();

@@ -15,6 +15,13 @@ public sealed class WidgetFactories<TWidget>
         factories.Add(id, factory);
     }
 
+    public void Register(string id, Func<WidgetDefinition, TWidget> factory)
+    {
+        if (!definitions.TryGetValue(id, out var definition))
+            throw new InvalidOperationException($"Unknown widget factory '{id}'.");
+        factories.Add(id, () => factory(definition));
+    }
+
     public void ValidateRegistration()
     {
         foreach (var id in definitions.Keys)
