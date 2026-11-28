@@ -20,7 +20,8 @@ internal sealed class RamWidget(SystemMetricsFeature metrics) : UpdatingWidget(W
 }
 
 internal sealed class BatteryWidget(SystemMetricsFeature metrics)
-    : UpdatingWidget(WidgetIds.Battery)
+    // Battery level and power source change slowly.
+    : UpdatingWidget(WidgetIds.Battery, TimeSpan.FromSeconds(10))
 {
     protected override (FrameworkElement, Action?) CreateTile(Action openPanel) =>
         metrics.BuildBatteryTile(openPanel);
@@ -29,7 +30,8 @@ internal sealed class BatteryWidget(SystemMetricsFeature metrics)
 }
 
 internal sealed class StorageWidget(SystemMetricsFeature metrics)
-    : UpdatingWidget(WidgetIds.Storage)
+    // The drive reading is cached for 15 seconds.
+    : UpdatingWidget(WidgetIds.Storage, TimeSpan.FromSeconds(15))
 {
     protected override (FrameworkElement, Action?) CreateTile(Action openPanel) =>
         metrics.BuildStorageTile(openPanel);
