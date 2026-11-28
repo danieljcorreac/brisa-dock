@@ -4,6 +4,10 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
+No additional changes recorded.
+
+## [0.19.2] - 2026-11-28
+
 ### Changed
 - Review fixtures can show states that were hard to catch: `--review-usage-slow` makes a manual quota check take a visible moment, `--review-weather`, `--review-weather-stale` and `--review-weather-pending` show a chosen city with a fresh, stale or pending reading without asking Open-Meteo, and `--review-world-yesterday` shows world time on the previous day through a shifted review clock (see `docs/TESTING.md`).
 - A pen drags a pinned shortcut on the dock like the mouse does, onto another shortcut to group them or onto a group to add it. Touch still pans the dock from a shortcut, a tap opens it and press-and-hold opens its menu, which offers the moves; a locked dock pans with the pen too.
