@@ -371,10 +371,52 @@ internal sealed class LocalUtilitiesFeature(
             Say("");
         }
         go = Ui.ButtonAsync("Buscar", "Buscar en la web", Open, true);
+        // After a pause in typing, a local path is checked off the interface thread and the hint
+        // says when it is missing. Network paths are checked only when opened, so typing a server
+        // name does not probe the network.
+        var pathCheck = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        bool checking = false;
+        pathCheck.Tick += async (_, _) =>
+        {
+            pathCheck.Stop();
+            if (checking)
+            {
+                pathCheck.Start();
+                return;
+            }
+            string text = input.Text;
+            var target = Current();
+            if (
+                target.Kind != SearchTargetKind.Path
+                || target.Target.StartsWith(@"\\", StringComparison.Ordinal)
+            )
+                return;
+            checking = true;
+            bool? exists;
+            try
+            {
+                exists = await PathExists(target.Target);
+            }
+            finally
+            {
+                checking = false;
+            }
+            if (exists != true && input.Text == text)
+                SetText(
+                    hint,
+                    exists == null
+                        ? "Esa ruta no responde. Comprueba la conexión o la unidad."
+                        : "No se encuentra esa carpeta o archivo."
+                );
+        };
+        input.Unloaded += (_, _) => pathCheck.Stop();
         input.TextChanged += (_, _) =>
         {
             Describe();
             Say("");
+            pathCheck.Stop();
+            if (Current().Kind == SearchTargetKind.Path)
+                pathCheck.Start();
         };
         input.KeyDown += async (_, e) =>
         {
