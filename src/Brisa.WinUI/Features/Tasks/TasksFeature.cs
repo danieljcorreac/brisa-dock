@@ -927,7 +927,7 @@ internal sealed class TasksFeature(
             Definition(WidgetIds.Tasks),
             open,
             MetricShape.Tasks,
-            (value, caption, progress, _, description) =>
+            (value, caption, progress, description) =>
             {
                 var now = clock.GetLocalNow();
                 var counts = TaskSummary.Of(settings.Tasks, now);

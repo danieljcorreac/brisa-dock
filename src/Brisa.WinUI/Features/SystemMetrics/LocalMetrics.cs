@@ -130,13 +130,44 @@ internal sealed class LocalMetrics
 
 internal static class DesktopUtilities
 {
+    /// <summary>Items and bytes in every drive's bin; null when Windows cannot read it. Blocking.</summary>
     public static (long Items, long Bytes)? RecycleBin()
     {
         var info = new BinInfo { Size = (uint)Marshal.SizeOf<BinInfo>() };
         return SHQueryRecycleBin(null, ref info) == 0 ? (info.Items, info.Bytes) : null;
     }
 
-    public static void EmptyBin(nint owner) => SHEmptyRecycleBin(owner, null, 0); // Windows shows its own confirmation.
+    /// <summary>
+    /// Empties the bin on a short-lived STA thread, so the UI thread keeps running while Windows
+    /// shows its own confirmation. Returns the HRESULT: 0 when emptied, non-zero when the user
+    /// cancelled or Windows failed.
+    /// </summary>
+    public static Task<int> EmptyBin(nint owner)
+    {
+        var completion = new TaskCompletionSource<int>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                completion.SetResult(SHEmptyRecycleBin(owner, null, 0));
+            }
+            catch (Exception error)
+            {
+                // Deliberate catch-all: report a neutral "not emptied" instead of crashing.
+                BackgroundDiagnostics.Record("recycle-bin-empty", error);
+                completion.SetResult(-1);
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "Brisa Recycle Bin",
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return completion.Task;
+    }
 
     public static void TimerAlert() => MessageBeep(0x40);
 

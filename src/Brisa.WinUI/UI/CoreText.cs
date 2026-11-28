@@ -96,6 +96,29 @@ internal static class CoreText
         return at.ToOffset(now.Offset).ToString("d MMM", culture).TrimEnd('.');
     }
 
+    /// <summary>"1 elemento", "12 elementos", "1.234 elementos".</summary>
+    public static string RecycleItems(long items, System.Globalization.CultureInfo culture) =>
+        items.ToString("N0", culture) + (items == 1 ? " elemento" : " elementos");
+
+    /// <summary>
+    /// Recycle bin tile caption: "VACÍA", "12 ELEM." or, from a thousand items on, the count
+    /// with a shorter unit ("1.234 EL.") so it fits the tile.
+    /// </summary>
+    public static string RecycleCaption(long items, System.Globalization.CultureInfo culture) =>
+        items <= 0 ? "VACÍA"
+        : items < 1000 ? items.ToString(culture) + " ELEM."
+        : items.ToString("N0", culture) + " EL.";
+
+    /// <summary>Recycle bin tile help text: "Papelera vacía" or "Papelera, 12 elementos, 3,4 MB".</summary>
+    public static string RecycleDescription(
+        long items,
+        long bytes,
+        System.Globalization.CultureInfo culture
+    ) =>
+        items <= 0
+            ? "Papelera vacía"
+            : $"Papelera, {RecycleItems(items, culture)}, {ByteFormat.Size(bytes, culture)}";
+
     public static string PageTitle(string id, string title) =>
         id switch
         {

@@ -14,7 +14,6 @@ internal static class MetricTiles
         Plain,
         CaptionSpacing,
         Tasks,
-        RecycleBin,
     }
 
     internal static (FrameworkElement Tile, Action? Update) BuildMetricTile(
@@ -22,7 +21,7 @@ internal static class MetricTiles
         WidgetDefinition d,
         Action action,
         MetricShape shape,
-        Action<TextBlock, TextBlock, QuotaMeter?, long?, TileDescription>? update
+        Action<TextBlock, TextBlock, QuotaMeter?, TileDescription>? update
     )
     {
         var content = new CaptionedTile(
@@ -33,18 +32,11 @@ internal static class MetricTiles
         var value = content.Value;
         var caption = content.Caption;
         QuotaMeter? progress = null;
-        if (shape == MetricShape.RecycleBin)
-            face.Children.Add(Ui.Glyph(d.Glyph, 23));
-        else
-            face.Children.Add(value);
+        face.Children.Add(value);
         if (shape == MetricShape.Tasks)
             progress = content.AddProgress(d.Width - 28, Ui.MetricAccent);
-        var bin = shape == MetricShape.RecycleBin ? DesktopUtilities.RecycleBin()?.Items : null;
         var tile = tiles.Tile(content.Body, d.Name, action, d.Width);
         var description = new TileDescription(tile);
-        return (
-            tile,
-            update == null ? null : () => update(value, caption, progress, bin, description)
-        );
+        return (tile, update == null ? null : () => update(value, caption, progress, description));
     }
 }

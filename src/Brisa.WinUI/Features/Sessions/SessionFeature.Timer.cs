@@ -389,7 +389,7 @@ internal sealed partial class SessionFeature
             Definition(WidgetIds.Timer),
             open,
             MetricShape.Plain,
-            (value, caption, _, _, description) =>
+            (value, caption, _, description) =>
             {
                 var now = time.GetLocalNow();
                 SetTileValue(

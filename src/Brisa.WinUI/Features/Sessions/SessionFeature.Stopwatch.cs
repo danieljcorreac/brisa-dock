@@ -213,7 +213,7 @@ internal sealed partial class SessionFeature
             Definition(WidgetIds.Stopwatch),
             open,
             MetricShape.Plain,
-            (value, caption, _, _, description) =>
+            (value, caption, _, description) =>
             {
                 SetTileValue(value, DurationText(chronometer.Elapsed));
                 var reading = StopwatchReading();

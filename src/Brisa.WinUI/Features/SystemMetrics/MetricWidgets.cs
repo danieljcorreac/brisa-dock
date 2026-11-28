@@ -49,7 +49,8 @@ internal sealed class NetworkWidget(SystemMetricsFeature metrics)
 }
 
 internal sealed class RecycleBinWidget(SystemMetricsFeature metrics)
-    : UpdatingWidget(WidgetIds.RecycleBin)
+    // The bin is read off the UI thread and cached for 15 seconds; emptying refreshes at once.
+    : UpdatingWidget(WidgetIds.RecycleBin, TimeSpan.FromSeconds(20))
 {
     protected override (FrameworkElement, Action?) CreateTile(Action openPanel) =>
         metrics.BuildRecycleBinTile(openPanel);

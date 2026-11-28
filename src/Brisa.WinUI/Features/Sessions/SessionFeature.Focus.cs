@@ -396,7 +396,7 @@ internal sealed partial class SessionFeature
             Definition(WidgetIds.Focus),
             open,
             MetricShape.CaptionSpacing,
-            (value, caption, _, _, description) =>
+            (value, caption, _, description) =>
             {
                 var now = time.GetLocalNow();
                 SetTileValue(value, FormatFocus());

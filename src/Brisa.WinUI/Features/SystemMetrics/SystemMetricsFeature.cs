@@ -397,33 +397,6 @@ internal sealed class SystemMetricsFeature(
 
     #endregion
 
-    public void ShowRecycleBin()
-    {
-        var body = Ui.Stack(12);
-        var info = DesktopUtilities.RecycleBin();
-        body.Children.Add(
-            Ui.Text(info.HasValue ? $"{info.Value.Items} elementos" : "Papelera", 30, bold: true)
-        );
-        if (info.HasValue)
-            body.Children.Add(
-                Ui.Text(ByteFormat.Size(info.Value.Bytes, Ui.Spanish), 14, Ui.MutedColor)
-            );
-        body.Children.Add(
-            Ui.Button("Abrir papelera", "Abrir papelera de Windows", () =>
-                windowServices.Launch("shell:RecycleBinFolder")
-            )
-        );
-        body.Children.Add(Ui.Button("Vaciar…", "Vaciar papelera con confirmación de Windows", () =>
-            {
-                DesktopUtilities.EmptyBin(windowServices.WindowHandle);
-                ShowRecycleBin();
-            }));
-        body.Children.Add(
-            Ui.Text("Windows pedirá confirmación antes de vaciar la papelera.", 12, Ui.MutedColor)
-        );
-        panels.ShowPage(PageIds.RecycleBin, "La papelera", "WINDOWS", body);
-    }
-
     #region System
 
     static string MetricInk(double? percent) =>
@@ -681,15 +654,176 @@ internal sealed class SystemMetricsFeature(
 
     #endregion
 
-    public (FrameworkElement, Action?) BuildRecycleBinTile(Action open) =>
-        BuildMetricTile(
-            tiles,
-            Definition(WidgetIds.RecycleBin),
-            open,
-            MetricShape.RecycleBin,
-            (_, caption, _, bin, _) =>
+    #region Recycle bin
+
+    // The bin is queried off the UI thread (SHQueryRecycleBin walks every drive's bin and can
+    // take a while with many items) and cached; the tile and the panel read only the cache.
+    static readonly TimeSpan RecycleInterval = TimeSpan.FromSeconds(15);
+    (long Items, long Bytes)? recycleReading;
+    long recycleStamp;
+    bool recycleLoaded;
+    bool recycleBusy;
+    bool recycleEmptying;
+    string recycleStatus = "";
+
+    void RequestRecycleBin(bool force = false)
+    {
+        bool fresh = recycleStamp != 0 && Stopwatch.GetElapsedTime(recycleStamp) < RecycleInterval;
+        if (recycleBusy || (fresh && !force))
+            return;
+        recycleBusy = true;
+        work.RunBackground("recycle-bin-reading", async token =>
+        {
+            try
             {
-                caption.Text = bin.HasValue ? bin.Value.ToString("N0", Ui.Spanish) : "PAPELERA";
+                recycleReading = await Task.Run(DesktopUtilities.RecycleBin, token);
+                recycleStamp = Stopwatch.GetTimestamp();
+                recycleLoaded = true;
             }
+            finally
+            {
+                recycleBusy = false;
+            }
+            if (token.IsCancellationRequested)
+                return;
+            work.RefreshWidget(WidgetIds.RecycleBin);
+            panels.RefreshLivePage(PageIds.RecycleBin);
+        });
+    }
+
+    /// <summary>
+    /// Empties the bin on its own STA thread (Windows shows its confirmation there), then reads
+    /// it again. Cancelling the confirmation or a failure leaves a neutral line, not an error.
+    /// </summary>
+    void EmptyRecycleBin()
+    {
+        if (recycleEmptying || recycleReading is not { Items: > 0 })
+            return;
+        recycleEmptying = true;
+        recycleStatus = "";
+        panels.RefreshLivePage(PageIds.RecycleBin);
+        nint owner = windowServices.WindowHandle;
+        work.RunBackground("recycle-bin-empty", async token =>
+        {
+            int result;
+            try
+            {
+                result = await DesktopUtilities.EmptyBin(owner);
+            }
+            finally
+            {
+                recycleEmptying = false;
+            }
+            recycleStatus = result == 0 ? "" : "La papelera no se ha vaciado.";
+            if (token.IsCancellationRequested)
+                return;
+            RequestRecycleBin(force: true);
+            panels.RefreshLivePage(PageIds.RecycleBin);
+        });
+    }
+
+    public void ShowRecycleBin()
+    {
+        RequestRecycleBin(force: true);
+        recycleStatus = "";
+        var body = Ui.Stack(12);
+        var count = Ui.Text("…", 30, bold: true);
+        var size = Ui.Text("", 14, Ui.MutedColor);
+        var status = Ui.Status();
+        var open = Ui.Button(
+            "Abrir papelera",
+            "Abrir papelera de Windows",
+            () => windowServices.Launch("shell:RecycleBinFolder"),
+            accent: true
         );
+        var empty = Ui.Button(
+            "Vaciar…",
+            "Vaciar papelera con confirmación de Windows",
+            EmptyRecycleBin
+        );
+        var note = Ui.Text(
+            "Windows pedirá confirmación antes de vaciar la papelera.",
+            12,
+            Ui.MutedColor
+        );
+        body.Children.Add(count);
+        body.Children.Add(size);
+        body.Children.Add(status);
+        body.Children.Add(open);
+        body.Children.Add(empty);
+        body.Children.Add(note);
+        void Update()
+        {
+            RequestRecycleBin();
+            var reading = recycleReading;
+            long items = reading?.Items ?? 0;
+            SetText(
+                count,
+                !recycleLoaded ? "…"
+                    : reading == null ? "Papelera"
+                    : items == 0 ? "Vacía"
+                    : CoreText.RecycleItems(items, Ui.Spanish)
+            );
+            SetText(
+                size,
+                !recycleLoaded ? "Leyendo la papelera…"
+                    : reading == null ? "No se ha podido leer la papelera."
+                    : items == 0 ? "La papelera está vacía."
+                    : ByteFormat.Size(reading.Value.Bytes, Ui.Spanish) + " ocupados"
+            );
+            SetText(
+                status,
+                recycleEmptying ? "Esperando la confirmación de Windows…" : recycleStatus
+            );
+            SetVisible(status, status.Text.Length > 0);
+            bool canEmpty = items > 0 && !recycleEmptying;
+            if (empty.IsEnabled != canEmpty)
+                empty.IsEnabled = canEmpty;
+            if (empty.Content is TextBlock label)
+                SetText(
+                    label,
+                    items > 0 ? $"Vaciar ({items.ToString("N0", Ui.Spanish)})…" : "Vaciar…"
+                );
+            SetVisible(note, items > 0);
+        }
+        panels.ShowLivePage(new(PageIds.RecycleBin, "La papelera", "WINDOWS", body, Update));
+    }
+
+    public (FrameworkElement, Action?) BuildRecycleBinTile(Action open)
+    {
+        var d = Definition(WidgetIds.RecycleBin);
+        var content = new CaptionedTile(d, spacedCaption: false);
+        var glyph = Ui.Glyph(d.Glyph, 23);
+        content.Face.Children.Add(glyph);
+        var tile = tiles.Tile(content.Body, d.Name, open, d.Width);
+        var description = new TileDescription(tile);
+        long? shown = null;
+        void Update()
+        {
+            RequestRecycleBin();
+            if (!recycleLoaded)
+                return;
+            if (recycleReading is not { } reading)
+            {
+                SetText(content.Caption, "PAPELERA");
+                glyph.Opacity = 1;
+                description.Set("Papelera · no se ha podido leer");
+                shown = null;
+                return;
+            }
+            description.Set(CoreText.RecycleDescription(reading.Items, reading.Bytes, Ui.Spanish));
+            if (shown == reading.Items)
+                return;
+            bool changed = shown != null;
+            shown = reading.Items;
+            SetText(content.Caption, CoreText.RecycleCaption(reading.Items, Ui.Spanish));
+            // An empty bin reads quieter; the caption says "VACÍA", so colour is not the only cue.
+            glyph.Opacity = reading.Items == 0 ? .55 : 1;
+            if (changed)
+                Ui.Crossfade(content.Caption, 120);
+        }
+        return (tile, Update);
+    }
+
+    #endregion
 }
