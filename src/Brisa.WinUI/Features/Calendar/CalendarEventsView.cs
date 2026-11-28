@@ -62,7 +62,8 @@ internal sealed partial class CalendarFeature
                 card.Children.Add(
                     Ui.Text(
                         item.ReminderSent || settings.CalendarReminderKeys.Contains(occurrence.Key)
-                            ? "Recordatorio enviado"
+                                ? "Recordatorio enviado"
+                            : item.AllDay ? "Aviso el mismo día a las " + AllDayReminderAt
                             : "Aviso 15 minutos antes",
                         11,
                         Ui.MutedColor
@@ -210,10 +211,12 @@ internal sealed partial class CalendarFeature
         Update();
         var reminder = new ToggleSwitch
         {
-            Header = "Recordar 15 minutos antes",
             IsOn = existing?.Reminder ?? false,
             IsEnabled = occurrence == null,
         };
+        void UpdateReminder() => reminder.Header = ReminderRule(allDay.IsOn);
+        allDay.Toggled += (_, _) => UpdateReminder();
+        UpdateReminder();
         body.Children.Add(reminder);
         var repeat = new ComboBox
         {
@@ -554,12 +557,13 @@ internal sealed partial class CalendarFeature
             var occurrence in ReminderRules.DueCalendarOccurrences(
                 settings.Events,
                 settings.CalendarReminderKeys,
-                now
+                now,
+                time.LocalTimeZone
             )
         )
         {
             var item = occurrence.Series;
-            if (!notifications.Notify("Evento próximo", occurrence.Title))
+            if (!notifications.Notify("Evento próximo", ReminderMessage(occurrence, now)))
                 continue;
             settings.CalendarReminderKeys.Add(occurrence.Key);
             if (item.RecurrenceIcs == null)
@@ -576,5 +580,30 @@ internal sealed partial class CalendarFeature
             );
         if (changed)
             preferences.Save();
+    }
+
+    string AllDayReminderAt =>
+        ClockFormat.Time(
+            new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero)
+                + ReminderRules.AllDayReminderTime,
+            settings.Clock12Hour,
+            seconds: false
+        );
+
+    string ReminderRule(bool allDay) =>
+        allDay ? "Recordar el mismo día a las " + AllDayReminderAt : "Recordar 15 minutos antes";
+
+    /// <summary>"Reunión · en 15 min (14:30)", "Reunión · ahora (14:30)" or "Viaje · hoy, todo el día".</summary>
+    string ReminderMessage(CalendarOccurrence occurrence, DateTimeOffset now)
+    {
+        if (occurrence.Series.AllDay)
+            return occurrence.Title + " · hoy, todo el día";
+        int minutes = ReminderRules.MinutesUntil(occurrence.Start, now);
+        string at = ClockFormat.Time(
+            occurrence.Start.ToOffset(now.Offset),
+            settings.Clock12Hour,
+            seconds: false
+        );
+        return occurrence.Title + (minutes == 0 ? " · ahora" : $" · en {minutes} min") + $" ({at})";
     }
 }
