@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\src\Brisa.WinUI\Features\Usage\UsageNoticeText.cs" Link="UsageNoticeText.cs" />
+    <Compile Include="..\..\src\Brisa.WinUI\Features\Usage\UsageText.cs" Link="UsageText.cs" />
     <Compile Include="..\..\src\Brisa.WinUI\UI\FailureText.cs" Link="FailureText.cs" />
     <Compile Include="..\..\src\Brisa.WinUI\UI\CoreText.cs" Link="CoreText.cs" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
