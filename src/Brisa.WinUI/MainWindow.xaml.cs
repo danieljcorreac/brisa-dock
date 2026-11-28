@@ -32,7 +32,7 @@ public sealed partial class MainWindow : Window
     SoundFeature? sound;
     WeatherFeature weatherFeature => weather ??= new(this, this, this, this, this, clock);
     MediaFeature mediaFeature => media ??= new(this, this, this, clock);
-    SoundFeature soundFeature => sound ??= new(this, this, this, clock);
+    SoundFeature soundFeature => sound ??= new(this, this, this, this, clock);
     readonly TasksFeature tasksFeature;
     NotesFeature? notes;
     NotesFeature notesFeature => notes ??= new(this, this, this, this, clock);

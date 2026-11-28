@@ -33,7 +33,6 @@ internal static class MetricTiles
         Storage,
         Network,
         RecycleBin,
-        Sound,
     }
 
     internal static (FrameworkElement Tile, Action? Update) BuildMetricTile(
@@ -54,11 +53,7 @@ internal static class MetricTiles
     {
         var content = new CaptionedTile(
             d,
-            shape
-                is MetricShape.Battery
-                    or MetricShape.Sound
-                    or MetricShape.Tasks
-                    or MetricShape.CaptionSpacing
+            shape is MetricShape.Battery or MetricShape.Tasks or MetricShape.CaptionSpacing
         );
         var face = content.Face;
         var value = content.Value;
@@ -66,13 +61,8 @@ internal static class MetricTiles
         QuotaMeter? progress = null;
         Polyline? graph = null;
         MeterRing? ring = null;
-        if (shape is MetricShape.RecycleBin or MetricShape.Sound)
-        {
-            var glyph = Ui.Glyph(d.Glyph, 23);
-            if (shape == MetricShape.Sound)
-                glyph.HorizontalAlignment = HorizontalAlignment.Center;
-            face.Children.Add(glyph);
-        }
+        if (shape == MetricShape.RecycleBin)
+            face.Children.Add(Ui.Glyph(d.Glyph, 23));
         else if (shape == MetricShape.Ring)
             ring = content.AddRing(Ui.MetricAccent);
         else
