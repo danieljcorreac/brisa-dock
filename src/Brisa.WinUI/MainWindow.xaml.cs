@@ -106,7 +106,10 @@ public sealed partial class MainWindow : Window
         );
         Title = "Brisa Dock";
         Native.SetAppIcon(this);
-        store = new(dataDirectory ?? System.IO.Path.Combine(AppContext.BaseDirectory, "data"));
+        store = new(
+            dataDirectory ?? System.IO.Path.Combine(AppContext.BaseDirectory, "data"),
+            BackgroundDiagnostics.Record
+        );
         settings = store.Load();
         saves = new(store, _ => DispatcherQueue.TryEnqueue(() =>
             {

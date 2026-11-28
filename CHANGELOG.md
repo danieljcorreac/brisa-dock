@@ -10,6 +10,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - Refresh the running-app list on Windows events, with a periodic check as a fallback.
 - Update open quota, weather and health panels in place during routine refreshes.
 - Store replaceable weather and quota history caches separately while keeping user settings compatible with rollback.
+- Merge quota history and the weather reading written by an older version after a rollback instead of replacing them with the separate cache file.
 - Record test results and coverage in Windows CI and attach provenance attestations when the release workflow runs.
 - Isolate tile build and refresh failures so a failing widget does not interrupt the other tiles.
 - Include per-widget refresh timings in local health diagnostics and split deployment checks into independent scenarios.

@@ -3,7 +3,11 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace Brisa.Core;
 
-public class SettingsStore(string directory)
+/// <param name="reportError">
+/// Receives a component name and the exception for cache failures that loading recovers from.
+/// Callers must record only the exception type.
+/// </param>
+public class SettingsStore(string directory, Action<string, Exception>? reportError = null)
 {
     public const string CacheFileName = "dock-cache.json";
     static readonly JsonSerializerOptions settingsOptions = new()
@@ -87,8 +91,14 @@ public class SettingsStore(string directory)
             var input = File.ReadAllText(path);
             var cache = JsonSerializer.Deserialize<SettingsCache>(input)
                 ?? throw new JsonException();
-            settings.WeatherCache = cache.WeatherCache;
-            settings.QuotaHistory = cache.QuotaHistory ?? [];
+            // Only an older version writes these fields into dock.json. After a rollback it may
+            // hold samples newer than the sidecar, so merge both instead of replacing.
+            settings.WeatherCache = MergeWeather(
+                settings.WeatherLocation,
+                settings.WeatherCache,
+                cache.WeatherCache
+            );
+            settings.QuotaHistory = MergeHistory(settings.QuotaHistory, cache.QuotaHistory);
             lastCache = input;
         }
         catch (FileNotFoundException)
@@ -102,9 +112,9 @@ public class SettingsStore(string directory)
         catch (Exception error)
             when (error is JsonException or IOException or UnauthorizedAccessException)
         {
+            // Without a readable sidecar, values that an older version left in dock.json are the
+            // only copy; keep them. A current dock.json carries neither field.
             ReportCacheError(error);
-            settings.WeatherCache = null;
-            settings.QuotaHistory = [];
         }
         if (!existing && (settings.WeatherCache != null || settings.QuotaHistory is { Count: > 0 }))
         {
@@ -120,8 +130,50 @@ public class SettingsStore(string directory)
         }
     }
 
-    static void ReportCacheError(Exception error) =>
-        System.Diagnostics.Trace.TraceWarning("Settings cache: {0}", error.GetType().Name);
+    internal static List<QuotaSample> MergeHistory(
+        List<QuotaSample>? legacy,
+        List<QuotaSample>? cached
+    )
+    {
+        if (legacy is not { Count: > 0 })
+            return cached ?? [];
+        // Records compare every field, so identical samples written by both versions collapse.
+        // The stable sort keeps the sidecar first among equal timestamps; Normalize applies the limit.
+        return (cached ?? [])
+            .Concat(legacy)
+            .Where(sample => sample != null)
+            .Distinct()
+            .OrderBy(sample => sample.At)
+            .ToList();
+    }
+
+    internal static WeatherCache? MergeWeather(
+        WeatherLocation? location,
+        WeatherCache? legacy,
+        WeatherCache? cached
+    )
+    {
+        if (legacy == null)
+            return cached;
+        if (cached == null)
+            return legacy;
+        bool Usable(WeatherCache value) =>
+            value.Location != null && value.Reading != null && value.Location == location;
+        if (Usable(legacy) != Usable(cached))
+            return Usable(legacy) ? legacy : cached;
+        if (!Usable(legacy))
+            return cached;
+        return legacy.Reading.UpdatedAt > cached.Reading.UpdatedAt ? legacy : cached;
+    }
+
+    void ReportCacheError(Exception error)
+    {
+        // Only the exception type is recorded; its message may contain local paths.
+        if (reportError != null)
+            reportError("settings-cache", error);
+        else
+            System.Diagnostics.Trace.TraceWarning("Settings cache: {0}", error.GetType().Name);
+    }
 
     public void Save(DockSettings settings) => SaveSerialized(Serialize(settings));
 
