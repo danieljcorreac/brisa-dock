@@ -590,7 +590,8 @@ public sealed partial class MainWindow
             PageIds.GroupEditor,
             group == null ? "Nuevo grupo" : "Editar grupo",
             "NOMBRE \u00b7 COLOR \u00b7 APLICACIONES",
-            body
+            body,
+            initialFocus: group == null ? name : null
         );
     }
 }
