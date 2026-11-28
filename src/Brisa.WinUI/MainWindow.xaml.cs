@@ -109,6 +109,7 @@ public sealed partial class MainWindow : Window
             DispatcherQueue,
             () => closing,
             () => dockBehavior?.TilesVisible,
+            () => panel?.AppWindow.IsVisible == true,
             () => Tick(),
             clock
         );
