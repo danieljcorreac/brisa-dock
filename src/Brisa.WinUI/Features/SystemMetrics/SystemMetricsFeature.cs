@@ -320,6 +320,12 @@ internal sealed class SystemMetricsFeature(
         panels.SetLivePanelUpdate(Update);
     }
 
+    static void SetText(TextBlock text, string value)
+    {
+        if (text.Text != value)
+            text.Text = value;
+    }
+
     public (FrameworkElement, Action?) BuildCpuTile(Action open) =>
         BuildMetricTile(
             tiles,
@@ -328,8 +334,8 @@ internal sealed class SystemMetricsFeature(
             MetricShape.Ring,
             (value, caption, progress, graph, ring, bin) =>
             {
-                value.Text = $"{stats.Cpu:0}%";
-                ring!.Value = stats.Cpu;
+                ring!.Set(stats.Cpu);
+                SetText(value, ring.Value.ToString(CultureInfo.InvariantCulture));
             }
         );
 
@@ -341,8 +347,8 @@ internal sealed class SystemMetricsFeature(
             MetricShape.Ring,
             (value, caption, progress, graph, ring, bin) =>
             {
-                value.Text = $"{stats.MemoryPercent:0}%";
-                ring!.Value = stats.MemoryPercent;
+                ring!.Set(stats.MemoryPercent);
+                SetText(value, ring.Value.ToString(CultureInfo.InvariantCulture));
             }
         );
 

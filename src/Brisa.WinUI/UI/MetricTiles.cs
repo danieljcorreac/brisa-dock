@@ -41,7 +41,7 @@ internal static class MetricTiles
         WidgetDefinition d,
         Action action,
         MetricShape shape,
-        Action<TextBlock, TextBlock, QuotaMeter?, Polyline?, ProgressRing?, long?>? update
+        Action<TextBlock, TextBlock, QuotaMeter?, Polyline?, MeterRing?, long?>? update
     )
     {
         var content = new CaptionedTile(
@@ -57,7 +57,7 @@ internal static class MetricTiles
         var caption = content.Caption;
         QuotaMeter? progress = null;
         Polyline? graph = null;
-        ProgressRing? ring = null;
+        MeterRing? ring = null;
         if (shape is MetricShape.RecycleBin or MetricShape.Sound)
         {
             var glyph = Ui.Glyph(d.Glyph, 23);

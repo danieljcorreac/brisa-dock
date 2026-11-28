@@ -1,0 +1,151 @@
+using Brisa.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+using Windows.Foundation;
+using Path = Microsoft.UI.Xaml.Shapes.Path;
+
+namespace Brisa.WinUI;
+
+/// <summary>
+/// Circular percentage meter with a track, modelled on <see cref="QuotaMeter"/>. It shows whole
+/// percentages and animates from the displayed value only when the whole percentage changes
+/// (<see cref="MeterMotion.Ring"/>); reduced motion and unloaded rings snap. Track and ink follow
+/// high contrast through <see cref="Ui.MeterTrack"/> and <see cref="Ui.MeterInk"/>.
+/// </summary>
+internal sealed class MeterRing : Grid
+{
+    readonly Path arc;
+    readonly PathFigure figure;
+    readonly ArcSegment segment;
+    readonly double center;
+    readonly double radius;
+    string? color;
+    double displayed;
+    double from;
+    long started;
+    bool animating;
+
+    public MeterRing(double size, double thickness, string ink)
+    {
+        Width = size;
+        Height = size;
+        center = size / 2;
+        radius = (size - thickness) / 2;
+        AutomationProperties.SetAccessibilityView(
+            this,
+            Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw
+        );
+        Children.Add(
+            new Ellipse
+            {
+                Width = size,
+                Height = size,
+                Stroke = Ui.MeterTrack(),
+                StrokeThickness = thickness,
+            }
+        );
+        segment = new ArcSegment
+        {
+            Size = new Size(radius, radius),
+            SweepDirection = SweepDirection.Clockwise,
+        };
+        figure = new PathFigure { StartPoint = new Point(center, center - radius) };
+        figure.Segments.Add(segment);
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        arc = new Path
+        {
+            Data = geometry,
+            StrokeThickness = thickness,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+        };
+        Children.Add(arc);
+        SetInk(ink);
+        Draw(0);
+        Unloaded += (_, _) => Snap();
+    }
+
+    /// <summary>Whole percentage the ring represents.</summary>
+    public int Value { get; private set; }
+
+    /// <summary>Shows <paramref name="percent"/>, rounded to a whole percentage.</summary>
+    public void Set(double percent, string? ink = null)
+    {
+        if (ink != null)
+            SetInk(ink);
+        var change = MeterMotion.Ring(Value, percent, Ui.ReducedMotion, IsLoaded);
+        if (change == MeterChange.None)
+            return;
+        Value = MeterMotion.Whole(percent);
+        if (change == MeterChange.Snap)
+        {
+            Snap();
+            return;
+        }
+        from = displayed;
+        started = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (!animating)
+        {
+            animating = true;
+            CompositionTarget.Rendering += Frame;
+        }
+    }
+
+    void SetInk(string ink)
+    {
+        if (color == ink)
+            return;
+        color = ink;
+        arc.Stroke = Ui.MeterInk(ink);
+    }
+
+    void Frame(object? sender, object e)
+    {
+        double t = Math.Clamp(
+            System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds
+                / MeterMotion.DurationMs,
+            0,
+            1
+        );
+        double eased = 1 - Math.Pow(1 - t, 3);
+        Draw(from + (Value - from) * eased);
+        if (t >= 1)
+            Stop();
+    }
+
+    void Snap()
+    {
+        Stop();
+        Draw(Value);
+    }
+
+    void Stop()
+    {
+        if (!animating)
+            return;
+        animating = false;
+        CompositionTarget.Rendering -= Frame;
+    }
+
+    void Draw(double percent)
+    {
+        displayed = percent;
+        if (percent <= 0)
+        {
+            arc.Visibility = Visibility.Collapsed;
+            return;
+        }
+        arc.Visibility = Visibility.Visible;
+        // An arc cannot close on its start point; stop just short of a full circle.
+        double angle = Math.Min(percent, 99.9) * 3.6 * Math.PI / 180;
+        segment.Point = new Point(
+            center + radius * Math.Sin(angle),
+            center - radius * Math.Cos(angle)
+        );
+        segment.IsLargeArc = percent > 50;
+    }
+}
