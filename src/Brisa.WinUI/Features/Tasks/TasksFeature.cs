@@ -636,10 +636,25 @@ internal sealed class TasksFeature(
             if (visible.Length == 0)
             {
                 empty ??= Ui.Text("", 12, Ui.MutedColor);
+                // Name what is actually empty: a search, a filter, or the active list when every
+                // task is archived ("Todas" shows the tasks that are not archived).
                 empty.Text =
                     settings.Tasks.Count == 0 ? "Sin tareas. Escribe una arriba y pulsa Intro."
-                    : taskFilter == 3 ? "No hay tareas archivadas que coincidan."
-                    : "No hay tareas que coincidan con este filtro.";
+                    : taskSearch.Length > 0
+                        ? (
+                            taskFilter == 3
+                                ? "No hay tareas archivadas que coincidan con la búsqueda."
+                                : "No hay tareas que coincidan con la búsqueda."
+                        )
+                    : taskFilter switch
+                    {
+                        1 => "No hay tareas pendientes.",
+                        2 => "No hay tareas completadas.",
+                        3 => "No hay tareas archivadas.",
+                        _ => settings.Tasks.All(t => t.Archived)
+                            ? "Todas las tareas están archivadas. Puedes verlas en Archivadas."
+                            : "Sin tareas.",
+                    };
                 list.Children.Add(empty);
             }
             if (
