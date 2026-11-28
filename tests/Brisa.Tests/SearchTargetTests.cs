@@ -5,7 +5,7 @@ namespace Brisa.Tests;
 
 public sealed class SearchTargetTests
 {
-    static string Expand(string text) => text.Replace("%USERPROFILE%", @"C:\Users\Ana");
+    static string Expand(string text) => text.Replace("%USERPROFILE%", @"C:\Profiles\Ana");
 
     [Theory]
     [InlineData("")]
@@ -16,7 +16,7 @@ public sealed class SearchTargetTests
 
     [Theory]
     [InlineData(@"C:\Users", @"C:\Users")]
-    [InlineData("C:/Users/Ana", @"C:\Users\Ana")]
+    [InlineData("C:/Profiles/Ana", @"C:\Profiles\Ana")]
     [InlineData("D:", @"D:\")]
     [InlineData(@"\\server\share\docs", @"\\server\share\docs")]
     [InlineData("\"C:\\Program Files\"", @"C:\Program Files")]
@@ -30,7 +30,7 @@ public sealed class SearchTargetTests
     [Fact]
     public void Environment_variables_are_expanded_into_a_path() =>
         Assert.Equal(
-            new SearchTarget(SearchTargetKind.Path, @"C:\Users\Ana\Downloads"),
+            new SearchTarget(SearchTargetKind.Path, @"C:\Profiles\Ana\Downloads"),
             SearchTarget.Classify(@"%USERPROFILE%\Downloads", Expand)
         );
 

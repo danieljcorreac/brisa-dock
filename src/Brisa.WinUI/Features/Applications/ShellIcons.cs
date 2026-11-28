@@ -27,15 +27,52 @@ internal static partial class ShellIcons
         void GetImage(Size size, uint flags, out nint bitmap);
     }
 
-    static readonly ConcurrentDictionary<string, Task<ShellIcon?>> cache = new(
+    // Process-wide cache without an owning instance; cache lifetimes read this time source.
+    internal static TimeProvider Clock { get; set; } = TimeProvider.System;
+
+    static long origin;
+
+    // Recently used icons stay cached; a target without an icon (or whose extraction failed) is
+    // extracted again after five minutes instead of never, or on every rebuild.
+    static readonly RecentCache<string, Task<ShellIcon?>> cache = new(
+        256,
+        TimeSpan.FromMinutes(5),
         StringComparer.OrdinalIgnoreCase
     );
 
+    // Read under the cache lock.
+    static TimeSpan Now
+    {
+        get
+        {
+            if (origin == 0)
+                origin = Clock.GetTimestamp();
+            return Clock.GetElapsedTime(origin);
+        }
+    }
+
     public static Task<ShellIcon?> Read(string target)
     {
-        if (cache.Count > 256)
-            cache.Clear();
-        return cache.GetOrAdd(target, path => ShellWorker.Run(() => Extract(path)));
+        Task<ShellIcon?> task;
+        lock (cache)
+        {
+            if (cache.TryGet(target, Now, out var cached))
+                return cached;
+            task = ShellWorker.Run(() => Extract(target));
+            cache.Set(target, task, Now);
+        }
+        _ = task.ContinueWith(
+            done =>
+            {
+                if (done.IsFaulted || done.IsCanceled || done.Result == null)
+                    lock (cache)
+                        cache.MarkFailed(target, done, Now);
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default
+        );
+        return task;
     }
 
     static ShellIcon? Extract(string target)

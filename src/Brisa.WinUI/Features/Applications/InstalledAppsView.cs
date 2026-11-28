@@ -361,7 +361,12 @@ internal sealed partial class AppLibraryFeature
             return;
         try
         {
-            var apps = await Task.Run(DesktopWindows.Read);
+            // The dock already keeps the running set while the applications tile is shown;
+            // enumerate the windows only when it is not.
+            var apps = work.IsWidgetActive(WidgetIds.Apps)
+                ? getRunningApps()
+                : await Task.Run(DesktopWindows.Read);
+            string resolved = await ShellWorker.Run(() => ShortcutIdentity.Resolve(app.Target));
             if (
                 work.Closing
                 || request != shortcutRequest
@@ -369,7 +374,7 @@ internal sealed partial class AppLibraryFeature
                 || !panels.IsPageVisible(PageIds.ShortcutEditor)
             )
                 return;
-            available = RunningApps.ForTarget(ShortcutIdentity.Resolve(app.Target), apps);
+            available = RunningApps.ForTarget(resolved, apps);
             windowStatus.Text =
                 available == null
                     ? "Sin ventanas abiertas"

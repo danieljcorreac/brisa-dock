@@ -100,6 +100,7 @@ public sealed partial class MainWindow : Window
             DesktopWindows.Clock =
             SteamApplications.Clock =
             InstalledApplications.Clock =
+            ShellIcons.Clock =
                 clock;
         widgets = new(clock: clock);
         InitializeComponent();
@@ -666,6 +667,11 @@ public sealed partial class MainWindow : Window
                     );
         });
 
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<
+        ShellIcon,
+        Microsoft.UI.Xaml.Media.Imaging.WriteableBitmap
+    > iconImages = new();
+
     async Task LoadIconAsync(Grid holder, string target, double? size = null)
     {
         try
@@ -673,18 +679,24 @@ public sealed partial class MainWindow : Window
             var icon = await ShellIcons.Read(target);
             if (icon == null || closing)
                 return;
-            var image = new Microsoft.UI.Xaml.Media.Imaging.WriteableBitmap(
-                icon.Width,
-                icon.Height
-            );
-            using (
-                var stream =
-                    System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsStream(
-                        image.PixelBuffer
-                    )
-            )
-                stream.Write(icon.Pixels);
-            image.Invalidate();
+            // One bitmap per extracted icon, shared by every tile and size that shows it; it
+            // goes away with the icon when the icon cache drops it.
+            if (!iconImages.TryGetValue(icon, out var image))
+            {
+                image = new Microsoft.UI.Xaml.Media.Imaging.WriteableBitmap(
+                    icon.Width,
+                    icon.Height
+                );
+                using (
+                    var stream =
+                        System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsStream(
+                            image.PixelBuffer
+                        )
+                )
+                    stream.Write(icon.Pixels);
+                image.Invalidate();
+                iconImages.AddOrUpdate(icon, image);
+            }
             holder.Children.Clear();
             holder.Children.Add(
                 new Image

@@ -291,10 +291,13 @@ public sealed partial class MainWindow
             {
                 var collection = settings.AppGroups.First(g => "group:" + g.Id == entry);
                 apps.Children.Add(GroupTile(collection));
+                // Resolve each member once (it may read a shortcut file), not once per app.
+                var members = GroupMembers(collection)
+                    .Select(m => ShortcutIdentity.Resolve(m.Target))
+                    .ToArray();
                 foreach (
                     var match in runningApps.Where(a =>
-                        GroupMembers(collection)
-                            .Any(m => RunningApps.Matches(ShortcutIdentity.Resolve(m.Target), a))
+                        members.Any(target => RunningApps.Matches(target, a))
                     )
                 )
                     represented.Add(match.Key);

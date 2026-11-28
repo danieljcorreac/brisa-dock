@@ -81,23 +81,44 @@ public sealed partial class MainWindow
         frame.Children.Add(preview);
         var indicator = new Border
         {
-            Height = 3,
+            Height = 4,
             Width = 5,
             CornerRadius = new CornerRadius(2),
-            Background = Ui.Brush(GroupColor(group.Accent)),
+            Background = Ui.MeterInk(GroupColor(group.Accent)),
             VerticalAlignment = VerticalAlignment.Bottom,
             HorizontalAlignment = HorizontalAlignment.Center,
+            Visibility = Visibility.Collapsed,
         };
         frame.Children.Add(indicator);
+        // The members' windows are worked out once per running set, not every second.
+        IReadOnlyList<RunningApp>? observed = null;
+        HashSet<long> windows = [];
+        double shownWidth = 5;
         appIndicators.Add(foreground =>
         {
-            var windows = runningApps
-                .Where(a => identities.Any(target => RunningApps.Matches(target, a)))
-                .SelectMany(a => a.Windows)
-                .ToArray();
-            indicator.Visibility = windows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-            indicator.Width = windows.Any(w => w.Handle == foreground.ToInt64()) ? 16 : 5;
+            if (!ReferenceEquals(observed, runningApps))
+            {
+                observed = runningApps;
+                windows = runningApps
+                    .Where(a => identities.Any(target => RunningApps.Matches(target, a)))
+                    .SelectMany(a => a.Windows)
+                    .Select(w => w.Handle)
+                    .ToHashSet();
+                var visibility = windows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+                if (indicator.Visibility != visibility)
+                    indicator.Visibility = visibility;
+            }
+            double width = windows.Contains(foreground.ToInt64()) ? 16 : 5;
+            if (width == shownWidth)
+                return;
+            shownWidth = width;
+            if (indicator.IsLoaded)
+                Ui.Animate(indicator, "Width", width, 120);
+            else
+                indicator.Width = width;
         });
+        // Show the running state with the new tile rather than on the next tick.
+        appIndicators[^1](DesktopWindows.Foreground);
         var tile = Tile(
             frame,
             $"Grupo {group.Name} \u00b7 {members.Length} accesos",
