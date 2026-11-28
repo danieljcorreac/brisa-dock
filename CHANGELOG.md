@@ -13,6 +13,9 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - Closing one window from the window previews panel no longer closes the whole panel while the application still has other windows: refreshing the dock's application tiles no longer takes focus from the open panel.
 - The timer and focus countdowns round the remaining time up to whole seconds, so they reach 00:00 when the time is up instead of showing 00:00 "En marcha" for about a second first.
 - An empty task list says what is empty: every task archived under "Todas", no pending, completed or archived tasks, or no match for the search, instead of "No hay tareas que coincidan con este filtro." with no filter applied.
+- The AI limits tile hides its "5 h / Semana / Fable" column headers while neither provider has a reading, so a disconnected or unconfigured state shows only its status lines.
+- In the Claude panel, the highlighted "Configurar puente" step is announced as "Siguiente paso: configurar puente de Claude Code", so screen readers no longer hear two buttons with the same name.
+- When the bundled bridge is missing, the Claude Code setup page disables "Copiar configuración" and explains that the configuration would not work until Brisa is reinstalled.
 
 ## [0.19.0] - 2026-11-28
 

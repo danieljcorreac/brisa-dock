@@ -78,6 +78,9 @@ public sealed partial class MainWindow
                 new(QuotaWindows.Week, 100, now.AddDays(3), 10080),
             ]
         );
+        // The connected sample stands for a connected Codex, so its panel offers the same
+        // actions a real connection does. Review fixtures never query a provider.
+        settings.CodexEnabled = true;
         var options = LaunchOptions.Current;
         if (options.Has("--review-docs"))
         {
@@ -118,12 +121,15 @@ public sealed partial class MainWindow
             settings.Notes = [new("demo-note", "Ideas, notas y pequeños recordatorios.", now)];
             ApplyPreferences();
         }
+        // A failed check keeps the previous reading with its own time, as the providers do: the
+        // kept reading is older than the check that failed.
         if (options.Has("--review-usage-error"))
             usageFeature[WidgetIds.Claude] = usageFeature[WidgetIds.Claude] with
             {
                 State = ConnectionState.Error,
                 Message =
                     "Fallo de conexión simulado. Se conserva la última lectura, sin actualizar.",
+                UpdatedAt = now.AddMinutes(-12),
             };
         if (options.Has("--review-usage-expired"))
             usageFeature[WidgetIds.Claude] = usageFeature[WidgetIds.Claude] with

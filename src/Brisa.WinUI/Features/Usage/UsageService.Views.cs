@@ -416,12 +416,14 @@ internal sealed partial class UsageService
             {
                 UsageNotice.CodeBridgeMissing
                     when id == WidgetIds.Claude && settings.ClaudeSource == ClaudeSource.Code =>
-                    Ui.Button(
-                        "Configurar puente",
-                        "Configurar puente de Claude Code",
-                        ShowClaudeSetup,
-                        true
-                    ),
+                // Named as the next step: the options below keep their own button with the
+                // plain name.
+                Ui.Button(
+                    "Configurar puente",
+                    "Siguiente paso: configurar puente de Claude Code",
+                    ShowClaudeSetup,
+                    true
+                ),
                 UsageNotice.CodexExecutableMissing when id == WidgetIds.Chatgpt => Ui.ButtonAsync(
                     "Elegir codex.exe…",
                     "Elegir ejecutable de Codex",
