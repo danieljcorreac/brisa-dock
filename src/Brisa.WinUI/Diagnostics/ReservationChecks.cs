@@ -98,6 +98,7 @@ internal sealed partial class StartupDiagnostics
         }
         catch (Exception e)
         {
+            // Deliberate catch-all: any failure becomes the check report.
             error = new { Type = e.GetType().Name, e.Message };
         }
         finally

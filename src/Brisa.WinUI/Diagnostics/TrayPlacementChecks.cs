@@ -122,6 +122,7 @@ internal sealed partial class StartupDiagnostics
         }
         catch (Exception error)
         {
+            // Deliberate catch-all: any failure becomes the check report.
             File.WriteAllText(
                 Path.Combine(AppContext.BaseDirectory, "brisa-tray-placement-check.json"),
                 JsonSerializer.Serialize(

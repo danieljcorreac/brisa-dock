@@ -555,7 +555,13 @@ internal sealed class SetupWindow : Form
             if (target == Path.GetPathRoot(target))
                 throw new ArgumentException();
         }
-        catch
+        catch (Exception e)
+            when (e
+                    is ArgumentException
+                        or NotSupportedException
+                        or IOException
+                        or System.Security.SecurityException
+            )
         {
             SetStatus("Elige una carpeta propia para instalar Brisa.", true);
             return;

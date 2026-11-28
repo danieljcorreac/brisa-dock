@@ -121,6 +121,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
             }
             catch (Exception e)
             {
+                // Deliberate catch-all: any failure becomes the check report.
                 report = new { Passed = false, Error = e.Message };
             }
             File.WriteAllText(
@@ -149,6 +150,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
             }
             catch (Exception e)
             {
+                // Deliberate catch-all: any failure becomes the check report.
                 report = new { Passed = false, Error = e.ToString() };
             }
             File.WriteAllText(
@@ -215,6 +217,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
             }
             catch (Exception e)
             {
+                // Deliberate catch-all: any failure becomes the check report.
                 File.WriteAllText(
                     Path.Combine(AppContext.BaseDirectory, "brisa-apps-check.json"),
                     System.Text.Json.JsonSerializer.Serialize(new { Error = e.ToString() })
@@ -264,6 +267,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
             }
             catch (Exception e)
             {
+                // Deliberate catch-all: any failure becomes the check report.
                 File.WriteAllText(
                     Path.Combine(AppContext.BaseDirectory, "brisa-recents-check.json"),
                     System.Text.Json.JsonSerializer.Serialize(new { Error = e.ToString() })
@@ -304,6 +308,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
             }
             catch (Exception e)
             {
+                // Deliberate catch-all: any failure becomes the check report.
                 File.WriteAllText(
                     Path.Combine(AppContext.BaseDirectory, "brisa-audio-check.json"),
                     System.Text.Json.JsonSerializer.Serialize(new { Error = e.ToString() })
@@ -383,6 +388,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
         }
         catch (Exception e)
         {
+            // Deliberate catch-all: any failure becomes the check report.
             File.WriteAllText(
                 Path.Combine(AppContext.BaseDirectory, "brisa-recovery-check.json"),
                 System.Text.Json.JsonSerializer.Serialize(new { Error = e.Message })
@@ -438,6 +444,7 @@ internal sealed partial class StartupDiagnostics(Action exit)
         }
         catch (Exception e)
         {
+            // Deliberate catch-all: any failure becomes the check report.
             File.WriteAllText(
                 Path.Combine(AppContext.BaseDirectory, "brisa-notification-check.json"),
                 System.Text.Json.JsonSerializer.Serialize(new { Error = e.Message })

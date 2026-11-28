@@ -25,6 +25,7 @@ internal static class Program
             }
             catch
             {
+                // Deliberate catch-all: any validation failure is reported as a failed check.
                 return 1;
             }
         }
@@ -44,6 +45,7 @@ internal static class Program
             }
             catch (Exception error)
             {
+                // Deliberate catch-all: any failure becomes the check report.
                 File.WriteAllText(
                     report,
                     System.Text.Json.JsonSerializer.Serialize(

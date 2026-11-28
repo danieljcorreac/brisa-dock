@@ -192,6 +192,7 @@ public sealed class GitHubUpdates : IDisposable
         }
         catch
         {
+            // Deliberate catch-all: remove the half-extracted directory on any failure, then rethrow.
             // This unique directory was created above and contains no existing user data.
             try
             {

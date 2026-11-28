@@ -44,6 +44,7 @@ internal static class ShellWorker
                 }
                 catch (Exception e)
                 {
+                    // Deliberate catch-all: the exception is delivered to the awaiting caller.
                     completion.SetException(e);
                 }
             })
