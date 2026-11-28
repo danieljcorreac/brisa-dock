@@ -4,7 +4,8 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
-No additional changes recorded.
+### Fixed
+- The Claude Code bridge setup page shows the quotes inside the bridge command as `\"` instead of `"`, and keeps accented letters in the paths as written; the copied configuration is still valid JSON.
 
 ## [0.19.1] - 2026-11-28
 
