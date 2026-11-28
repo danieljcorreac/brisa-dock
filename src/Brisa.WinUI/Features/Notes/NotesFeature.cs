@@ -168,7 +168,7 @@ internal sealed class NotesFeature(
                         selectedNoteId = null;
                         preferences.Save();
                         ShowNotes();
-                        work.Refresh();
+                        work.RefreshWidget(WidgetIds.Notes);
                     }
                 )
             );

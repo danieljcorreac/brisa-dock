@@ -138,7 +138,7 @@ internal sealed class WeatherFeature : IDockWidget
         }
         if (work.Lifetime.IsCancellationRequested)
             return;
-        work.Refresh();
+        work.RefreshWidget(WidgetIds.Weather);
         panels.RefreshLivePage(PageIds.Weather);
     }
 
@@ -182,7 +182,7 @@ internal sealed class WeatherFeature : IDockWidget
                     weather = null;
                     weatherError = null;
                     preferences.Save();
-                    work.Refresh();
+                    work.RefreshWidget(WidgetIds.Weather);
                     OpenPanel();
                 }));
         }

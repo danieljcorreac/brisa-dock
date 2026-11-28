@@ -60,6 +60,13 @@ internal sealed class TasksFeature(
             preferences.Save();
     }
 
+    // Task changes appear in the tasks tile and the live tasks page only.
+    void RefreshTasks()
+    {
+        work.RefreshWidget(WidgetIds.Tasks);
+        panels.RefreshLivePage(PageIds.Tasks);
+    }
+
     public void ShowTasks()
     {
         // The editor replaces the list page; coming back rebuilds it, so restore the saved
@@ -158,7 +165,7 @@ internal sealed class TasksFeature(
             taskFilter = 0;
             taskSearch = "";
             preferences.Save();
-            work.Refresh();
+            RefreshTasks();
             resetForm?.Invoke();
         }
         input.KeyDown += (_, e) =>
@@ -253,7 +260,7 @@ internal sealed class TasksFeature(
                 if (i >= 0)
                     settings.Tasks[i] = settings.Tasks[i] with { Done = check.IsChecked == true };
                 preferences.Save();
-                work.Refresh();
+                RefreshTasks();
             }
             check.Checked += (_, _) => Update();
             check.Unchecked += (_, _) => Update();
@@ -271,7 +278,7 @@ internal sealed class TasksFeature(
                             ReminderSent = false,
                         };
                     preferences.Save();
-                    work.Refresh();
+                    RefreshTasks();
                 };
                 menu.Items.Add(entry);
             }
@@ -288,7 +295,7 @@ internal sealed class TasksFeature(
                     if (i >= 0)
                         settings.Tasks[i] = settings.Tasks[i] with { Archived = false };
                     preferences.Save();
-                    work.Refresh();
+                    RefreshTasks();
                 })
                 : Ui.Button("Editar tarea y recordatorio", "Editar " + item.Text, () =>
                     OpenEditor(item.Id)
@@ -450,7 +457,7 @@ internal sealed class TasksFeature(
             {
                 settings.Tasks = TaskEditing.ArchiveCompleted(settings.Tasks);
                 preferences.Save();
-                work.Refresh();
+                RefreshTasks();
             }
         );
         body.Children.Add(archive);
@@ -617,7 +624,7 @@ internal sealed class TasksFeature(
                             clock.GetLocalNow()
                         );
                         preferences.Save();
-                        work.Refresh();
+                        RefreshTasks();
                         ShowTasks();
                     }
                     catch (ArgumentException e)

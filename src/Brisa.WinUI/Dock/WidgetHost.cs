@@ -67,6 +67,12 @@ public sealed partial class MainWindow
 
     void IDockWork.Refresh() => Tick();
 
+    void IDockWork.RefreshWidget(string id)
+    {
+        if (!closing)
+            widgets.Refresh(id);
+    }
+
     void IDockPanels.SetLivePanelUpdate(Action? update) => livePanelUpdate = update;
 
     void IDockPanels.ShowLivePage(LiveDockPage page) => ShowLivePage(page);

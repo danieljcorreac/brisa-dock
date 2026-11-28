@@ -40,7 +40,15 @@ internal interface IDockNotifications
 internal interface IDockWork
 {
     void RebuildDock();
+
+    /// <summary>Runs the whole dock tick now: every tile, live panel and periodic callback.</summary>
     void Refresh();
+
+    /// <summary>
+    /// Refreshes only widget <paramref name="id"/>'s tile now, if it is on the dock. Prefer it
+    /// when a feature changed data that only its own tile shows.
+    /// </summary>
+    void RefreshWidget(string id);
     bool IsWidgetActive(string id);
     void RunBackground(string key, Func<CancellationToken, Task> work);
     CancellationToken Lifetime { get; }
