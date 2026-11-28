@@ -129,7 +129,7 @@ public sealed partial class MainWindow : Window
         // Only IResidentFeature implementations are created here: reminders, session checkpoints
         // and quota readings work without tiles. Other features are created on first use.
         tasksFeature = new(this, this, this, this, this, clock);
-        sessions = new(this, this, this, this, clock, PersistSessionCheckpoint);
+        sessions = new(this, this, this, this, this, clock, PersistSessionCheckpoint);
         sessions.Restore();
         calendarFeature = new(this, this, this, this, this, clock);
         usageFeature = new(this, this, this, this, this, this, store.DirectoryPath, clock);

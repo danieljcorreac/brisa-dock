@@ -9,10 +9,11 @@ namespace Brisa.WinUI;
 
 using static Brisa.WinUI.MetricTiles;
 
-internal sealed class SessionFeature(
+internal sealed partial class SessionFeature(
     IDockSettings preferences,
     IDockPanels panels,
     IDockNotifications notifications,
+    IDockWork work,
     IDockTiles tiles,
     TimeProvider time,
     Action<bool, bool> persist
@@ -23,7 +24,10 @@ internal sealed class SessionFeature(
     public void Restore()
     {
         countdown.Set(
-            TimeSpan.FromSeconds(settings.TimerRemainingSeconds ?? settings.TimerSeconds)
+            SessionCheckpointPolicy.RestoredTimer(
+                settings.TimerRemainingSeconds,
+                settings.TimerSeconds
+            )
         );
         focusSession = new(settings.Focus);
         focusSession.Restore(settings.FocusState);
@@ -135,7 +139,7 @@ internal sealed class SessionFeature(
                 SaveSessionState();
                 Update();
             }));
-        var work = new NumberBox
+        var workMinutes = new NumberBox
         {
             Header = "Concentraci\u00f3n (min)",
             Value = settings.Focus.WorkMinutes,
@@ -173,7 +177,7 @@ internal sealed class SessionFeature(
             IsOn = settings.Focus.AutoAdvance,
         };
         var options = Ui.Stack(10);
-        options.Children.Add(work);
+        options.Children.Add(workMinutes);
         options.Children.Add(shortBreak);
         options.Children.Add(longBreak);
         options.Children.Add(rounds);
@@ -184,7 +188,7 @@ internal sealed class SessionFeature(
                 int Number(double value, int fallback) =>
                     double.IsFinite(value) ? (int)value : fallback;
                 settings.Focus = new FocusOptions(
-                    Number(work.Value, 25),
+                    Number(workMinutes.Value, 25),
                     Number(shortBreak.Value, 5),
                     Number(longBreak.Value, 15),
                     Number(rounds.Value, 4),
@@ -192,7 +196,7 @@ internal sealed class SessionFeature(
                 ).Normalize();
                 focusSession.Configure(settings.Focus);
                 SaveSessionState();
-                work.Value = settings.Focus.WorkMinutes;
+                workMinutes.Value = settings.Focus.WorkMinutes;
                 shortBreak.Value = settings.Focus.ShortBreakMinutes;
                 longBreak.Value = settings.Focus.LongBreakMinutes;
                 rounds.Value = settings.Focus.Rounds;
@@ -253,215 +257,26 @@ internal sealed class SessionFeature(
         }
     }
 
-    readonly Countdown countdown = new();
     readonly Stopwatch chronometer = new();
     readonly List<TimeSpan> laps = [];
-    bool timerFinished;
 
     static string DurationText(TimeSpan t) =>
         t.TotalHours >= 1
             ? $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}"
             : $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
 
-    void TickLocalWidgets()
+    /// <summary>
+    /// Writes a compact tile value only when it changed, shrinking the font for text longer than
+    /// five characters ("01:00:00") so it fits the 18 pt face.
+    /// </summary>
+    static void SetTileValue(TextBlock value, string text)
     {
-        if (countdown.CompleteIfDue(time.GetLocalNow()))
-        {
-            timerFinished = true;
-            SaveSessionState();
-            if (settings.TimerSound && !notifications.QuietNow)
-                DesktopUtilities.TimerAlert();
-        }
-    }
-
-    public void ShowTimer()
-    {
-        var body = Ui.Stack(12);
-        var display = Ui.Stack(10);
-        display.HorizontalAlignment = HorizontalAlignment.Stretch;
-        var timerCounter = Ui.Text(
-            DurationText(countdown.Remaining(time.GetLocalNow())),
-            46,
-            bold: true
-        );
-        timerCounter.HorizontalAlignment = HorizontalAlignment.Center;
-        display.Children.Add(timerCounter);
-        var timerStatus = Ui.Text(
-            timerFinished ? "Tiempo terminado"
-                : countdown.Running ? "En marcha"
-                : "En pausa · listo para continuar",
-            12,
-            Ui.MutedColor
-        );
-        timerStatus.HorizontalAlignment = HorizontalAlignment.Center;
-        display.Children.Add(timerStatus);
-        var timerProgress = new QuotaMeter(
-            Math.Clamp(
-                100
-                    - countdown.Remaining(time.GetLocalNow()).TotalSeconds
-                        / settings.TimerSeconds
-                        * 100,
-                0,
-                100
-            ),
-            5,
-            Ui.Palette.ProductivityProgress
-        );
-        display.Children.Add(timerProgress);
-        body.Children.Add(Ui.Card(display));
-        var controls = new Grid { ColumnSpacing = 8 };
-        controls.ColumnDefinitions.Add(new());
-        controls.ColumnDefinitions.Add(new());
-        var timerToggle = Ui.Button(
-            countdown.Running ? "Pausar" : "Iniciar",
-            "Iniciar o pausar temporizador",
-            () =>
-            {
-                var now = time.GetLocalNow();
-                if (countdown.Running)
-                    countdown.Pause(now);
-                else
-                {
-                    if (countdown.Remaining(now) <= TimeSpan.Zero)
-                        countdown.Set(TimeSpan.FromSeconds(settings.TimerSeconds));
-                    countdown.Start(now);
-                    timerFinished = false;
-                }
-                SaveSessionState();
-            },
-            true
-        );
-        controls.Children.Add(timerToggle);
-        timerToggle.Click += (_, _) => Refresh();
-        var restart = Ui.Button("Reiniciar", "Reiniciar temporizador", () =>
-        {
-            countdown.Set(TimeSpan.FromSeconds(settings.TimerSeconds));
-            timerFinished = false;
-            SaveSessionState();
-            Refresh();
-        });
-        Grid.SetColumn(restart, 1);
-        controls.Children.Add(restart);
-        body.Children.Add(controls);
-        var fields = new Grid { ColumnSpacing = 8 };
-        for (int i = 0; i < 3; i++)
-            fields.ColumnDefinitions.Add(new());
-        NumberBox Input(string title, int value, int max, int column)
-        {
-            var box = new NumberBox
-            {
-                Header = title,
-                Value = value,
-                Minimum = 0,
-                Maximum = max,
-                SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
-                SmallChange = 1,
-            };
-            Grid.SetColumn(box, column);
-            fields.Children.Add(box);
-            return box;
-        }
-        var hours = Input("Horas", settings.TimerSeconds / 3600, 99, 0);
-        var minutes = Input("Minutos", settings.TimerSeconds % 3600 / 60, 59, 1);
-        var seconds = Input("Segundos", settings.TimerSeconds % 60, 59, 2);
-        body.Children.Add(fields);
-        body.Children.Add(Ui.Button("Usar esta duración", "Aplicar duración", () =>
-            {
-                double total = hours.Value * 3600 + minutes.Value * 60 + seconds.Value;
-                if (!double.IsFinite(total) || total < 1)
-                    return;
-                settings.TimerSeconds = (int)Math.Clamp(total, 1, 359999);
-                countdown.Set(TimeSpan.FromSeconds(settings.TimerSeconds));
-                timerFinished = false;
-                SaveSessionState();
-                RestoreInputValues();
-                Refresh();
-            }));
-        var presets = new Grid { ColumnSpacing = 6, RowSpacing = 6 };
-        presets.ColumnDefinitions.Add(new());
-        presets.ColumnDefinitions.Add(new());
-        void BuildPresets()
-        {
-            presets.Children.Clear();
-            presets.RowDefinitions.Clear();
-            int presetIndex = 0;
-            foreach (int preset in settings.TimerPresets)
-            {
-                if (presetIndex % 2 == 0)
-                    presets.RowDefinitions.Add(new() { Height = GridLength.Auto });
-                var favorite = Ui.Button(
-                    DurationText(TimeSpan.FromSeconds(preset)),
-                    "Duración " + preset + " segundos",
-                    () =>
-                    {
-                        settings.TimerSeconds = preset;
-                        countdown.Set(TimeSpan.FromSeconds(preset));
-                        timerFinished = false;
-                        SaveSessionState();
-                        RestoreInputValues();
-                        Refresh();
-                    }
-                );
-                Grid.SetRow(favorite, presetIndex / 2);
-                Grid.SetColumn(favorite, presetIndex % 2);
-                presets.Children.Add(favorite);
-                presetIndex++;
-            }
-        }
-        BuildPresets();
-        body.Children.Add(presets);
-        body.Children.Add(
-            Ui.Button("Guardar duración como favorita", "Guardar duración favorita", () =>
-            {
-                settings.TimerPresets = settings
-                    .TimerPresets.Where(v => v != settings.TimerSeconds)
-                    .Append(settings.TimerSeconds)
-                    .TakeLast(8)
-                    .ToList();
-                preferences.Save();
-                RestoreInputValues();
-                BuildPresets();
-                Refresh();
-            })
-        );
-        var sound = new ToggleSwitch { Header = "Sonido al terminar", IsOn = settings.TimerSound };
-        sound.Toggled += (_, _) =>
-        {
-            settings.TimerSound = sound.IsOn;
-            preferences.Save();
-        };
-        body.Children.Add(sound);
-        panels.ShowLivePage(new(PageIds.Timer, "A tu ritmo", "TEMPORIZADOR", body, Refresh));
-
-        void RestoreInputValues()
-        {
-            hours.Value = settings.TimerSeconds / 3600;
-            minutes.Value = settings.TimerSeconds % 3600 / 60;
-            seconds.Value = settings.TimerSeconds % 60;
-        }
-
-        void Refresh()
-        {
-            var remaining = countdown.Remaining(time.GetLocalNow());
-            SetText(timerCounter, DurationText(remaining));
-            timerProgress.Set(
-                Math.Clamp(100 - remaining.TotalSeconds / settings.TimerSeconds * 100, 0, 100),
-                Ui.Palette.ProductivityProgress
-            );
-            SetText(
-                timerStatus,
-                timerFinished ? "Tiempo terminado"
-                    : countdown.Running ? "En marcha"
-                    : "En pausa · listo para continuar"
-            );
-            if (timerToggle.Content is TextBlock label)
-                SetText(
-                    label,
-                    countdown.Running ? "Pausar"
-                        : timerFinished ? "Volver a iniciar"
-                        : "Iniciar"
-                );
-        }
+        if (value.Text == text)
+            return;
+        value.Text = text;
+        double size = TileTextFit.FontSize(text);
+        if (value.FontSize != size)
+            value.FontSize = size;
     }
 
     static void SetText(TextBlock label, string value)
@@ -542,21 +357,6 @@ internal sealed class SessionFeature(
                 lap.IsEnabled = chronometer.IsRunning;
         }
     }
-
-    public (FrameworkElement, Action?) BuildTimerTile(Action open) =>
-        BuildMetricTile(
-            tiles,
-            Definition(WidgetIds.Timer),
-            open,
-            MetricShape.Plain,
-            (value, caption, _, _, _) =>
-            {
-                value.Text = timerFinished
-                    ? "Listo ✓"
-                    : DurationText(countdown.Remaining(time.GetLocalNow()));
-                caption.Text = countdown.Running ? "EN MARCHA" : "TEMPORIZADOR";
-            }
-        );
 
     public (FrameworkElement, Action?) BuildStopwatchTile(Action open) =>
         BuildMetricTile(

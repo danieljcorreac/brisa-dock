@@ -354,6 +354,35 @@ internal static partial class Ui
     /// <summary>A text-role brush that follows high contrast, for foregrounds changed at runtime.</summary>
     public static SolidColorBrush TextBrush(string color) => Adaptive(color, ContrastRole.Text);
 
+    /// <summary>
+    /// One short scale pulse (1 → <paramref name="to"/> → 1, about 220 ms) to mark a completion.
+    /// Never loops; nothing under reduced motion or before the element is loaded.
+    /// </summary>
+    public static void Pulse(FrameworkElement element, double to = 1.03)
+    {
+        if (ReducedMotion || !element.IsLoaded)
+            return;
+        var scale = new ScaleTransform();
+        element.RenderTransformOrigin = new Windows.Foundation.Point(.5, .5);
+        element.RenderTransform = scale;
+        var storyboard = new Storyboard();
+        foreach (var axis in new[] { "ScaleX", "ScaleY" })
+        {
+            var animation = new DoubleAnimation
+            {
+                From = 1,
+                To = to,
+                Duration = new Duration(TimeSpan.FromMilliseconds(110)),
+                AutoReverse = true,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            };
+            Storyboard.SetTarget(animation, scale);
+            Storyboard.SetTargetProperty(animation, axis);
+            storyboard.Children.Add(animation);
+        }
+        storyboard.Begin();
+    }
+
     public static void Enter(FrameworkElement element, double fromY = 7)
     {
         if (ReducedMotion)

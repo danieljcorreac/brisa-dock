@@ -109,6 +109,9 @@ public sealed class FocusSession
     }
 }
 
+/// <summary>Timer widget options stored through <see cref="DockSettings.SetWidgetOptions{T}"/>.</summary>
+public sealed record TimerOptions(bool PresetStarts = false);
+
 public record NoteItem(string Id, string Text, DateTimeOffset UpdatedAt, bool Archived = false);
 
 public static class AlertPolicy
