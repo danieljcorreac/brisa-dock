@@ -1,7 +1,6 @@
 using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Brisa.WinUI;
 
@@ -116,24 +115,9 @@ internal sealed partial class SessionFeature
             Height = 190,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        face.Children.Add(
-            new Microsoft.UI.Xaml.Shapes.Ellipse
-            {
-                Width = 186,
-                Height = 186,
-                Stroke = Ui.MeterTrack(Ui.Palette.ProductivityProgress),
-                StrokeThickness = 4,
-                Opacity = Ui.HighContrast ? 1 : .16,
-            }
-        );
-        var focusRing = new ProgressRing
-        {
-            Width = 186,
-            Height = 186,
-            IsIndeterminate = false,
-            Value = 0,
-            Foreground = Ui.MeterInk(FocusInk),
-        };
+        // A refined ring with its own track; it shows the exact progress, snaps on per-second
+        // updates and eases only when the phase changes.
+        var focusRing = new MeterRing(186, 7, FocusInk);
         face.Children.Add(focusRing);
         var inside = Ui.Stack(2);
         inside.HorizontalAlignment = HorizontalAlignment.Center;
@@ -322,7 +306,6 @@ internal sealed partial class SessionFeature
         );
 
         FocusPhase? shownPhase = null;
-        Storyboard? ringMotion = null;
         void Update()
         {
             var now = time.GetLocalNow();
@@ -337,7 +320,6 @@ internal sealed partial class SessionFeature
             {
                 shownPhase = focusSession.Phase;
                 SetText(phase, FocusLabel);
-                focusRing.Foreground = Ui.MeterInk(FocusInk);
             }
             SetText(round, FocusRoundText);
             if (phaseChanged && !Ui.ReducedMotion && focusRing.IsLoaded)
@@ -346,29 +328,12 @@ internal sealed partial class SessionFeature
                 // value, and pulse once when the phase ended by itself.
                 Ui.Crossfade(phase, 150);
                 Ui.Crossfade(focusRing, 150);
-                ringMotion?.Stop();
-                var ease = new DoubleAnimation
-                {
-                    From = focusRing.Value,
-                    To = progress,
-                    Duration = new Duration(TimeSpan.FromMilliseconds(220)),
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                    EnableDependentAnimation = true,
-                };
-                Storyboard.SetTarget(ease, focusRing);
-                Storyboard.SetTargetProperty(ease, "Value");
-                var motion = new Storyboard();
-                motion.Children.Add(ease);
-                // The base value is already the target; stopping hands control back to it.
-                motion.Completed += (_, _) => motion.Stop();
-                focusRing.Value = progress;
-                ringMotion = motion;
-                motion.Begin();
+                focusRing.SetExact(progress, FocusInk, animate: true);
                 if (focusPhaseCompleted)
                     Ui.Pulse(face);
             }
-            else if (focusRing.Value != progress)
-                focusRing.Value = progress;
+            else
+                focusRing.SetExact(progress, FocusInk);
             focusPhaseCompleted = false;
             string status =
                 (

@@ -24,6 +24,7 @@ internal sealed class MeterRing : Grid
     readonly double radius;
     string? color;
     double displayed;
+    double goal;
     double from;
     long started;
     bool animating;
@@ -81,7 +82,37 @@ internal sealed class MeterRing : Grid
         if (change == MeterChange.None)
             return;
         Value = MeterMotion.Whole(percent);
+        goal = Value;
         if (change == MeterChange.Snap)
+        {
+            Snap();
+            return;
+        }
+        from = displayed;
+        started = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (!animating)
+        {
+            animating = true;
+            CompositionTarget.Rendering += Frame;
+        }
+    }
+
+    /// <summary>
+    /// Shows <paramref name="percent"/> exactly, for large rings whose whole-percent steps would be
+    /// visible jumps. Snaps by default (per-second readings never animate); with
+    /// <paramref name="animate"/> it eases from the displayed value, unless motion is reduced or
+    /// the ring is not loaded.
+    /// </summary>
+    public void SetExact(double percent, string? ink = null, bool animate = false)
+    {
+        if (ink != null)
+            SetInk(ink);
+        double next = double.IsFinite(percent) ? Math.Clamp(percent, 0, 100) : 0;
+        Value = MeterMotion.Whole(next);
+        if (next == goal && !animating)
+            return;
+        goal = next;
+        if (!animate || Ui.ReducedMotion || !IsLoaded)
         {
             Snap();
             return;
@@ -112,7 +143,7 @@ internal sealed class MeterRing : Grid
             1
         );
         double eased = 1 - Math.Pow(1 - t, 3);
-        Draw(from + (Value - from) * eased);
+        Draw(from + (goal - from) * eased);
         if (t >= 1)
             Stop();
     }
@@ -120,7 +151,7 @@ internal sealed class MeterRing : Grid
     void Snap()
     {
         Stop();
-        Draw(Value);
+        Draw(goal);
     }
 
     void Stop()
