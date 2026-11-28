@@ -25,13 +25,46 @@ internal sealed partial class CalendarFeature
                 return;
             var body = Ui.Stack(12);
             body.Children.Add(Ui.Text(file.Name, 18, bold: true));
-            int updates = import.Events.Count(e => settings.Events.Any(c => c.Id == e.Id));
+            var replaced = ICalendar.Replaced(settings.Events, import.Events);
+            int updates = replaced.Count;
             body.Children.Add(
                 Ui.Text(
                     $"{import.Events.Count - updates} eventos nuevos · {updates} actualizaciones\n{import.Omitted} eventos omitidos",
                     14
                 )
             );
+            if (replaced.Count > 0)
+            {
+                // Name what will be overwritten before anything changes.
+                var list = Ui.Stack(4);
+                list.Children.Add(
+                    Ui.Text(
+                        replaced.Count == 1
+                            ? "Se reemplazará este evento con la versión del archivo:"
+                            : $"Se reemplazarán estos {replaced.Count} eventos con la versión del archivo:",
+                        12,
+                        Ui.TextColor,
+                        true
+                    )
+                );
+                foreach (var item in replaced.Take(8))
+                    list.Children.Add(
+                        Ui.Text(
+                            $"{item.Title} · {item.Start.LocalDateTime.ToString("d MMM yyyy", Ui.Spanish)}",
+                            12
+                        )
+                    );
+                if (replaced.Count > 8)
+                    list.Children.Add(Ui.Text($"y {replaced.Count - 8} más", 12, Ui.MutedColor));
+                list.Children.Add(
+                    Ui.Text(
+                        "Podrás deshacer la importación mientras el calendario siga abierto.",
+                        11,
+                        Ui.MutedColor
+                    )
+                );
+                body.Children.Add(Ui.Card(list, 12));
+            }
             body.Children.Add(
                 Ui.Text(
                     "Se admiten eventos individuales, días completos y series diarias, semanales, mensuales o anuales, con excepciones. Se omiten las reglas no compatibles. Los archivos no activan recordatorios nuevos. Importar otra vez el mismo UID actualiza la serie sin duplicarla.",
@@ -50,12 +83,20 @@ internal sealed partial class CalendarFeature
                 {
                     try
                     {
-                        var result = ICalendar.Merge(settings.Events, import.Events);
+                        var change = ICalendar.Apply(settings.Events, import.Events);
                         preferences.Save();
-                        panels.ShowMessage(
-                            "Calendario importado",
-                            $"{result.Added} eventos añadidos y {result.Updated} actualizados. Los eventos existentes conservan su archivo y preferencias de aviso."
+                        lastCalendarReminderCheck = DateTimeOffset.MinValue;
+                        OfferUndo(
+                            $"Importados: {Ui.Count(change.Added.Count, "evento nuevo", "eventos nuevos")} y {Ui.Count(change.Replaced.Count, "actualizado", "actualizados")}.",
+                            "Deshacer importación",
+                            () =>
+                            {
+                                ICalendar.Undo(settings.Events, change);
+                                lastCalendarReminderCheck = DateTimeOffset.MinValue;
+                                preferences.Save();
+                            }
                         );
+                        ShowCalendar();
                     }
                     catch (InvalidDataException e)
                     {

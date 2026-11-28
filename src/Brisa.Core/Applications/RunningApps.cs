@@ -96,6 +96,23 @@ public static class RunningApps
         );
     }
 
+    /// <summary>
+    /// What the dock's application tiles show of a running set: each application's key, launch
+    /// target and window handles, in order. Titles are left out (they change constantly and the
+    /// tiles do not show them), so a rebuild happens only when a tile would change.
+    /// </summary>
+    public static string Signature(IEnumerable<RunningApp> apps) =>
+        string.Join(
+            "|",
+            apps.Select(a =>
+                a.Key
+                + ">"
+                + a.LaunchTarget
+                + ":"
+                + string.Join(",", a.Windows.Select(w => w.Handle))
+            )
+        );
+
     public static RunningApp? ForTarget(string target, IEnumerable<RunningApp> apps)
     {
         var matches = apps.Where(a => Matches(target, a)).ToArray();

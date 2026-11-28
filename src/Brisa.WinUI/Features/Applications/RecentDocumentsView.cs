@@ -22,14 +22,40 @@ internal sealed partial class AppLibraryFeature
         );
         if (window != null && !DesktopWindows.MatchesWindow(window))
             window = null;
-        var result = await Task.Run(() =>
-            RecentDocuments.Read(window == null ? 0 : (nint)window.Handle, shortcut)
-        );
-        if (
-            work.Closing
-            || request != recentRequest
-            || !panels.IsPageVisible(PageIds.RecentDocuments)
-        )
+        bool Current() =>
+            !work.Closing
+            && request == recentRequest
+            && panels.IsPageVisible(PageIds.RecentDocuments);
+        RecentDocumentList result;
+        try
+        {
+            // Same guard as the folder view: Windows' list provider can hang on a dead path.
+            result = await Task.Run(
+                    () => RecentDocuments.Read(window == null ? 0 : (nint)window.Handle, shortcut),
+                    work.Lifetime
+                )
+                .WaitAsync(TimeSpan.FromSeconds(5), work.Lifetime);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception e)
+            when (e is TimeoutException or System.Runtime.InteropServices.COMException)
+        {
+            if (Current())
+                panels.ShowPage(
+                    PageIds.RecentDocuments,
+                    name,
+                    "ARCHIVOS RECIENTES DE WINDOWS",
+                    Ui.Text(
+                        "Windows está tardando demasiado en facilitar los documentos recientes o no los ha podido leer. Vuelve a intentarlo en un momento.",
+                        14
+                    )
+                );
+            return;
+        }
+        if (!Current())
             return;
         var body = Ui.Stack(12);
         body.Children.Add(

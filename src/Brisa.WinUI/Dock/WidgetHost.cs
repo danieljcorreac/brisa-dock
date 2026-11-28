@@ -61,11 +61,19 @@ public sealed partial class MainWindow
     )
         where T : class => PickForPanel(picker, choose);
 
-    void IDockWindow.Launch(string target) => Launch(target);
+    void IDockWindow.Launch(string target) => Launch(target, shortcut: false);
+
+    bool IDockWindow.TryLaunch(string target) => TryLaunch(target);
 
     void IDockPanels.ShowMessage(string title, string message) => ShowMessage(title, message);
 
     void IDockWork.Refresh() => Tick();
+
+    void IDockWork.RefreshWidget(string id)
+    {
+        if (!closing)
+            widgets.Refresh(id);
+    }
 
     void IDockPanels.SetLivePanelUpdate(Action? update) => livePanelUpdate = update;
 
@@ -81,7 +89,7 @@ public sealed partial class MainWindow
     {
         if (closing)
             return;
-        ShowPage(page.Id, page.Title, page.Description, page.Body, page.Wide);
+        ShowPage(page.Id, page.Title, page.Description, page.Body, page.Wide, page.InitialFocus);
         livePanelUpdate = page.Refresh;
         releaseLivePanel = page.Release;
         page.Refresh();
@@ -119,15 +127,16 @@ public sealed partial class MainWindow
     void IDockWork.RebuildDock() => BuildDock();
 
     Button IDockTiles.Tile(UIElement content, string name, Action action, double width) =>
-        Tile(content, name, action, width);
+        Tile(content, name, action, width, DockTileKind.Content);
 
     void IDockPanels.ShowPage(
         string id,
         string title,
         string description,
         UIElement body,
-        bool wide
-    ) => ShowPage(id, title, description, body, wide);
+        bool wide,
+        Control? initialFocus
+    ) => ShowPage(id, title, description, body, wide, initialFocus);
 
     bool IDockPanels.IsPageVisible(string id) => panel?.PageId == id && panel.AppWindow.IsVisible;
 

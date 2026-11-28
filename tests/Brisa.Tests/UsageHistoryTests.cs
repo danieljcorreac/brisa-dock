@@ -73,6 +73,73 @@ public sealed class UsageHistoryTests
         );
     }
 
+    static readonly DateTimeOffset TrendAt = new(2026, 12, 3, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Trend_keeps_the_newest_eighty_points() =>
+        Assert.Equal(
+            20,
+            UsageHistory
+                .Trend(
+                    Enumerable
+                        .Range(0, 100)
+                        .Select(i => new QuotaSample(
+                            "claude",
+                            "weekly",
+                            i,
+                            TrendAt.AddMinutes(i),
+                            null
+                        )),
+                    "claude",
+                    "weekly"
+                )[0][0]
+                .UsedPercent
+        );
+
+    [Fact]
+    public void Trend_splits_when_the_source_changes() =>
+        Assert.Equal(
+            2,
+            UsageHistory
+                .Trend(
+                    [
+                        new("claude", "weekly", 10, TrendAt, null, "A"),
+                        new("claude", "weekly", 20, TrendAt.AddMinutes(1), null, "B"),
+                    ],
+                    "claude",
+                    "weekly"
+                )
+                .Count
+        );
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
+    [InlineData(double.PositiveInfinity)]
+    public void Trend_leaves_out_impossible_percentages(double percent) =>
+        Assert.Empty(
+            UsageHistory.Trend(
+                [new("claude", "weekly", percent, TrendAt, null)],
+                "claude",
+                "weekly"
+            )
+        );
+
+    [Fact]
+    public void Trend_keeps_one_reading_per_time_and_reset() =>
+        Assert.Single(
+            UsageHistory
+                .Trend(
+                    [
+                        new("claude", "weekly", 10, TrendAt, null),
+                        new("claude", "weekly", 10, TrendAt, null),
+                    ],
+                    "claude",
+                    "weekly"
+                )
+                .Single()
+        );
+
     [Fact]
     public void History_avoids_duplicate_unchanged_readings()
     {

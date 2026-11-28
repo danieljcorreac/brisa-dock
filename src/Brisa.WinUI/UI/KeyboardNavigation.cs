@@ -28,7 +28,7 @@ public sealed partial class MainWindow
         Shortcut(
             VirtualKey.C,
             VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift,
-            calendarFeature.ShowCalendar
+            calendarFeature.OpenCalendar
         );
         Shortcut(
             VirtualKey.B,

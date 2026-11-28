@@ -15,6 +15,11 @@ internal static partial class Ui
     private static partial System.Text.RegularExpressions.Regex ContextNamePattern();
 
     public const double DockTileHeight = 64;
+
+    /// <summary>The culture for Spanish UI text: dates, month names and decimal commas.</summary>
+    public static readonly System.Globalization.CultureInfo Spanish =
+        System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+
     public static bool HighContrast { get; set; }
 
     internal static Brisa.Core.DockPalette Palette => new(Light, Midnight, Translucent);
@@ -29,6 +34,8 @@ internal static partial class Ui
         Highlight,
         HighlightText,
         Border,
+        Ink,
+        Track,
     }
 
     static readonly List<(
@@ -42,7 +49,8 @@ internal static partial class Ui
         role switch
         {
             ContrastRole.Background => ContrastColors.Background,
-            ContrastRole.Highlight => ContrastColors.Highlight,
+            ContrastRole.Highlight or ContrastRole.Ink => ContrastColors.Highlight,
+            ContrastRole.Track => ContrastColors.GrayText,
             ContrastRole.HighlightText => ContrastColors.HighlightText,
             _ => ContrastColors.Foreground,
         };
@@ -63,7 +71,9 @@ internal static partial class Ui
             if (entry.Brush.TryGetTarget(out var brush))
                 brush.Color = Color(
                     HighContrast ? ContrastColor(entry.Role)
-                    : !entry.CreatedInContrast ? entry.Original
+                    : !entry.CreatedInContrast
+                    || entry.Role is ContrastRole.Ink or ContrastRole.Track
+                        ? entry.Original
                     : entry.Role switch
                     {
                         ContrastRole.Background => Surface,
@@ -75,12 +85,28 @@ internal static partial class Ui
                 );
     }
 
+    /// <summary>
+    /// Ink of a meter, ring or marker: <paramref name="color"/> in the normal themes and the
+    /// system highlight color in high contrast, following later contrast changes.
+    /// </summary>
+    public static SolidColorBrush MeterInk(string color) => Adaptive(color, ContrastRole.Ink);
+
+    /// <summary>
+    /// Track behind a meter or ring: <paramref name="color"/> (the shared meter track by
+    /// default) in the normal themes and the system gray text color in high contrast.
+    /// </summary>
+    public static SolidColorBrush MeterTrack(string? color = null) =>
+        Adaptive(color ?? Brisa.Core.DockColors.MeterTrack, ContrastRole.Track);
+
     public static bool Light { get; set; }
     public static bool Midnight { get; set; }
     public static bool Translucent { get; set; } = true;
     public static double TintStrength { get; set; } = .3;
     public static string BaseColor => HighContrast ? ContrastColors.Background : Palette.Background;
     public static bool ReducedMotion { get; set; }
+
+    /// <summary>Whether dock tiles show tooltips (the "Nombres al pasar el puntero" setting).</summary>
+    public static bool HoverNames { get; set; } = true;
 
     public static Color Color(string hex)
     {
@@ -141,9 +167,7 @@ internal static partial class Ui
 
     public static string Context(string description)
     {
-        string value = description.ToLower(
-            System.Globalization.CultureInfo.GetCultureInfo("es-ES")
-        );
+        string value = description.ToLower(Spanish);
         value = ContextNamePattern()
             .Replace(value, m => m.Value switch
                 {
@@ -235,9 +259,39 @@ internal static partial class Ui
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         button.IsEnabledChanged += (_, _) => button.Opacity = button.IsEnabled ? 1 : .45;
+        button.Loaded += (_, _) =>
+        {
+            if (ReducedMotion)
+                StillBackground(button);
+        };
         AutomationProperties.SetName(button, name);
         ToolTipService.SetToolTip(button, name);
         return button;
+    }
+
+    /// <summary>
+    /// Removes the short brush transition WinUI's control templates use when a background
+    /// changes (hover, press, a selected day), so it switches at once under reduced motion.
+    /// </summary>
+    static void StillBackground(DependencyObject element, int depth = 0)
+    {
+        switch (element)
+        {
+            case ContentPresenter presenter:
+                presenter.BackgroundTransition = null;
+                break;
+            case Border border:
+                border.BackgroundTransition = null;
+                break;
+            case Panel panel:
+                panel.BackgroundTransition = null;
+                break;
+        }
+        // The transitions sit on the template root and its first layers, not in the content.
+        if (depth >= 2)
+            return;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            StillBackground(VisualTreeHelper.GetChild(element, i), depth + 1);
     }
 
     public static Border Card(UIElement child, double padding = 16) =>
@@ -304,6 +358,109 @@ internal static partial class Ui
         return storyboard;
     }
 
+    /// <summary>
+    /// Fades <paramref name="element"/> back in after its content changed in place (a track,
+    /// a temperature, a mute state). One short animation; nothing under reduced motion or
+    /// before the element is loaded, so first renders never animate.
+    /// </summary>
+    public static void Crossfade(UIElement element, int milliseconds = 140)
+    {
+        if (ReducedMotion || element is FrameworkElement { IsLoaded: false })
+            return;
+        var animation = new DoubleAnimation
+        {
+            From = .2,
+            To = 1,
+            Duration = new Duration(TimeSpan.FromMilliseconds(milliseconds)),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        Storyboard.SetTarget(animation, element);
+        Storyboard.SetTargetProperty(animation, "Opacity");
+        var storyboard = new Storyboard();
+        storyboard.Children.Add(animation);
+        storyboard.Begin();
+    }
+
+    /// <summary>
+    /// Outline of a selected choice: <paramref name="color"/> in the normal themes and the system
+    /// highlight color in high contrast.
+    /// </summary>
+    public static SolidColorBrush SelectedOutline(string color) =>
+        Adaptive(color, ContrastRole.Ink);
+
+    /// <summary>
+    /// Outline of an unselected choice or card: <paramref name="color"/> in the normal themes and
+    /// the system text color in high contrast.
+    /// </summary>
+    public static SolidColorBrush Outline(string color) => Adaptive(color, ContrastRole.Border);
+
+    /// <summary>A text-role brush that follows high contrast, for foregrounds changed at runtime.</summary>
+    public static SolidColorBrush TextBrush(string color) => Adaptive(color, ContrastRole.Text);
+
+    /// <summary>
+    /// Fill of a selected item (the accent button fill), the system highlight in high contrast.
+    /// </summary>
+    public static SolidColorBrush HighlightBrush() =>
+        Adaptive(Palette.HighlightFill, ContrastRole.Highlight);
+
+    /// <summary>Text and marks drawn on <see cref="HighlightBrush"/>, highlight text in high contrast.</summary>
+    public static SolidColorBrush HighlightTextBrush() =>
+        Adaptive(Palette.HighlightText, ContrastRole.HighlightText);
+
+    /// <summary>
+    /// Gives <paramref name="target"/> programmatic focus now, or once it is loaded when it was
+    /// just added to a rebuilt page, so focus is not lost after an action.
+    /// </summary>
+    public static void FocusSoon(Control target)
+    {
+        if (target.Focus(FocusState.Programmatic))
+            return;
+        if (target.IsLoaded)
+        {
+            // Just made visible or enabled: try once more after the next layout pass.
+            target.DispatcherQueue.TryEnqueue(
+                Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                () => target.Focus(FocusState.Programmatic)
+            );
+            return;
+        }
+        void Loaded(object sender, RoutedEventArgs e)
+        {
+            target.Loaded -= Loaded;
+            target.Focus(FocusState.Programmatic);
+        }
+        target.Loaded += Loaded;
+    }
+
+    /// <summary>
+    /// One short scale pulse (1 → <paramref name="to"/> → 1, about 220 ms) to mark a completion.
+    /// Never loops; nothing under reduced motion or before the element is loaded.
+    /// </summary>
+    public static void Pulse(FrameworkElement element, double to = 1.03)
+    {
+        if (ReducedMotion || !element.IsLoaded)
+            return;
+        var scale = new ScaleTransform();
+        element.RenderTransformOrigin = new Windows.Foundation.Point(.5, .5);
+        element.RenderTransform = scale;
+        var storyboard = new Storyboard();
+        foreach (var axis in new[] { "ScaleX", "ScaleY" })
+        {
+            var animation = new DoubleAnimation
+            {
+                From = 1,
+                To = to,
+                Duration = new Duration(TimeSpan.FromMilliseconds(110)),
+                AutoReverse = true,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            };
+            Storyboard.SetTarget(animation, scale);
+            Storyboard.SetTargetProperty(animation, axis);
+            storyboard.Children.Add(animation);
+        }
+        storyboard.Begin();
+    }
+
     public static void Enter(FrameworkElement element, double fromY = 7)
     {
         if (ReducedMotion)
@@ -312,5 +469,45 @@ internal static partial class Ui
         element.RenderTransform = new TranslateTransform { Y = fromY };
         Animate(element, "Opacity", 1, 150);
         Animate((TranslateTransform)element.RenderTransform, "Y", 0, 190);
+    }
+
+    /// <summary>
+    /// Slides <paramref name="element"/> in from <paramref name="fromX"/>/<paramref name="fromY"/>
+    /// pixels while it fades in, starting after <paramref name="delayMs"/> (for a short stagger).
+    /// Nothing under reduced motion.
+    /// </summary>
+    public static void Slide(
+        FrameworkElement element,
+        double fromX,
+        double fromY,
+        int milliseconds = 150,
+        int delayMs = 0
+    )
+    {
+        if (ReducedMotion)
+            return;
+        var shift = new TranslateTransform { X = fromX, Y = fromY };
+        element.RenderTransform = shift;
+        element.Opacity = 0;
+        var storyboard = new Storyboard { BeginTime = TimeSpan.FromMilliseconds(delayMs) };
+        void Add(DependencyObject target, string property, double from, double to, int length)
+        {
+            var animation = new DoubleAnimation
+            {
+                From = from,
+                To = to,
+                Duration = new Duration(TimeSpan.FromMilliseconds(length)),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            };
+            Storyboard.SetTarget(animation, target);
+            Storyboard.SetTargetProperty(animation, property);
+            storyboard.Children.Add(animation);
+        }
+        Add(element, "Opacity", 0, 1, milliseconds);
+        if (fromX != 0)
+            Add(shift, "X", fromX, 0, milliseconds + 30);
+        if (fromY != 0)
+            Add(shift, "Y", fromY, 0, milliseconds + 30);
+        storyboard.Begin();
     }
 }

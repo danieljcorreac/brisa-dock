@@ -81,27 +81,12 @@ internal static partial class Audio
         }
     }
 
+    /// <summary>Read-only reading of the default output, for the sound tile.</summary>
     public static (int Volume, bool Muted) Read() =>
         Use(v =>
         {
             v.GetMasterVolumeLevelScalar(out float volume);
             v.GetMute(out bool mute);
             return ((int)Math.Round(volume * 100), mute);
-        });
-
-    public static void SetVolume(float value) =>
-        Use(v =>
-        {
-            var context = Guid.Empty;
-            v.SetMasterVolumeLevelScalar(Math.Clamp(value, 0, 1), ref context);
-            return 0;
-        });
-
-    public static void SetMute(bool value) =>
-        Use(v =>
-        {
-            var context = Guid.Empty;
-            v.SetMute(value, ref context);
-            return 0;
         });
 }

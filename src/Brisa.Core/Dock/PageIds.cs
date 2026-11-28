@@ -37,6 +37,7 @@ public static class PageIds
     public const string FolderStackPrefix = "folder-stack-";
     public const string Message = "message";
     public const string UsageHistory = "usage-history";
+    public const string QuotaHistory = "quota-history";
     public const string System = WidgetIds.System;
     public const string Tasks = WidgetIds.Tasks;
     public const string Timer = WidgetIds.Timer;

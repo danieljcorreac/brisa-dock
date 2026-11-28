@@ -2,7 +2,7 @@ using Brisa.Core;
 
 namespace Brisa.WinUI;
 
-internal sealed class UsageData
+internal sealed class UsageData : IDisposable
 {
     readonly IDockSettings preferences;
     readonly IDockNotifications notifications;
@@ -33,8 +33,9 @@ internal sealed class UsageData
             () => Brisa.Platform.ClaudeDesktopSessionReader.Read(time),
             time.GetLocalNow
         );
-        usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "Conecta tu plan");
-        usage[WidgetIds.Chatgpt] = UsageSnapshot.Empty(WidgetIds.Chatgpt, "Conecta tu plan");
+        // Not read yet: the views describe this state from the connection settings.
+        usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "");
+        usage[WidgetIds.Chatgpt] = UsageSnapshot.Empty(WidgetIds.Chatgpt, "");
     }
 
     public UsageSnapshot this[string id]
@@ -103,6 +104,21 @@ internal sealed class UsageData
         fileWatcher = null;
     }
 
+    bool disposed;
+
+    /// <summary>
+    /// Shutdown: stops the cache watcher and releases the direct provider's HTTP client. The
+    /// refresh gate is not disposed, because a refresh that is finishing still releases it.
+    /// </summary>
+    public void Dispose()
+    {
+        if (disposed)
+            return;
+        disposed = true;
+        StopWatching();
+        claudeDirect.Dispose();
+    }
+
     readonly UsagePollSchedule usageSchedule = new();
     readonly Dictionary<string, UsageSnapshot> usage = [];
     readonly SemaphoreSlim usageGate = new(1, 1);
@@ -115,7 +131,7 @@ internal sealed class UsageData
             lastAiPoll = time.GetLocalNow();
             return;
         }
-        if (work.Closing || !await usageGate.WaitAsync(0))
+        if (disposed || work.Closing || !await usageGate.WaitAsync(0))
             return;
         try
         {
@@ -162,18 +178,16 @@ internal sealed class UsageData
                             lastFileVersion = version;
                             lastFileRead = now;
                         }
-                        var claude = source switch
+                        // Only the provider call (file, JSON, DPAPI and HTTP work) leaves the UI
+                        // thread; this method resumes on it and applies the result as before.
+                        var lifetime = work.Lifetime;
+                        IUsageProvider reader = source switch
                         {
-                            ClaudeSource.Desktop when direct => await claudeDirect.RefreshAsync(
-                                work.Lifetime
-                            ),
-                            ClaudeSource.Desktop => await new ClaudeDesktopProvider(
-                                clock: time
-                            ).RefreshAsync(work.Lifetime),
-                            _ => await new ClaudeFileProvider(directoryPath, time).RefreshAsync(
-                                work.Lifetime
-                            ),
+                            ClaudeSource.Desktop when direct => claudeDirect,
+                            ClaudeSource.Desktop => new ClaudeDesktopProvider(clock: time),
+                            _ => new ClaudeFileProvider(directoryPath, time),
                         };
+                        var claude = await Task.Run(() => reader.RefreshAsync(lifetime));
                         if (source == ClaudeSource.Desktop && direct)
                             usageSchedule.SetAutomaticDue(key, claudeDirect.NextAttemptAt);
                         if (
@@ -206,6 +220,7 @@ internal sealed class UsageData
             )
             {
                 string? executable = settings.CodexExecutable;
+                var beforeLoading = usage[WidgetIds.Chatgpt];
                 try
                 {
                     usage[WidgetIds.Chatgpt] = usage[WidgetIds.Chatgpt] with
@@ -215,12 +230,21 @@ internal sealed class UsageData
                         Notice = UsageNotice.CodexLoading,
                     };
                     CodexLoading?.Invoke();
-                    var result = await new CodexUsageProvider(executable, time).RefreshAsync(
-                        work.Lifetime
-                    );
+                    var lifetime = work.Lifetime;
+                    var codex = new CodexUsageProvider(executable, time);
+                    // PATH scan and process start run off the UI thread; the result is applied
+                    // here, back on it.
+                    var result = await Task.Run(() => codex.RefreshAsync(lifetime));
                     if (settings.CodexEnabled && settings.CodexExecutable == executable)
                     {
                         usage[WidgetIds.Chatgpt] = result;
+                        changed = true;
+                    }
+                    else if (usage[WidgetIds.Chatgpt].State == ConnectionState.Loading)
+                    {
+                        // The executable changed (or Codex was disconnected) mid-flight: the
+                        // result belongs to the old one. Show what was there before the query.
+                        usage[WidgetIds.Chatgpt] = beforeLoading;
                         changed = true;
                     }
                 }
@@ -270,9 +294,8 @@ internal sealed class UsageData
             {
                 if (
                     !notifications.Notify(
-                        "Cuota de "
-                            + (snapshot.ProviderId == WidgetIds.Claude ? "Claude" : "Codex"),
-                        $"{window.Label}: {window.UsedPercent:0}% utilizado."
+                        UsageText.AlertTitle(snapshot.ProviderId),
+                        UsageText.AlertBody(window, now)
                     )
                 )
                     continue;

@@ -4,10 +4,11 @@ using System.Text.Json;
 
 namespace Brisa.Core;
 
-public sealed class ClaudeDesktopDirectProvider : IUsageProvider
+public sealed class ClaudeDesktopDirectProvider : IUsageProvider, IDisposable
 {
     public string Id => WidgetIds.Claude;
     readonly HttpClient client;
+    readonly bool ownsClient;
     readonly Func<ClaudeDesktopCredential> credential;
     readonly Func<DateTimeOffset> clock;
     readonly SemaphoreSlim gate = new(1, 1);
@@ -22,12 +23,20 @@ public sealed class ClaudeDesktopDirectProvider : IUsageProvider
         Func<DateTimeOffset>? clock = null
     )
     {
+        ownsClient = client == null;
         this.client = client
             ?? new HttpClient(
                 new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }
             );
         this.credential = credential;
         this.clock = clock ?? TimeProvider.System.GetLocalNow;
+    }
+
+    /// <summary>Releases the HTTP client this provider created; a supplied client stays open.</summary>
+    public void Dispose()
+    {
+        if (ownsClient)
+            client.Dispose();
     }
 
     public async Task<UsageSnapshot> RefreshAsync(CancellationToken cancellationToken)

@@ -106,7 +106,13 @@ internal sealed class SystemStats
     long previousIdle,
         previousTotal,
         lastCpuSample;
-    public double Cpu { get; private set; }
+    readonly Brisa.Core.MovingAverage cpu = new(3);
+
+    /// <summary>
+    /// Processor use averaged over the last three samples (about 1.5 to 3 seconds); null until
+    /// the first valid sample after reading starts.
+    /// </summary>
+    public double? Cpu => cpu.Value;
     public double MemoryPercent { get; private set; }
     public double TotalGb { get; private set; }
     public double UsedGb { get; private set; }
@@ -151,6 +157,7 @@ internal sealed class SystemStats
         {
             previousTotal = 0;
             lastCpuSample = 0;
+            cpu.Clear();
         }
         if (battery)
             ReadBattery();
@@ -178,7 +185,7 @@ internal sealed class SystemStats
             var total = kernel + user;
             var delta = total - previousTotal;
             if (previousTotal > 0 && delta > 0)
-                Cpu = Math.Clamp(100d * (delta - (idle - previousIdle)) / delta, 0, 100);
+                cpu.Add(Math.Clamp(100d * (delta - (idle - previousIdle)) / delta, 0, 100));
             previousIdle = idle;
             previousTotal = total;
         }

@@ -2,6 +2,7 @@ using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 
 namespace Brisa.WinUI;
 
@@ -13,6 +14,99 @@ public sealed partial class MainWindow
     double pinnedOrigin;
     uint pinnedPointer;
 
+    // Drop feedback while dragging a pinned shortcut: the target under the pointer is outlined
+    // and its tooltip says what releasing does; the source is lifted and faded.
+    Button? dropTarget;
+    object? dropTargetTip;
+    ToolTip? dropHint;
+    Brush? dropTargetBorder;
+    Thickness dropTargetThickness;
+
+    (Button Tile, string? App, string? Group) PinnedTargetAt(
+        Windows.Foundation.Point point,
+        Button source
+    ) =>
+        pinnedTargets.FirstOrDefault(t =>
+        {
+            if (t.Tile == source || t.Tile.XamlRoot == null)
+                return false;
+            var position = t.Tile.TransformToVisual(row).TransformPoint(new(0, 0));
+            return point.X >= position.X
+                && point.X <= position.X + t.Tile.ActualWidth
+                && point.Y >= position.Y
+                && point.Y <= position.Y + t.Tile.ActualHeight;
+        });
+
+    void ShowDropTarget((Button Tile, string? App, string? Group) target, string source)
+    {
+        var action =
+            target.Tile == null
+                ? PinnedDropAction.None
+                : PinnedDrop.Decide(source, target.App, target.Group);
+        var tile = action == PinnedDropAction.None ? null : target.Tile;
+        if (tile == dropTarget)
+            return;
+        ClearDropTarget();
+        if (tile == null)
+            return;
+        dropTarget = tile;
+        dropTargetBorder = tile.BorderBrush;
+        dropTargetThickness = tile.BorderThickness;
+        tile.BorderBrush = Ui.HighlightBrush();
+        tile.BorderThickness = new Thickness(2);
+        dropTargetTip = ToolTipService.GetToolTip(tile);
+        string group =
+            target.Group == null
+                ? ""
+                : settings.AppGroups.FirstOrDefault(g => g.Id == target.Group)?.Name ?? "";
+        dropHint = new ToolTip
+        {
+            Content =
+                action == PinnedDropAction.AddToGroup
+                    ? (
+                        group.Length > 0
+                            ? "Soltar para añadir a " + group
+                            : "Soltar para añadir al grupo"
+                    )
+                    : "Soltar para agrupar",
+        };
+        ToolTipService.SetToolTip(tile, dropHint);
+        dropHint.IsOpen = true;
+    }
+
+    void ClearDropTarget()
+    {
+        if (dropTarget is { } tile)
+        {
+            if (dropHint != null)
+                dropHint.IsOpen = false;
+            ToolTipService.SetToolTip(tile, dropTargetTip);
+            tile.BorderBrush = dropTargetBorder;
+            tile.BorderThickness = dropTargetThickness;
+        }
+        dropTarget = null;
+        dropTargetTip = null;
+        dropHint = null;
+        dropTargetBorder = null;
+    }
+
+    /// <summary>Lifts and fades the dragged tile, or puts it back; instant with reduced motion.</summary>
+    static void LiftPinned(Button tile, bool lifted, Edge edge)
+    {
+        // Dock tiles already use a render transform for hover and press, which rules out the
+        // composition Translation property: lift through the same transform.
+        if (tile.RenderTransform is CompositeTransform transform)
+            Ui.Animate(
+                transform,
+                "TranslateY",
+                !lifted ? 0
+                    : edge == Edge.Top ? 4
+                    : -4,
+                140
+            );
+        Ui.Animate(tile, "Opacity", lifted ? .55 : 1, 140);
+    }
+
     void SetupPinnedDrag()
     {
         row.AddHandler(
@@ -22,15 +116,18 @@ public sealed partial class MainWindow
                 {
                     if (pinnedSource is not { } source || args.Pointer.PointerId != pinnedPointer)
                         return;
-                    double x = args.GetCurrentPoint(row).Position.X;
-                    if (!draggingPinned && Math.Abs(x - pinnedOrigin) >= 6)
+                    var point = args.GetCurrentPoint(row).Position;
+                    if (!draggingPinned && Math.Abs(point.X - pinnedOrigin) >= 6)
                     {
                         draggingPinned = true;
-                        source.Tile.Opacity = .5;
+                        LiftPinned(source.Tile, true, settings.Edge);
                         dockBehavior?.Reveal();
                     }
                     if (draggingPinned)
+                    {
+                        ShowDropTarget(PinnedTargetAt(point, source.Tile), source.App);
                         args.Handled = true;
+                    }
                 }
             ),
             true
@@ -43,18 +140,13 @@ public sealed partial class MainWindow
                     if (pinnedSource is not { } source || args.Pointer.PointerId != pinnedPointer)
                         return;
                     bool moved = draggingPinned;
-                    var point = args.GetCurrentPoint(row).Position;
-                    var target = pinnedTargets.FirstOrDefault(t =>
+                    var target = PinnedTargetAt(args.GetCurrentPoint(row).Position, source.Tile);
+                    ClearDropTarget();
+                    if (moved)
                     {
-                        if (t.Tile == source.Tile)
-                            return false;
-                        var position = t.Tile.TransformToVisual(row).TransformPoint(new(0, 0));
-                        return point.X >= position.X
-                            && point.X <= position.X + t.Tile.ActualWidth
-                            && point.Y >= position.Y
-                            && point.Y <= position.Y + t.Tile.ActualHeight;
-                    });
-                    source.Tile.Opacity = 1;
+                        LiftPinned(source.Tile, false, settings.Edge);
+                        EndTileHover(source.Tile);
+                    }
                     pinnedSource = null;
                     draggingPinned = false;
                     row.ReleasePointerCaptures();
@@ -68,20 +160,24 @@ public sealed partial class MainWindow
                         });
                         return;
                     }
-                    if (target.Tile == null)
+                    var action =
+                        target.Tile == null
+                            ? PinnedDropAction.None
+                            : PinnedDrop.Decide(source.App, target.App, target.Group);
+                    if (action == PinnedDropAction.None)
                         return;
                     DispatcherQueue.TryEnqueue(() =>
                     {
                         if (closing)
                             return;
-                        if (target.Group != null)
+                        if (action == PinnedDropAction.AddToGroup)
                         {
                             AppGroups.Assign(settings, source.App, target.Group);
                             Save();
                             BuildDock();
                         }
-                        else if (target.App != null)
-                            ShowGroupEditor(null, [source.App, target.App]);
+                        else
+                            ShowGroupEditor(null, [source.App, target.App!]);
                     });
                 }
             ),
@@ -101,8 +197,12 @@ public sealed partial class MainWindow
 
     void CancelPinnedDrag()
     {
-        if (pinnedSource is { } source)
-            source.Tile.Opacity = 1;
+        ClearDropTarget();
+        if (pinnedSource is { } source && draggingPinned)
+        {
+            LiftPinned(source.Tile, false, settings.Edge);
+            EndTileHover(source.Tile);
+        }
         pinnedSource = null;
         draggingPinned = false;
     }

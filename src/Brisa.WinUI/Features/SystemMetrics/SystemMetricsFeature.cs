@@ -3,18 +3,10 @@ using System.Globalization;
 using System.IO;
 using Brisa.Core;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
-using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
-using Windows.Graphics;
-using Windows.Storage;
-using Windows.Storage.FileProperties;
-using Windows.System;
 
 namespace Brisa.WinUI;
 
@@ -52,51 +44,93 @@ internal sealed class SystemMetricsFeature(
             localMetrics.ReadNetwork();
     }
 
+    static void SetText(TextBlock text, string value)
+    {
+        if (text.Text != value)
+            text.Text = value;
+    }
+
+    static void SetVisible(UIElement element, bool visible)
+    {
+        var next = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (element.Visibility != next)
+            element.Visibility = next;
+    }
+
+    static string Percent(double value) => $"{MeterMotion.Whole(value)} %";
+
+    #region Storage
+
+    // The selected drive is read off the UI thread (a sleeping disk or a dead network share can
+    // block for seconds) and cached for 15 seconds; tiles and the panel read only the cache.
+    static readonly TimeSpan StorageInterval = TimeSpan.FromSeconds(15);
     DiskReading? storageReading;
     string? storageSelection;
     long storageStamp;
+    bool storageLoaded;
+    bool storageBusy;
 
-    DiskReading? ReadStorage()
+    string SelectedDrive =>
+        settings.StorageDrive ?? System.IO.Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
+
+    /// <summary>The cached reading of the selected drive; null when it is not available.</summary>
+    DiskReading? StorageReading =>
+        storageSelection == settings.StorageDrive ? storageReading : null;
+
+    /// <summary>Whether the selected drive has been read at least once.</summary>
+    bool StorageKnown => storageLoaded && storageSelection == settings.StorageDrive;
+
+    void RequestStorage(bool force = false)
     {
-        if (
-            storageStamp == 0
-            || storageSelection != settings.StorageDrive
-            || Stopwatch.GetElapsedTime(storageStamp) >= TimeSpan.FromSeconds(15)
-        )
+        string? selection = settings.StorageDrive;
+        bool fresh =
+            storageStamp != 0
+            && storageSelection == selection
+            && Stopwatch.GetElapsedTime(storageStamp) < StorageInterval;
+        if (storageBusy || (fresh && !force))
+            return;
+        storageBusy = true;
+        work.RunBackground("storage-reading", async token =>
         {
-            storageSelection = settings.StorageDrive;
-            storageReading = LocalMetrics.Drive(storageSelection);
-            storageStamp = Stopwatch.GetTimestamp();
-        }
-        return storageReading;
+            try
+            {
+                var reading = await Task.Run(() => LocalMetrics.Drive(selection), token);
+                if (settings.StorageDrive == selection)
+                {
+                    storageReading = reading;
+                    storageSelection = selection;
+                    storageStamp = Stopwatch.GetTimestamp();
+                    storageLoaded = true;
+                }
+            }
+            finally
+            {
+                storageBusy = false;
+            }
+            if (token.IsCancellationRequested)
+                return;
+            work.RefreshWidget(WidgetIds.Storage);
+            panels.RefreshLivePage(PageIds.Storage);
+        });
     }
+
+    static string DriveLabel(string name) => name.TrimEnd('\\');
 
     public void ShowStorage()
     {
         var body = Ui.Stack(12);
-        var available = DriveInfo
-            .GetDrives()
-            .Where(d =>
-            {
-                try
-                {
-                    return d.IsReady;
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-                {
-                    BackgroundDiagnostics.Record("drive-readiness", error);
-                    return false;
-                }
-            })
-            .ToArray();
+        string saved = SelectedDrive;
         var select = new ComboBox
         {
             Header = "Unidad",
-            ItemsSource = available.Select(d => d.Name).ToArray(),
-            SelectedItem = settings.StorageDrive
-                ?? System.IO.Path.GetPathRoot(Environment.SystemDirectory),
+            ItemsSource = new[] { saved },
+            SelectedIndex = 0,
+            PlaceholderText = "Buscando unidades…",
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(select, "Unidad");
+        string[] roots = [saved];
+        bool populating = false;
         var value = Ui.Text("", 38, bold: true);
         value.TextAlignment = TextAlignment.Center;
         var detail = Ui.Text("", 13, Ui.MutedColor);
@@ -108,38 +142,53 @@ internal sealed class SystemMetricsFeature(
         content.Children.Add(meter);
         var open = Ui.Button("Abrir unidad", "Abrir unidad seleccionada", () =>
         {
-            var reading = ReadStorage();
-            if (reading != null)
+            if (StorageReading is { } reading)
                 windowServices.Launch(reading.Name);
         });
         void Update()
         {
-            var reading = ReadStorage();
-            value.Text =
-                reading == null ? "Sin unidad" : LocalMetrics.Size(reading.AvailableFreeSpace);
-            detail.Text =
-                reading == null
-                    ? "La unidad seleccionada ya no está disponible."
-                    : "disponibles de " + LocalMetrics.Size(reading.TotalSize);
-            meter.Visibility = reading == null ? Visibility.Collapsed : Visibility.Visible;
-            meter.Set(
-                reading == null
-                    ? 0
-                    : (reading.TotalSize - reading.AvailableFreeSpace)
-                        * 100d
-                        / Math.Max(1, reading.TotalSize),
-                Ui.MetricAccent
+            RequestStorage();
+            var reading = StorageReading;
+            if (reading == null)
+            {
+                SetText(value, StorageKnown ? "Sin unidad" : "…");
+                SetText(
+                    detail,
+                    StorageKnown
+                        ? "La unidad seleccionada no está disponible."
+                        : "Leyendo la unidad…"
+                );
+                SetVisible(meter, false);
+                open.IsEnabled = false;
+                return;
+            }
+            double used = MetricLevels.UsedPercent(reading.TotalSize, reading.AvailableFreeSpace);
+            bool low = MetricLevels.IsLowOnSpace(reading.TotalSize, reading.AvailableFreeSpace);
+            SetText(value, ByteFormat.Size(reading.AvailableFreeSpace, Ui.Spanish));
+            SetText(
+                detail,
+                "disponibles de "
+                    + ByteFormat.Size(reading.TotalSize, Ui.Spanish)
+                    + " · "
+                    + Percent(used)
+                    + " usado"
+                    + (low ? "\nQueda poco espacio libre" : "")
             );
-            open.IsEnabled = reading != null;
+            SetVisible(meter, true);
+            meter.Set(used, low ? Ui.Palette.MetricWarning : Ui.MetricAccent);
+            open.IsEnabled = true;
         }
         select.SelectionChanged += (_, _) =>
         {
-            if (select.SelectedItem is string drive)
-            {
-                settings.StorageDrive = drive;
-                preferences.Save();
-                Update();
-            }
+            if (populating || select.SelectedIndex < 0 || select.SelectedIndex >= roots.Length)
+                return;
+            string drive = roots[select.SelectedIndex];
+            if (drive == SelectedDrive)
+                return;
+            settings.StorageDrive = drive;
+            preferences.Save();
+            RequestStorage(force: true);
+            Update();
         };
         body.Children.Add(select);
         body.Children.Add(Ui.Card(content));
@@ -152,9 +201,82 @@ internal sealed class SystemMetricsFeature(
             )
         );
         Update();
-        panels.ShowPage(PageIds.Storage, "Un poco de espacio", "ALMACENAMIENTO · EN DIRECTO", body);
+        panels.ShowPage(
+            PageIds.Storage,
+            "Un poco de espacio",
+            "ALMACENAMIENTO · EN DIRECTO",
+            body,
+            initialFocus: select
+        );
         panels.SetLivePanelUpdate(Update);
+        // Listing drives touches every drive (and network share); do it off the UI thread.
+        work.RunBackground("storage-drives", async token =>
+        {
+            string[] ready = await Task.Run(() => LocalMetrics.ReadyDrives(), token);
+            if (token.IsCancellationRequested || !panels.IsPageVisible(PageIds.Storage))
+                return;
+            string current = SelectedDrive;
+            roots = ready.Contains(current, StringComparer.OrdinalIgnoreCase)
+                ? ready
+                : [.. ready, current];
+            populating = true;
+            select.ItemsSource = roots
+                .Select(root =>
+                    ready.Contains(root, StringComparer.OrdinalIgnoreCase)
+                        ? root
+                        : root + " (no disponible)"
+                )
+                .ToArray();
+            select.SelectedIndex = Array.FindIndex(roots, root =>
+                string.Equals(root, current, StringComparison.OrdinalIgnoreCase)
+            );
+            populating = false;
+        });
     }
+
+    public (FrameworkElement, Action?) BuildStorageTile(Action open)
+    {
+        var d = Definition(WidgetIds.Storage);
+        var content = new CaptionedTile(d, spacedCaption: false);
+        content.Face.Children.Add(content.Value);
+        var progress = content.AddProgress(d.Width - 24, Ui.MetricAccent);
+        var tile = tiles.Tile(content.Body, d.Name, open, d.Width);
+        var description = new TileDescription(tile);
+        void Update()
+        {
+            RequestStorage();
+            var drive = StorageReading;
+            string label = DriveLabel(drive?.Name ?? SelectedDrive);
+            if (drive == null)
+            {
+                SetText(content.Value, StorageKnown ? "—" : "…");
+                SetText(content.Caption, StorageKnown ? "SIN UNIDAD" : "LIBRES · " + label);
+                SetVisible(progress, false);
+                description.Set(
+                    StorageKnown
+                        ? $"Almacenamiento · {label} no disponible"
+                        : $"Almacenamiento · leyendo {label}"
+                );
+                return;
+            }
+            string free = ByteFormat.Size(drive.AvailableFreeSpace, Ui.Spanish);
+            double used = MetricLevels.UsedPercent(drive.TotalSize, drive.AvailableFreeSpace);
+            bool low = MetricLevels.IsLowOnSpace(drive.TotalSize, drive.AvailableFreeSpace);
+            SetText(content.Value, free);
+            SetText(content.Caption, "LIBRES · " + label);
+            SetVisible(progress, true);
+            progress.Set(used, low ? Ui.Palette.MetricWarning : Ui.MetricAccent);
+            description.Set(
+                $"Almacenamiento {label} · {free} libres de {ByteFormat.Size(drive.TotalSize, Ui.Spanish)}, {Percent(used)} usado"
+                    + (low ? ", poco espacio" : "")
+            );
+        }
+        return (tile, Update);
+    }
+
+    #endregion
+
+    #region Network
 
     public void ShowNetwork()
     {
@@ -171,6 +293,11 @@ internal sealed class SystemMetricsFeature(
             content.Children.Add(caption);
             return Ui.Card(content);
         }
+        var offline = Ui.Text(
+            "Sin red: no hay ninguna conexión activa. Las velocidades se mostrarán al conectarte.",
+            13
+        );
+        body.Children.Add(offline);
         body.Children.Add(Speed(down, "Descarga"));
         body.Children.Add(Speed(up, "Subida"));
         body.Children.Add(
@@ -187,44 +314,98 @@ internal sealed class SystemMetricsFeature(
         );
         void Update()
         {
-            down.Text = "↓ " + LocalMetrics.Rate(localMetrics.Download);
-            up.Text = "↑ " + LocalMetrics.Rate(localMetrics.Upload);
+            bool none = localMetrics.Offline;
+            SetVisible(offline, none);
+            SetText(down, none ? "—" : "↓ " + ByteFormat.Rate(localMetrics.Download, Ui.Spanish));
+            SetText(up, none ? "—" : "↑ " + ByteFormat.Rate(localMetrics.Upload, Ui.Spanish));
         }
         Update();
         panels.ShowPage(PageIds.Network, "En movimiento", "RED · EN DIRECTO", body);
         panels.SetLivePanelUpdate(Update);
     }
 
-    public void ShowRecycleBin()
+    public (FrameworkElement, Action?) BuildNetworkTile(Action open)
     {
-        var body = Ui.Stack(12);
-        var info = DesktopUtilities.RecycleBin();
-        body.Children.Add(
-            Ui.Text(info.HasValue ? $"{info.Value.Items} elementos" : "Papelera", 30, bold: true)
-        );
-        if (info.HasValue)
-            body.Children.Add(Ui.Text(LocalMetrics.Size(info.Value.Bytes), 14, Ui.MutedColor));
-        body.Children.Add(
-            Ui.Button("Abrir papelera", "Abrir papelera de Windows", () =>
-                windowServices.Launch("shell:RecycleBinFolder")
-            )
-        );
-        body.Children.Add(Ui.Button("Vaciar…", "Vaciar papelera con confirmación de Windows", () =>
+        const double GraphWidth = 95;
+        const double GraphHeight = 10;
+        var d = Definition(WidgetIds.Network);
+        var content = new CaptionedTile(d, spacedCaption: false);
+        var value = content.Value;
+        value.FontSize = 12;
+        value.VerticalAlignment = VerticalAlignment.Top;
+        value.Margin = new Thickness(0, 4, 0, 0);
+        content.Face.Children.Add(value);
+        var graph = new Grid
+        {
+            Width = GraphWidth,
+            Height = GraphHeight,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        graph.Children.Add(
+            new Line
             {
-                DesktopUtilities.EmptyBin(windowServices.WindowHandle);
-                ShowRecycleBin();
-            }));
-        body.Children.Add(
-            Ui.Text("Windows pedirá confirmación antes de vaciar la papelera.", 12, Ui.MutedColor)
+                X1 = 0,
+                X2 = GraphWidth,
+                Y1 = GraphHeight - .5,
+                Y2 = GraphHeight - .5,
+                Stroke = Ui.MeterTrack(),
+                StrokeThickness = 1,
+            }
         );
-        panels.ShowPage(PageIds.RecycleBin, "La papelera", "WINDOWS", body);
+        var line = new Polyline
+        {
+            Stroke = Ui.MeterInk(Ui.MetricAccent),
+            StrokeThickness = 1.3,
+            StrokeLineJoin = PenLineJoin.Round,
+        };
+        graph.Children.Add(line);
+        content.Face.Children.Add(graph);
+        var tile = tiles.Tile(content.Body, d.Name, open, d.Width);
+        var description = new TileDescription(tile);
+        int drawnCount = -1;
+        double drawnLatest = double.NaN;
+        void Update()
+        {
+            if (localMetrics.Offline)
+            {
+                SetText(value, "—");
+                SetText(content.Caption, "SIN RED");
+                SetVisible(graph, false);
+                description.Set("Red · sin conexión");
+                return;
+            }
+            string downText = "↓ " + ByteFormat.Rate(localMetrics.Download, Ui.Spanish);
+            string upText = "↑ " + ByteFormat.Rate(localMetrics.Upload, Ui.Spanish);
+            SetText(value, downText);
+            SetText(content.Caption, upText);
+            SetVisible(graph, true);
+            description.Set($"Red {downText} {upText}");
+            var history = localMetrics.History;
+            if (history.Count == drawnCount && history.Latest == drawnLatest)
+                return;
+            drawnCount = history.Count;
+            drawnLatest = history.Latest;
+            var points = new PointCollection();
+            // Keep the stroke inside the box: draw between 1 px and the baseline.
+            foreach (var (x, y) in history.Points(GraphWidth, GraphHeight - 2))
+                points.Add(new Point(x, y + 1));
+            line.Points = points;
+        }
+        return (tile, Update);
     }
+
+    #endregion
+
+    #region System
+
+    static string MetricInk(double? percent) =>
+        MetricLevels.IsHighUse(percent) ? Ui.Palette.MetricWarning : Ui.MetricAccent;
 
     public void ShowSystem()
     {
         stats.ReadSystem();
         var body = Ui.Stack(12);
-        var info = Ui.Stack(6);
         body.Children.Add(Ui.Text(stats.ProcessorName, 15, bold: true));
         body.Children.Add(
             Ui.Text(
@@ -233,31 +414,48 @@ internal sealed class SystemMetricsFeature(
                 Ui.MutedColor
             )
         );
-        var cpu = Ui.Text("", 46, Ui.Palette.ProcessorReading, true);
-        info.Children.Add(cpu);
-        info.Children.Add(Ui.Text("Uso del procesador", 12, Ui.MutedColor));
-        var cpuBar = new QuotaMeter(stats.Cpu, 5, Ui.MetricAccent);
-        info.Children.Add(cpuBar);
-        body.Children.Add(Ui.Card(info));
-        var memory = Ui.Stack(7);
-        var ram = Ui.Text("", 23, bold: true);
-        var detail = Ui.Text("", 13, Ui.MutedColor);
-        var ramBar = new QuotaMeter(stats.MemoryPercent, 5, Ui.MetricAccent);
-        memory.Children.Add(ram);
-        memory.Children.Add(detail);
-        memory.Children.Add(ramBar);
-        body.Children.Add(Ui.Card(memory));
+        // The processor and memory cards share one layout: reading, label, meter.
+        (TextBlock Value, TextBlock Label, QuotaMeter Meter) Card(string label)
+        {
+            var stack = Ui.Stack(6);
+            var value = Ui.Text("", 34, bold: true);
+            var caption = Ui.Text(label, 12, Ui.MutedColor);
+            var meter = new QuotaMeter(0, 5, Ui.MetricAccent);
+            stack.Children.Add(value);
+            stack.Children.Add(caption);
+            stack.Children.Add(meter);
+            body.Children.Add(Ui.Card(stack));
+            return (value, caption, meter);
+        }
+        var cpu = Card("Uso del procesador");
+        var ram = Card("");
         var uptime = Ui.Text("", 11, Ui.MutedColor);
         body.Children.Add(uptime);
         void Update()
         {
-            cpu.Text = $"{stats.Cpu:0}%";
-            cpuBar.Set(stats.Cpu, Ui.MetricAccent);
-            ram.Text = $"{stats.MemoryPercent:0}% de memoria";
-            detail.Text = $"{stats.UsedGb:0.0} GB en uso de {stats.TotalGb:0.0} GB";
-            ramBar.Set(stats.MemoryPercent, Ui.MetricAccent);
+            if (stats.Cpu is { } load)
+            {
+                SetText(cpu.Value, Percent(load));
+                cpu.Meter.Set(load, MetricInk(load), animate: false);
+            }
+            else
+                SetText(cpu.Value, "—");
+            SetText(ram.Value, Percent(stats.MemoryPercent));
+            SetText(
+                ram.Label,
+                string.Format(
+                    Ui.Spanish,
+                    "Memoria · {0:0.0} de {1:0.0} GB en uso",
+                    stats.UsedGb,
+                    stats.TotalGb
+                )
+            );
+            ram.Meter.Set(stats.MemoryPercent, MetricInk(stats.MemoryPercent), animate: false);
             var up = TimeSpan.FromMilliseconds(Environment.TickCount64);
-            uptime.Text = $"Tiempo encendido: {(int)up.TotalDays} d {up.Hours} h {up.Minutes} min";
+            SetText(
+                uptime,
+                $"Tiempo encendido: {(int)up.TotalDays} d {up.Hours} h {up.Minutes} min"
+            );
         }
         Update();
         body.Children.Add(
@@ -269,6 +467,75 @@ internal sealed class SystemMetricsFeature(
         panels.SetLivePanelUpdate(Update);
     }
 
+    (FrameworkElement, Action?) BuildRingTile(
+        string id,
+        Action open,
+        Func<double?> read,
+        Func<int, string> describe,
+        string waiting
+    )
+    {
+        var d = Definition(id);
+        var content = new CaptionedTile(d, spacedCaption: false);
+        var ring = content.AddRing(Ui.MetricAccent);
+        var tile = tiles.Tile(content.Body, d.Name, open, d.Width);
+        tile.Padding = new Thickness(3);
+        var description = new TileDescription(tile);
+        void Update()
+        {
+            if (read() is not { } percent)
+            {
+                SetText(content.Value, "—");
+                description.Set(waiting);
+                return;
+            }
+            ring.Set(percent, MetricInk(percent));
+            SetText(content.Value, ring.Value.ToString(CultureInfo.InvariantCulture));
+            description.Set(describe(ring.Value));
+        }
+        return (tile, Update);
+    }
+
+    public (FrameworkElement, Action?) BuildCpuTile(Action open) =>
+        BuildRingTile(
+            WidgetIds.Cpu,
+            open,
+            () => stats.Cpu,
+            value => $"CPU {value} %",
+            "CPU · midiendo"
+        );
+
+    public (FrameworkElement, Action?) BuildRamTile(Action open) =>
+        BuildRingTile(
+            WidgetIds.Ram,
+            open,
+            () => stats.TotalGb > 0 ? stats.MemoryPercent : null,
+            value =>
+                string.Format(
+                    Ui.Spanish,
+                    "RAM {0} %, {1:0.0} de {2:0.0} GB",
+                    value,
+                    stats.UsedGb,
+                    stats.TotalGb
+                ),
+            "RAM · midiendo"
+        );
+
+    #endregion
+
+    #region Battery
+
+    string BatterySource() =>
+        MetricLevels.Battery(stats.PowerAvailable, stats.Battery) switch
+        {
+            BatteryState.Unreadable => "No se pudo consultar el estado de energía.",
+            BatteryState.NoBattery => "Este equipo no tiene batería; funciona con la corriente.",
+            // While charging, the detail line below says "Cargando".
+            _ => stats.Plugged || stats.Charging
+                ? "Conectado a la corriente"
+                : "Funcionando con batería",
+        };
+
     public void ShowBattery()
     {
         stats.ReadBattery();
@@ -279,32 +546,41 @@ internal sealed class SystemMetricsFeature(
         body.Children.Add(level);
         body.Children.Add(source);
         body.Children.Add(bar);
-        var batteryDetail = Ui.Text("", 12, Ui.MutedColor);
+        var batteryDetail = Ui.Status();
         body.Children.Add(batteryDetail);
         void Update()
         {
-            level.Text = stats.Battery is byte b ? $"{b}%" : "Sin lectura";
-            source.Text =
-                !stats.PowerAvailable ? "No se pudo consultar el estado de energía."
-                : stats.Battery == null ? "Windows no informa de una batería disponible."
-                : stats.Charging ? "Cargando"
-                : stats.Plugged ? "Conectado a la corriente"
-                : "Funcionando con batería";
-            bar.Visibility = stats.Battery == null ? Visibility.Collapsed : Visibility.Visible;
-            bar.Set(stats.Battery ?? 0, stats.Battery < 20 ? Ui.Palette.BatteryLow : Ui.Accent);
-            batteryDetail.Text =
-                stats.Battery == null
-                    ? ""
-                    : (
-                        stats.BatterySaver
-                            ? "Ahorro de batería activado"
-                            : "Ahorro de batería desactivado"
-                    )
-                        + (
-                            stats.BatteryRemaining is { } remaining
-                                ? $"\nAutonomía estimada por Windows: {(int)remaining.TotalHours} h {remaining.Minutes} min"
-                                : "\nWindows no facilita una estimación de autonomía."
-                        );
+            var state = MetricLevels.Battery(stats.PowerAvailable, stats.Battery);
+            SetText(
+                level,
+                state switch
+                {
+                    BatteryState.Level => $"{stats.Battery} %",
+                    BatteryState.NoBattery => "Sin batería",
+                    _ => "Sin lectura",
+                }
+            );
+            SetText(source, BatterySource());
+            SetVisible(bar, state == BatteryState.Level);
+            bar.Set(
+                stats.Battery ?? 0,
+                MetricLevels.IsBatteryLow(stats.Battery) ? Ui.Palette.BatteryLow : Ui.Accent
+            );
+            var lines = new List<string>();
+            if (state == BatteryState.Level)
+            {
+                if (stats.BatterySaver)
+                    lines.Add("Ahorro de batería activado");
+                if (stats.BatteryRemaining is { } remaining)
+                    lines.Add(
+                        $"Autonomía estimada por Windows: {(int)remaining.TotalHours} h {remaining.Minutes} min"
+                    );
+                else if (stats.Charging)
+                    lines.Add("Cargando · estimación no disponible");
+                else if (!stats.Plugged)
+                    lines.Add("Windows no facilita una estimación de autonomía.");
+            }
+            SetText(batteryDetail, string.Join("\n", lines));
         }
         Update();
         body.Children.Add(
@@ -316,118 +592,238 @@ internal sealed class SystemMetricsFeature(
         panels.SetLivePanelUpdate(Update);
     }
 
-    public (FrameworkElement, Action?) BuildCpuTile(Action open) =>
-        BuildMetricTile(
-            tiles,
-            Definition(WidgetIds.Cpu),
-            open,
-            MetricShape.Ring,
-            (value, caption, progress, graph, ring, bin) =>
+    public (FrameworkElement, Action?) BuildBatteryTile(Action open)
+    {
+        var d = Definition(WidgetIds.Battery);
+        var content = new CaptionedTile(d, spacedCaption: true);
+        var reading = Ui.Stack(2, true);
+        reading.HorizontalAlignment = HorizontalAlignment.Center;
+        reading.VerticalAlignment = VerticalAlignment.Center;
+        var bolt = Ui.Glyph("\uE945", 12, Ui.Accent);
+        bolt.VerticalAlignment = VerticalAlignment.Center;
+        bolt.Visibility = Visibility.Collapsed;
+        reading.Children.Add(bolt);
+        reading.Children.Add(content.Value);
+        content.Face.Children.Add(reading);
+        var progress = content.AddProgress(d.Width - 26, Ui.Accent);
+        var tile = tiles.Tile(content.Body, d.Name, open, d.Width);
+        var description = new TileDescription(tile);
+        void Update()
+        {
+            var state = MetricLevels.Battery(stats.PowerAvailable, stats.Battery);
+            if (state != BatteryState.Level)
             {
-                value.Text = $"{stats.Cpu:0}%";
-                ring!.Value = stats.Cpu;
+                SetText(content.Value, "—");
+                SetText(
+                    content.Caption,
+                    state == BatteryState.NoBattery ? "SIN BATERÍA" : "SIN LECTURA"
+                );
+                SetVisible(bolt, false);
+                SetVisible(progress, false);
+                description.Set(
+                    state == BatteryState.NoBattery
+                        ? "Sin batería · funciona con la corriente"
+                        : "Energía · estado no disponible"
+                );
+                return;
             }
-        );
-
-    public (FrameworkElement, Action?) BuildRamTile(Action open) =>
-        BuildMetricTile(
-            tiles,
-            Definition(WidgetIds.Ram),
-            open,
-            MetricShape.Ring,
-            (value, caption, progress, graph, ring, bin) =>
-            {
-                value.Text = $"{stats.MemoryPercent:0}%";
-                ring!.Value = stats.MemoryPercent;
-            }
-        );
-
-    public (FrameworkElement, Action?) BuildBatteryTile(Action open) =>
-        BuildMetricTile(
-            tiles,
-            Definition(WidgetIds.Battery),
-            open,
-            MetricShape.Battery,
-            (value, caption, progress, graph, ring, bin) =>
-            {
-                value.Text = stats.Battery is byte b ? $"{b}%" : "—";
-                caption.Text =
-                    stats.Charging ? "CARGANDO"
+            byte percent = stats.Battery!.Value;
+            bool low = MetricLevels.IsBatteryLow(percent);
+            SetText(content.Value, $"{percent}%");
+            SetText(
+                content.Caption,
+                stats.Charging ? "CARGANDO"
                     : stats.Plugged ? "CORRIENTE"
-                    : "ENERGÍA";
-                progress!.Visibility = stats.Battery.HasValue
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
-                progress.Set(
-                    stats.Battery ?? 0,
-                    stats.Battery < 20 ? Ui.Palette.BatteryLow : Ui.Accent
+                    : "BATERÍA"
+            );
+            SetVisible(bolt, stats.Charging);
+            SetVisible(progress, true);
+            progress.Set(percent, low ? Ui.Palette.BatteryLow : Ui.Accent);
+            description.Set(
+                $"Batería {percent} %"
+                    + (
+                        stats.Charging ? ", cargando"
+                        : stats.Plugged ? ", conectada a la corriente"
+                        : low ? ", baja"
+                        : ""
+                    )
+            );
+        }
+        return (tile, Update);
+    }
+
+    #endregion
+
+    #region Recycle bin
+
+    // The bin is queried off the UI thread (SHQueryRecycleBin walks every drive's bin and can
+    // take a while with many items) and cached; the tile and the panel read only the cache.
+    static readonly TimeSpan RecycleInterval = TimeSpan.FromSeconds(15);
+    (long Items, long Bytes)? recycleReading;
+    long recycleStamp;
+    bool recycleLoaded;
+    bool recycleBusy;
+    bool recycleEmptying;
+    string recycleStatus = "";
+
+    void RequestRecycleBin(bool force = false)
+    {
+        bool fresh = recycleStamp != 0 && Stopwatch.GetElapsedTime(recycleStamp) < RecycleInterval;
+        if (recycleBusy || (fresh && !force))
+            return;
+        recycleBusy = true;
+        work.RunBackground("recycle-bin-reading", async token =>
+        {
+            try
+            {
+                recycleReading = await Task.Run(DesktopUtilities.RecycleBin, token);
+                recycleStamp = Stopwatch.GetTimestamp();
+                recycleLoaded = true;
+            }
+            finally
+            {
+                recycleBusy = false;
+            }
+            if (token.IsCancellationRequested)
+                return;
+            work.RefreshWidget(WidgetIds.RecycleBin);
+            panels.RefreshLivePage(PageIds.RecycleBin);
+        });
+    }
+
+    /// <summary>
+    /// Empties the bin on its own STA thread (Windows shows its confirmation there), then reads
+    /// it again. Cancelling the confirmation or a failure leaves a neutral line, not an error.
+    /// </summary>
+    void EmptyRecycleBin()
+    {
+        if (recycleEmptying || recycleReading is not { Items: > 0 })
+            return;
+        recycleEmptying = true;
+        recycleStatus = "";
+        panels.RefreshLivePage(PageIds.RecycleBin);
+        nint owner = windowServices.WindowHandle;
+        work.RunBackground("recycle-bin-empty", async token =>
+        {
+            int result;
+            try
+            {
+                result = await DesktopUtilities.EmptyBin(owner);
+            }
+            finally
+            {
+                recycleEmptying = false;
+            }
+            recycleStatus = result == 0 ? "" : "La papelera no se ha vaciado.";
+            if (token.IsCancellationRequested)
+                return;
+            RequestRecycleBin(force: true);
+            panels.RefreshLivePage(PageIds.RecycleBin);
+        });
+    }
+
+    public void ShowRecycleBin()
+    {
+        RequestRecycleBin(force: true);
+        recycleStatus = "";
+        var body = Ui.Stack(12);
+        var count = Ui.Text("…", 30, bold: true);
+        var size = Ui.Text("", 14, Ui.MutedColor);
+        var status = Ui.Status();
+        var open = Ui.Button(
+            "Abrir papelera",
+            "Abrir papelera de Windows",
+            () => windowServices.Launch("shell:RecycleBinFolder"),
+            accent: true
+        );
+        var empty = Ui.Button(
+            "Vaciar…",
+            "Vaciar papelera con confirmación de Windows",
+            EmptyRecycleBin
+        );
+        var note = Ui.Text(
+            "Windows pedirá confirmación antes de vaciar la papelera.",
+            12,
+            Ui.MutedColor
+        );
+        body.Children.Add(count);
+        body.Children.Add(size);
+        body.Children.Add(status);
+        body.Children.Add(open);
+        body.Children.Add(empty);
+        body.Children.Add(note);
+        void Update()
+        {
+            RequestRecycleBin();
+            var reading = recycleReading;
+            long items = reading?.Items ?? 0;
+            SetText(
+                count,
+                !recycleLoaded ? "…"
+                    : reading == null ? "Papelera"
+                    : items == 0 ? "Vacía"
+                    : CoreText.RecycleItems(items, Ui.Spanish)
+            );
+            SetText(
+                size,
+                !recycleLoaded ? "Leyendo la papelera…"
+                    : reading == null ? "No se ha podido leer la papelera."
+                    : items == 0 ? "La papelera está vacía."
+                    : ByteFormat.Size(reading.Value.Bytes, Ui.Spanish) + " ocupados"
+            );
+            SetText(
+                status,
+                recycleEmptying ? "Esperando la confirmación de Windows…" : recycleStatus
+            );
+            SetVisible(status, status.Text.Length > 0);
+            bool canEmpty = items > 0 && !recycleEmptying;
+            if (empty.IsEnabled != canEmpty)
+                empty.IsEnabled = canEmpty;
+            if (empty.Content is TextBlock label)
+                SetText(
+                    label,
+                    items > 0 ? $"Vaciar ({items.ToString("N0", Ui.Spanish)})…" : "Vaciar…"
                 );
-            }
-        );
+            SetVisible(note, items > 0);
+        }
+        panels.ShowLivePage(new(PageIds.RecycleBin, "La papelera", "WINDOWS", body, Update));
+    }
 
-    public (FrameworkElement, Action?) BuildStorageTile(Action open) =>
-        BuildMetricTile(
-            tiles,
-            Definition(WidgetIds.Storage),
-            open,
-            MetricShape.Storage,
-            (value, caption, progress, graph, ring, bin) =>
+    public (FrameworkElement, Action?) BuildRecycleBinTile(Action open)
+    {
+        var d = Definition(WidgetIds.RecycleBin);
+        var content = new CaptionedTile(d, spacedCaption: false);
+        var glyph = Ui.Glyph(d.Glyph, 23);
+        content.Face.Children.Add(glyph);
+        var tile = tiles.Tile(content.Body, d.Name, open, d.Width);
+        var description = new TileDescription(tile);
+        long? shown = null;
+        void Update()
+        {
+            RequestRecycleBin();
+            if (!recycleLoaded)
+                return;
+            if (recycleReading is not { } reading)
             {
-                var drive = ReadStorage();
-                value.Text = drive == null ? "—" : $"{drive.AvailableFreeSpace / 1073741824d:0} GB";
-                caption.Text =
-                    drive == null ? "SIN UNIDAD" : "LIBRES · " + drive.Name.TrimEnd('\\');
-                progress!.Visibility = drive == null ? Visibility.Collapsed : Visibility.Visible;
-                progress.Set(
-                    drive == null
-                        ? 0
-                        : (drive.TotalSize - drive.AvailableFreeSpace)
-                            * 100d
-                            / Math.Max(1, drive.TotalSize),
-                    Ui.MetricAccent
-                );
+                SetText(content.Caption, "PAPELERA");
+                glyph.Opacity = 1;
+                description.Set("Papelera · no se ha podido leer");
+                shown = null;
+                return;
             }
-        );
+            description.Set(CoreText.RecycleDescription(reading.Items, reading.Bytes, Ui.Spanish));
+            if (shown == reading.Items)
+                return;
+            bool changed = shown != null;
+            shown = reading.Items;
+            SetText(content.Caption, CoreText.RecycleCaption(reading.Items, Ui.Spanish));
+            // An empty bin reads quieter; the caption says "VACÍA", so colour is not the only cue.
+            glyph.Opacity = reading.Items == 0 ? .55 : 1;
+            if (changed)
+                Ui.Crossfade(content.Caption, 120);
+        }
+        return (tile, Update);
+    }
 
-    public (FrameworkElement, Action?) BuildNetworkTile(Action open) =>
-        BuildMetricTile(
-            tiles,
-            Definition(WidgetIds.Network),
-            open,
-            MetricShape.Network,
-            (value, caption, progress, graph, ring, bin) =>
-            {
-                value.Text = "↓ " + LocalMetrics.Rate(localMetrics.Download);
-                value.FontSize = 12;
-                caption.Text = "↑ " + LocalMetrics.Rate(localMetrics.Upload);
-                if (graph != null)
-                {
-                    var samples = localMetrics.DownloadHistory.ToArray();
-                    double peak = Math.Max(1, samples.DefaultIfEmpty(1).Max());
-                    var points = new PointCollection();
-                    for (int i = 0; i < samples.Length; i++)
-                        points.Add(
-                            new Point(
-                                i * 95d / Math.Max(1, samples.Length - 1),
-                                8 - 7 * samples[i] / peak
-                            )
-                        );
-                    graph.Points = points;
-                }
-            }
-        );
-
-    public (FrameworkElement, Action?) BuildRecycleBinTile(Action open) =>
-        BuildMetricTile(
-            tiles,
-            Definition(WidgetIds.RecycleBin),
-            open,
-            MetricShape.RecycleBin,
-            (value, caption, progress, graph, ring, bin) =>
-            {
-                caption.Text = bin.HasValue
-                    ? bin.Value.ToString("N0", CultureInfo.GetCultureInfo("es-ES"))
-                    : "PAPELERA";
-            }
-        );
+    #endregion
 }

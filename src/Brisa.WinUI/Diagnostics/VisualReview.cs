@@ -139,6 +139,53 @@ public sealed partial class MainWindow
                 now,
                 []
             );
+        // Fixture-only states that no provider is asked for: a query under way with an old
+        // reading (Claude) and without one (Codex), an aged reading, a missing bridge and a
+        // missing Codex executable.
+        if (options.Has("--review-usage-loading"))
+        {
+            usageFeature[WidgetIds.Claude] = usageFeature[WidgetIds.Claude] with
+            {
+                State = ConnectionState.Loading,
+                UpdatedAt = now.AddMinutes(-40),
+            };
+            settings.CodexEnabled = true;
+            usageFeature[WidgetIds.Chatgpt] = new(
+                WidgetIds.Chatgpt,
+                ConnectionState.Loading,
+                "",
+                "",
+                null,
+                []
+            )
+            {
+                Notice = UsageNotice.CodexLoading,
+            };
+        }
+        if (options.Has("--review-usage-stale"))
+            usageFeature[WidgetIds.Chatgpt] = usageFeature[WidgetIds.Chatgpt] with
+            {
+                UpdatedAt = now.AddMinutes(-18),
+            };
+        if (options.Has("--review-usage-missing"))
+        {
+            usageFeature[WidgetIds.Claude] = UsageSnapshot.Empty(
+                WidgetIds.Claude,
+                UsageNotice.CodeBridgeMissing
+            );
+            settings.CodexEnabled = true;
+            usageFeature[WidgetIds.Chatgpt] = new(
+                WidgetIds.Chatgpt,
+                ConnectionState.Error,
+                "",
+                "Codex app-server",
+                null,
+                []
+            )
+            {
+                Notice = UsageNotice.CodexExecutableMissing,
+            };
+        }
         settings.QuotaHistory.Clear();
         foreach (var provider in new[] { WidgetIds.Claude, WidgetIds.Chatgpt })
         foreach (var window in new[] { QuotaWindows.ShortSession, QuotaWindows.Week })

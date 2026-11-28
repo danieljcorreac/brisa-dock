@@ -202,7 +202,7 @@ public sealed partial class MainWindow
             );
         body.Children.Add(
             Ui.Button("Abrir carpeta de Brisa", "Abrir carpeta de la aplicación", () =>
-                Launch(AppContext.BaseDirectory)
+                Launch(AppContext.BaseDirectory, shortcut: false)
             )
         );
         ShowPage(

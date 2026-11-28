@@ -56,6 +56,54 @@ public sealed class FocusSession
         Reset();
     }
 
+    /// <summary>
+    /// Applies new durations without losing progress: the phase and completed count stay, the
+    /// time already spent in the phase is kept and the remainder is clamped to the new duration
+    /// (at least one second, so a phase that is now too long ends on the next tick). A running
+    /// session keeps running.
+    /// </summary>
+    public void Reconfigure(FocusOptions options, DateTimeOffset now)
+    {
+        bool running = Running;
+        var elapsed = Duration - Remaining(now);
+        Options = options.Normalize();
+        var remaining = Duration - elapsed;
+        timer.Set(
+            remaining < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1)
+            : remaining > Duration ? Duration
+            : remaining
+        );
+        if (running)
+            timer.Start(now);
+    }
+
+    /// <summary>
+    /// Ends the current phase early without counting it: work moves to the break its round would
+    /// have earned, a break moves to work. A running session keeps running.
+    /// </summary>
+    public void Skip(DateTimeOffset now)
+    {
+        bool running = Running;
+        Phase =
+            Phase != FocusPhase.Work ? FocusPhase.Work
+            : (Completed + 1) % Options.Rounds == 0 ? FocusPhase.LongBreak
+            : FocusPhase.ShortBreak;
+        timer.Set(Duration);
+        if (running)
+            timer.Start(now);
+    }
+
+    /// <summary>Round within the current cycle, from 1 to <see cref="FocusOptions.Rounds"/>.</summary>
+    public int Round =>
+        Phase == FocusPhase.Work ? Completed % Options.Rounds + 1
+        : Completed == 0 ? 1
+        : Completed % Options.Rounds == 0 ? Options.Rounds
+        : Completed % Options.Rounds;
+
+    /// <summary>Whether resetting would lose progress (completed sessions or time spent).</summary>
+    public bool HasProgress(DateTimeOffset now) =>
+        Completed > 0 || Phase != FocusPhase.Work || Remaining(now) < Duration;
+
     public void Reset()
     {
         Phase = FocusPhase.Work;
@@ -108,6 +156,9 @@ public sealed class FocusSession
         );
     }
 }
+
+/// <summary>Timer widget options stored through <see cref="DockSettings.SetWidgetOptions{T}"/>.</summary>
+public sealed record TimerOptions(bool PresetStarts = false);
 
 public record NoteItem(string Id, string Text, DateTimeOffset UpdatedAt, bool Archived = false);
 

@@ -52,13 +52,36 @@ internal static unsafe class ContrastColors
                 || value != 0;
         }
     }
-    public static string Background => Read(5);
-    public static string Foreground => Read(8);
-    public static string Highlight => Read(13);
-    public static string HighlightText => Read(14);
-    public static bool Light =>
-        (GetSysColor(5) & 255) + (GetSysColor(5) >> 8 & 255) + (GetSysColor(5) >> 16 & 255) > 382;
+
+    /// <summary>
+    /// Fixed system colors that replace the Windows ones, set only by the review fixtures
+    /// (<see cref="ContrastReview"/>); null reads the current Windows colors.
+    /// </summary>
+    public static ContrastPalette? Fixture { get; set; }
+
+    public static string Background => Fixture?.Background ?? Read(5);
+    public static string Foreground => Fixture?.Foreground ?? Read(8);
+    public static string Highlight => Fixture?.Highlight ?? Read(13);
+    public static string HighlightText => Fixture?.HighlightText ?? Read(14);
+    public static string GrayText => Fixture?.GrayText ?? Read(17);
+    public static bool Light
+    {
+        get
+        {
+            var color = Ui.Color(Background);
+            return color.R + color.G + color.B > 382;
+        }
+    }
 }
+
+/// <summary>The system colors high contrast uses, as #RRGGBB strings.</summary>
+internal sealed record ContrastPalette(
+    string Background,
+    string Foreground,
+    string Highlight,
+    string HighlightText,
+    string GrayText
+);
 
 public sealed partial class MainWindow
 {
@@ -85,6 +108,9 @@ public sealed partial class MainWindow
         animations = ContrastColors.AnimationsEnabled;
         contrast = ContrastColors.Enabled;
         if (LaunchOptions.Current.CheckVisual && LaunchOptions.Current.Has("--review-contrast"))
+            contrast = true;
+        ContrastColors.Fixture = ContrastReview.Requested(LaunchOptions.Current);
+        if (ContrastColors.Fixture != null)
             contrast = true;
         var mode = AccessibilityPolicy.Resolve(
             settings.ReducedMotion,

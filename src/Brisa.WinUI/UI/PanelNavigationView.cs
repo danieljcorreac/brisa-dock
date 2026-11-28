@@ -43,7 +43,7 @@ public sealed partial class MainWindow
     void ConfigurePageBack(string id)
     {
         string? parent = PanelNavigation.Parent(id);
-        if (id == "quota-history")
+        if (id == PageIds.QuotaHistory)
             parent = usageFeature.QuotaHistoryProvider;
         panel?.SetBackNavigation(
             id == PageIds.Message ? messageReturn

@@ -34,7 +34,11 @@ internal sealed class CaptionedTile
     public TextBlock Value { get; }
     public TextBlock Caption { get; }
 
-    public ProgressRing AddRing(string ink)
+    /// <summary>
+    /// Adds a 34 px <see cref="MeterRing"/> with the value text centred inside. Write whole
+    /// numbers without the percent sign so "100" fits; the caption names the reading.
+    /// </summary>
+    public MeterRing AddRing(string ink)
     {
         var face = new Grid
         {
@@ -42,14 +46,7 @@ internal sealed class CaptionedTile
             Height = 34,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        var ring = new ProgressRing
-        {
-            Width = 34,
-            Height = 34,
-            IsIndeterminate = false,
-            Value = 0,
-            Foreground = Ui.Brush(ink),
-        };
+        var ring = new MeterRing(34, 3, ink);
         face.Children.Add(ring);
         Value.FontSize = 11;
         face.Children.Add(Value);

@@ -9,53 +9,108 @@ namespace Brisa.WinUI;
 
 internal record DiskReading(string Name, long AvailableFreeSpace, long TotalSize);
 
-internal sealed class LocalMetrics(TimeProvider time)
+/// <summary>
+/// Network rates for the tile and panel. The filtered adapter list is cached and refreshed every
+/// 15 seconds or when Windows reports an address or availability change; counters are read per
+/// adapter, so one failing adapter does not hide the others.
+/// </summary>
+internal sealed class LocalMetrics
 {
+    static readonly TimeSpan AdapterRefresh = TimeSpan.FromSeconds(15);
+    readonly TimeProvider time;
+    readonly long start;
     readonly NetworkMeter network = new();
-    public double Download { get; private set; }
-    public double Upload { get; private set; }
-    public Queue<double> DownloadHistory { get; } = new();
+    readonly RateSmoother download = new();
+    readonly RateSmoother upload = new();
+    NetworkInterface[] adapters = [];
+    long adaptersRead;
+    volatile bool adaptersChanged = true;
+
+    public LocalMetrics(TimeProvider time)
+    {
+        this.time = time;
+        start = time.GetTimestamp();
+        // Raised on a thread-pool thread: only mark the cached list as stale.
+        NetworkChange.NetworkAddressChanged += (_, _) => adaptersChanged = true;
+        NetworkChange.NetworkAvailabilityChanged += (_, _) => adaptersChanged = true;
+    }
+
+    /// <summary>Smoothed download rate in bytes per second, for display.</summary>
+    public double Download => download.Shown;
+
+    /// <summary>Smoothed upload rate in bytes per second, for display.</summary>
+    public double Upload => upload.Shown;
+
+    /// <summary>True when no connected adapter could be read.</summary>
+    public bool Offline { get; private set; }
+
+    /// <summary>Recent download rates for the sparkline.</summary>
+    public NetworkGraph History { get; } = new(30);
+
+    /// <summary>Changes with every sample, so views can skip unchanged redraws.</summary>
+    public int Revision { get; private set; }
 
     public void ReadNetwork()
     {
-        try
+        if (adaptersChanged || time.GetElapsedTime(adaptersRead) >= AdapterRefresh)
         {
-            long down = 0,
-                up = 0;
-            foreach (
-                var nic in NetworkInterface
+            adaptersChanged = false;
+            adaptersRead = time.GetTimestamp();
+            try
+            {
+                adapters = NetworkInterface
                     .GetAllNetworkInterfaces()
                     .Where(n =>
-                        n.OperationalStatus == OperationalStatus.Up
-                        && n.NetworkInterfaceType
+                        n.NetworkInterfaceType
                             is not NetworkInterfaceType.Loopback
                                 and not NetworkInterfaceType.Tunnel
                     )
-            )
-            {
-                var s = nic.GetIPStatistics();
-                down += s.BytesReceived;
-                up += s.BytesSent;
+                    .ToArray();
             }
-            (Download, Upload) = network.Sample(down, up, time.GetLocalNow());
-            DownloadHistory.Enqueue(Download);
-            while (DownloadHistory.Count > 45)
-                DownloadHistory.Dequeue();
+            catch (NetworkInformationException)
+            {
+                adapters = [];
+            }
         }
-        catch (NetworkInformationException)
-        {
-            Download = Upload = 0;
-        }
+        var counters = new List<InterfaceCounters>(adapters.Length);
+        foreach (var adapter in adapters)
+            try
+            {
+                if (adapter.OperationalStatus != OperationalStatus.Up)
+                    continue;
+                var statistics = adapter.GetIPStatistics();
+                counters.Add(new(adapter.Id, statistics.BytesReceived, statistics.BytesSent));
+            }
+            catch (Exception e)
+                when (e is NetworkInformationException or PlatformNotSupportedException) { }
+        Offline = counters.Count == 0;
+        var (down, up) = network.Sample(counters, time.GetElapsedTime(start));
+        download.Next(down);
+        upload.Next(up);
+        History.Add(down);
+        Revision++;
     }
 
-    public static string Rate(double value) =>
-        value >= 1048576 ? $"{value / 1048576:0.0} MB/s"
-        : value >= 1024 ? $"{value / 1024:0} KB/s"
-        : $"{value:0} B/s";
+    /// <summary>Roots of the drives that are ready. Blocking: call it off the UI thread.</summary>
+    public static string[] ReadyDrives() =>
+        DriveInfo
+            .GetDrives()
+            .Where(d =>
+            {
+                try
+                {
+                    return d.IsReady;
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    BackgroundDiagnostics.Record("drive-readiness", error);
+                    return false;
+                }
+            })
+            .Select(d => d.Name)
+            .ToArray();
 
-    public static string Size(long value) =>
-        value >= 1073741824 ? $"{value / 1073741824d:0.0} GB" : $"{value / 1048576d:0.0} MB";
-
+    /// <summary>Reads one drive. Blocking: call it off the UI thread.</summary>
     public static DiskReading? Drive(string? selected)
     {
         try
@@ -75,27 +130,68 @@ internal sealed class LocalMetrics(TimeProvider time)
 
 internal static class DesktopUtilities
 {
+    /// <summary>Items and bytes in every drive's bin; null when Windows cannot read it. Blocking.</summary>
     public static (long Items, long Bytes)? RecycleBin()
     {
         var info = new BinInfo { Size = (uint)Marshal.SizeOf<BinInfo>() };
         return SHQueryRecycleBin(null, ref info) == 0 ? (info.Items, info.Bytes) : null;
     }
 
-    public static void EmptyBin(nint owner) => SHEmptyRecycleBin(owner, null, 0); // Windows shows its own confirmation.
+    /// <summary>
+    /// Empties the bin on a short-lived STA thread, so the UI thread keeps running while Windows
+    /// shows its own confirmation. Returns the HRESULT: 0 when emptied, non-zero when the user
+    /// cancelled or Windows failed.
+    /// </summary>
+    public static Task<int> EmptyBin(nint owner)
+    {
+        var completion = new TaskCompletionSource<int>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                completion.SetResult(SHEmptyRecycleBin(owner, null, 0));
+            }
+            catch (Exception error)
+            {
+                // Deliberate catch-all: report a neutral "not emptied" instead of crashing.
+                BackgroundDiagnostics.Record("recycle-bin-empty", error);
+                completion.SetResult(-1);
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "Brisa Recycle Bin",
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return completion.Task;
+    }
 
     public static void TimerAlert() => MessageBeep(0x40);
+
+    /// <summary>Whether the Windows on-screen keyboard window exists.</summary>
+    public static bool KeyboardOpen => FindWindow("OSKMainClass", null) != 0;
 
     public static void Keyboard()
     {
         var existing = FindWindow("OSKMainClass", null);
         if (existing != 0)
-            PostMessage(existing, 0x10, 0, 0);
+        {
+            // The keyboard runs with UI access, so Windows usually refuses WM_CLOSE from the
+            // dock; its UI Automation window pattern closes it instead.
+            if (!PostMessage(existing, 0x10, 0, 0) && !WindowAutomation.Close(existing))
+                throw new InvalidOperationException("The on-screen keyboard did not close.");
+        }
         else
-            Process.Start(
-                new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "osk.exe"))
-                {
-                    UseShellExecute = true,
-                }
-            );
+            using (
+                Process.Start(
+                    new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "osk.exe"))
+                    {
+                        UseShellExecute = true,
+                    }
+                )
+            ) { }
     }
 }
