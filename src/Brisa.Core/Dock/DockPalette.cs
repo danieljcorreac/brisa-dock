@@ -54,6 +54,12 @@ public readonly record struct DockPalette(bool Light, bool Midnight, bool Transl
         : Midnight ? "#202A39"
         : "#354A5C";
     public string FolderGlyph => Light ? "#9A6835" : "#E5BE85";
+
+    /// <summary>Fallback glyph of a shortcut whose icon is not available yet.</summary>
+    public string ShortcutGlyph => Light ? "#3C6A9E" : DockColors.ShortcutGlyph;
+
+    /// <summary>Fallback glyph of the Files shortcut and of folder shortcuts.</summary>
+    public string FilesShortcutGlyph => Light ? "#9A6835" : DockColors.FilesShortcutGlyph;
     public string SelectedDayText => Light ? "#FFFFFF" : "#142B24";
     public string BatteryLow => Light ? "#A53E32" : "#F2A995";
     public string SwatchInk => Light ? "#486D63" : "#B9E9D6";

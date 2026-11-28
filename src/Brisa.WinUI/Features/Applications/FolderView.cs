@@ -101,6 +101,7 @@ internal sealed partial class AppLibraryFeature
             body.Children.Add(query);
             var results = Ui.Stack(10);
             body.Children.Add(results);
+            bool first = true;
             void Render()
             {
                 results.Children.Clear();
@@ -152,9 +153,26 @@ internal sealed partial class AppLibraryFeature
                     button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                     return (FrameworkElement)button;
                 });
-                results.Children.Add(ChoiceUi.Group(2, cards));
+                var grid = ChoiceUi.Group(2, cards);
+                results.Children.Add(grid);
+                // The first listing slides in once; filtering swaps results in place.
+                if (first)
+                    Ui.Enter(grid);
+                first = false;
             }
-            query.TextChanged += (_, _) => Render();
+            // Filter after a short pause in typing instead of rebuilding every card per key.
+            var debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
+            debounce.Tick += (_, _) =>
+            {
+                debounce.Stop();
+                if (Current())
+                    Render();
+            };
+            query.TextChanged += (_, _) =>
+            {
+                debounce.Stop();
+                debounce.Start();
+            };
             Render();
             if (listing.Truncated)
                 body.Children.Add(
@@ -164,7 +182,10 @@ internal sealed partial class AppLibraryFeature
                         Ui.MutedColor
                     )
                 );
-            panels.ShowPage(page, title, "VISTA RÁPIDA DE CARPETA", body);
+            // Filtering shortens or lengthens the list; the panel height follows it.
+            var live = new LiveDockPage(page, title, "VISTA RÁPIDA DE CARPETA", body, () => { });
+            panels.ShowLivePage(live);
+            LivePageLayout.FollowHeight(panels, live, body);
         }
         catch (OperationCanceledException) { }
         catch (Exception e)

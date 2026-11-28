@@ -367,9 +367,9 @@ public sealed partial class MainWindow
                 Ui.Glyph(
                     shortcut?.Folder == true || shortcut?.Id == "files" ? "\uE8B7" : "\uE8A5",
                     30,
-                    shortcut?.Id == "files"
-                        ? DockColors.FilesShortcutGlyph
-                        : DockColors.ShortcutGlyph
+                    shortcut?.Folder == true || shortcut?.Id == "files"
+                        ? Ui.Palette.FilesShortcutGlyph
+                        : Ui.Palette.ShortcutGlyph
                 )
             );
             _ = LoadIconAsync(holder, target);
