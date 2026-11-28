@@ -222,6 +222,16 @@ internal sealed class MediaFeature : IDockWidget
     public FrameworkElement BuildTile(Action openPanel)
     {
         var art = new Grid { Width = 34, Height = 34 };
+        // Artwork and placeholder stay mounted; updates only swap the source and visibility.
+        var artImage = new Image
+        {
+            Width = 34,
+            Height = 34,
+            Stretch = Stretch.UniformToFill,
+        };
+        var artPlaceholder = Ui.Glyph("\uE8D6", 26, Ui.Palette.MediaTilePlaceholder);
+        art.Children.Add(artImage);
+        art.Children.Add(artPlaceholder);
         var title = Ui.Text(mediaTitle, 12, bold: true);
         title.MaxLines = 1;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -249,27 +259,11 @@ internal sealed class MediaFeature : IDockWidget
         {
             title.Text = mediaTitle;
             artist.Text = mediaArtist;
-            if (mediaArt != null)
-            {
-                if (art.Children.FirstOrDefault() is not Image image || image.Source != mediaArt)
-                {
-                    art.Children.Clear();
-                    art.Children.Add(
-                        new Image
-                        {
-                            Source = mediaArt,
-                            Width = 34,
-                            Height = 34,
-                            Stretch = Stretch.UniformToFill,
-                        }
-                    );
-                }
-            }
-            else if (art.Children.FirstOrDefault() is not FontIcon)
-            {
-                art.Children.Clear();
-                art.Children.Add(Ui.Glyph("\uE8D6", 26, Ui.Palette.MediaTilePlaceholder));
-            }
+            if (!ReferenceEquals(artImage.Source, mediaArt))
+                artImage.Source = mediaArt;
+            artImage.Visibility = mediaArt == null ? Visibility.Collapsed : Visibility.Visible;
+            artPlaceholder.Visibility =
+                mediaArt == null ? Visibility.Visible : Visibility.Collapsed;
             pauseGlyph.Glyph = mediaPlaying ? "\uE769" : "\uE768";
             pause.IsEnabled = mediaSession != null && mediaCanToggle;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
