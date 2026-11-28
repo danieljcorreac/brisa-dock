@@ -284,6 +284,7 @@ public sealed partial class MainWindow : Window
             dockBehavior?.Dispose();
             usageFeature.StopWatching();
             lifetime.Cancel();
+            usageFeature.Dispose();
             timer.Stop();
             widgets.Dispose();
             panel?.Close();
