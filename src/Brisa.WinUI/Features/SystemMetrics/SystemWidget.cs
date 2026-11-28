@@ -8,6 +8,7 @@ internal sealed class SystemWidget(IDockTiles tiles, SystemStats stats, Action o
 {
     TextBlock? cpu,
         ram;
+    TileDescription? description;
 
     public string Id => WidgetIds.System;
 
@@ -39,15 +40,20 @@ internal sealed class SystemWidget(IDockTiles tiles, SystemStats stats, Action o
         }
         cpu = Add("CPU", 0);
         ram = Add("RAM", 1);
-        return tiles.Tile(columns, "Sistema", openPanel, 112);
+        var tile = tiles.Tile(columns, "Sistema", openPanel, 112);
+        description = new TileDescription(tile);
+        return tile;
     }
 
     public void OpenPanel() => open();
 
     public void Tick(DateTimeOffset now)
     {
-        Set(cpu, $"{stats.Cpu:0}%");
-        Set(ram, $"{stats.MemoryPercent:0}%");
+        string processor = stats.Cpu is { } load ? $"{MeterMotion.Whole(load)}%" : "—";
+        string memory = stats.TotalGb > 0 ? $"{MeterMotion.Whole(stats.MemoryPercent)}%" : "—";
+        Set(cpu, processor);
+        Set(ram, memory);
+        description?.Set($"CPU {processor.TrimEnd('%')} %, RAM {memory.TrimEnd('%')} %");
     }
 
     static void Set(TextBlock? text, string next)
@@ -60,5 +66,6 @@ internal sealed class SystemWidget(IDockTiles tiles, SystemStats stats, Action o
     {
         cpu = null;
         ram = null;
+        description = null;
     }
 }

@@ -645,7 +645,7 @@ internal sealed class TasksFeature(
             Definition(WidgetIds.Tasks),
             open,
             MetricShape.Tasks,
-            (value, _, progress, _, _, _, _) =>
+            (value, _, progress, _, _) =>
             {
                 int total = settings.Tasks.Count(t => !t.Archived);
                 int done = settings.Tasks.Count(t => !t.Archived && t.Done);

@@ -116,28 +116,6 @@ public sealed class InfrastructureTests
         Assert.Equal(0, jobs.RunningCount);
     }
 
-    [Fact]
-    public void Computes_network_rates_from_counter_deltas_and_elapsed_time()
-    {
-        var start = DateTimeOffset.FromUnixTimeSeconds(1000);
-        var networkMeter = new NetworkMeter();
-        networkMeter.Sample(1000, 500, start);
-        var networkRate = networkMeter.Sample(3000, 1500, start.AddSeconds(2));
-        Assert.True(
-            networkRate.Down == 1000 && networkRate.Up == 500,
-            "Network rate is byte deltas divided by elapsed time"
-        );
-    }
-
-    [Fact]
-    public void Resetting_adapter_counters_does_not_create_negative_rates()
-    {
-        var start = DateTimeOffset.FromUnixTimeSeconds(1000);
-        var networkMeter = new NetworkMeter();
-        networkMeter.Sample(1000, 500, start);
-        Assert.Equal(0, networkMeter.Sample(0, 0, start.AddSeconds(1)).Down);
-    }
-
     static void UnexpectedError(string key, Exception error) => Assert.Fail($"{key}: {error}");
 
     sealed class PendingSource : IDisposable

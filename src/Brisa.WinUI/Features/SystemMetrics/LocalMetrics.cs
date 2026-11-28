@@ -9,45 +9,108 @@ namespace Brisa.WinUI;
 
 internal record DiskReading(string Name, long AvailableFreeSpace, long TotalSize);
 
-internal sealed class LocalMetrics(TimeProvider time)
+/// <summary>
+/// Network rates for the tile and panel. The filtered adapter list is cached and refreshed every
+/// 15 seconds or when Windows reports an address or availability change; counters are read per
+/// adapter, so one failing adapter does not hide the others.
+/// </summary>
+internal sealed class LocalMetrics
 {
+    static readonly TimeSpan AdapterRefresh = TimeSpan.FromSeconds(15);
+    readonly TimeProvider time;
+    readonly long start;
     readonly NetworkMeter network = new();
-    public double Download { get; private set; }
-    public double Upload { get; private set; }
-    public Queue<double> DownloadHistory { get; } = new();
+    readonly RateSmoother download = new();
+    readonly RateSmoother upload = new();
+    NetworkInterface[] adapters = [];
+    long adaptersRead;
+    volatile bool adaptersChanged = true;
+
+    public LocalMetrics(TimeProvider time)
+    {
+        this.time = time;
+        start = time.GetTimestamp();
+        // Raised on a thread-pool thread: only mark the cached list as stale.
+        NetworkChange.NetworkAddressChanged += (_, _) => adaptersChanged = true;
+        NetworkChange.NetworkAvailabilityChanged += (_, _) => adaptersChanged = true;
+    }
+
+    /// <summary>Smoothed download rate in bytes per second, for display.</summary>
+    public double Download => download.Shown;
+
+    /// <summary>Smoothed upload rate in bytes per second, for display.</summary>
+    public double Upload => upload.Shown;
+
+    /// <summary>True when no connected adapter could be read.</summary>
+    public bool Offline { get; private set; }
+
+    /// <summary>Recent download rates for the sparkline.</summary>
+    public NetworkGraph History { get; } = new(30);
+
+    /// <summary>Changes with every sample, so views can skip unchanged redraws.</summary>
+    public int Revision { get; private set; }
 
     public void ReadNetwork()
     {
-        try
+        if (adaptersChanged || time.GetElapsedTime(adaptersRead) >= AdapterRefresh)
         {
-            long down = 0,
-                up = 0;
-            foreach (
-                var nic in NetworkInterface
+            adaptersChanged = false;
+            adaptersRead = time.GetTimestamp();
+            try
+            {
+                adapters = NetworkInterface
                     .GetAllNetworkInterfaces()
                     .Where(n =>
-                        n.OperationalStatus == OperationalStatus.Up
-                        && n.NetworkInterfaceType
+                        n.NetworkInterfaceType
                             is not NetworkInterfaceType.Loopback
                                 and not NetworkInterfaceType.Tunnel
                     )
-            )
-            {
-                var s = nic.GetIPStatistics();
-                down += s.BytesReceived;
-                up += s.BytesSent;
+                    .ToArray();
             }
-            (Download, Upload) = network.Sample(down, up, time.GetLocalNow());
-            DownloadHistory.Enqueue(Download);
-            while (DownloadHistory.Count > 45)
-                DownloadHistory.Dequeue();
+            catch (NetworkInformationException)
+            {
+                adapters = [];
+            }
         }
-        catch (NetworkInformationException)
-        {
-            Download = Upload = 0;
-        }
+        var counters = new List<InterfaceCounters>(adapters.Length);
+        foreach (var adapter in adapters)
+            try
+            {
+                if (adapter.OperationalStatus != OperationalStatus.Up)
+                    continue;
+                var statistics = adapter.GetIPStatistics();
+                counters.Add(new(adapter.Id, statistics.BytesReceived, statistics.BytesSent));
+            }
+            catch (Exception e)
+                when (e is NetworkInformationException or PlatformNotSupportedException) { }
+        Offline = counters.Count == 0;
+        var (down, up) = network.Sample(counters, time.GetElapsedTime(start));
+        download.Next(down);
+        upload.Next(up);
+        History.Add(down);
+        Revision++;
     }
 
+    /// <summary>Roots of the drives that are ready. Blocking: call it off the UI thread.</summary>
+    public static string[] ReadyDrives() =>
+        DriveInfo
+            .GetDrives()
+            .Where(d =>
+            {
+                try
+                {
+                    return d.IsReady;
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    BackgroundDiagnostics.Record("drive-readiness", error);
+                    return false;
+                }
+            })
+            .Select(d => d.Name)
+            .ToArray();
+
+    /// <summary>Reads one drive. Blocking: call it off the UI thread.</summary>
     public static DiskReading? Drive(string? selected)
     {
         try
