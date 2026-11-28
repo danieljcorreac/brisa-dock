@@ -10,6 +10,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - "Buscar o abrir" checks a typed local path after a pause in typing and its hint says "No se encuentra esa carpeta o archivo." before Intro is pressed; network paths are still checked only when opened.
 - "Añadir accesos" opens with its search box focused, also while the application list is still loading, instead of leaving focus on the panel.
 - "Añadir accesos" shows the installed applications when it is the first panel opened after Brisa starts, instead of staying on "Buscando aplicaciones en este equipo…" when the list was already read in the background. "Editar acceso" no longer waits forever on "Buscando ventanas…" for the same reason.
+- Closing one window from the window previews panel no longer closes the whole panel while the application still has other windows: refreshing the dock's application tiles no longer takes focus from the open panel.
 
 ## [0.19.0] - 2026-11-28
 
