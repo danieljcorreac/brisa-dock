@@ -64,6 +64,7 @@ public sealed partial class MainWindow : Window
 
     readonly StackPanel row = Ui.Stack(4, true);
     readonly WidgetRegistry widgets;
+    readonly DockTickDispatch ticks;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly CancellationTokenSource lifetime = new();
     readonly Border shell;
@@ -95,6 +96,14 @@ public sealed partial class MainWindow : Window
     {
         widgets = new();
         InitializeComponent();
+        ticks = new(
+            periodic,
+            widgets,
+            DispatcherQueue,
+            () => closing,
+            () => dockBehavior?.TilesVisible,
+            () => Tick()
+        );
         Title = "Brisa Dock";
         Native.SetAppIcon(this);
         store = new(dataDirectory ?? System.IO.Path.Combine(AppContext.BaseDirectory, "data"));
@@ -202,7 +211,7 @@ public sealed partial class MainWindow : Window
                 || DockHasKeyboardFocus(),
             () => panel?.AppWindow.Hide()
         );
-        dockBehavior.TilesRevealed += QueueVisibleTileRefresh;
+        dockBehavior.TilesRevealed += ticks.QueueVisibleTileRefresh;
         SetupWindowsIntegration();
         try
         {
@@ -242,7 +251,7 @@ public sealed partial class MainWindow : Window
             if (closing)
                 return;
             Tick(immediate: false);
-            periodic.Run(DockTickSlot.ReleaseUpdates, DockTickSlot.ScheduledSources);
+            ticks.RunScheduledSources();
         };
         timer.Start();
         Tick();
@@ -661,39 +670,13 @@ public sealed partial class MainWindow : Window
         {
             CheckMonitorTopology();
             WindowDiagnostics.Write(this, shell, panel, background.RunningCount);
-            periodic.Run(DockTickSlot.Metrics, DockTickSlot.Metrics);
-            if (!TilesPaused && dockBehavior?.TilesVisible != false)
-                periodic.Run(
-                    DockTickSlot.ApplicationIndicators,
-                    DockTickSlot.ApplicationIndicators
-                );
-            periodic.Run(DockTickSlot.LocalWidgets, DockTickSlot.LocalWidgets);
-            if (!TilesPaused && (immediate || dockBehavior?.TilesVisible != false))
-                widgets.Tick(DateTimeOffset.Now, immediate);
-            periodic.Run(DockTickSlot.Productivity, DockTickSlot.CalendarReminders);
+            ticks.Tick(immediate);
         }
         finally
         {
             RuntimeHealth.Tick(Stopwatch.GetElapsedTime(tickStarted).TotalMilliseconds);
         }
         SampleEndurance();
-    }
-
-    bool revealRefreshQueued;
-    bool powerSuspended;
-    bool sessionLocked;
-    bool TilesPaused => powerSuspended || sessionLocked;
-
-    void QueueVisibleTileRefresh()
-    {
-        if (closing || revealRefreshQueued)
-            return;
-        revealRefreshQueued = DispatcherQueue.TryEnqueue(() =>
-        {
-            revealRefreshQueued = false;
-            if (!closing && !TilesPaused && dockBehavior?.TilesVisible == true)
-                Tick();
-        });
     }
 
     void ShiftWidget(string id, int delta)
