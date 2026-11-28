@@ -6,6 +6,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ### Dock
 - Dock tiles give brief press feedback, and hover follows the tile kind: application and dock-control icons magnify by the chosen amount, while widget tiles lift slightly instead of jumping.
+- With reduced motion, button backgrounds (hover, press, the selected calendar day) change at once instead of fading.
 - Every tile describes its current reading to screen readers and, with hover names on, in its tooltip; long tile values shrink to fit, and the music tile's idle message uses the artwork's width so "Sin reproducción" reads whole.
 - Progress meters draw low values such as 3 % instead of nothing, skip changes too small to see, and meters, rings and the calendar's today marker follow high-contrast colors.
 - Panels can choose where focus lands when they open (search box, volume slider, main button), and panels whose lists change height follow them without moving their anchor.

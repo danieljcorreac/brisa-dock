@@ -259,9 +259,39 @@ internal static partial class Ui
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         button.IsEnabledChanged += (_, _) => button.Opacity = button.IsEnabled ? 1 : .45;
+        button.Loaded += (_, _) =>
+        {
+            if (ReducedMotion)
+                StillBackground(button);
+        };
         AutomationProperties.SetName(button, name);
         ToolTipService.SetToolTip(button, name);
         return button;
+    }
+
+    /// <summary>
+    /// Removes the short brush transition WinUI's control templates use when a background
+    /// changes (hover, press, a selected day), so it switches at once under reduced motion.
+    /// </summary>
+    static void StillBackground(DependencyObject element, int depth = 0)
+    {
+        switch (element)
+        {
+            case ContentPresenter presenter:
+                presenter.BackgroundTransition = null;
+                break;
+            case Border border:
+                border.BackgroundTransition = null;
+                break;
+            case Panel panel:
+                panel.BackgroundTransition = null;
+                break;
+        }
+        // The transitions sit on the template root and its first layers, not in the content.
+        if (depth >= 2)
+            return;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            StillBackground(VisualTreeHelper.GetChild(element, i), depth + 1);
     }
 
     public static Border Card(UIElement child, double padding = 16) =>
