@@ -56,6 +56,7 @@ internal static unsafe class ContrastColors
     public static string Foreground => Read(8);
     public static string Highlight => Read(13);
     public static string HighlightText => Read(14);
+    public static string GrayText => Read(17);
     public static bool Light =>
         (GetSysColor(5) & 255) + (GetSysColor(5) >> 8 & 255) + (GetSysColor(5) >> 16 & 255) > 382;
 }

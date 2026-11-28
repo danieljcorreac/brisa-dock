@@ -91,9 +91,9 @@ internal sealed class SessionFeature(
             {
                 Width = 186,
                 Height = 186,
-                Stroke = Ui.Brush(Ui.Palette.ProductivityProgress),
+                Stroke = Ui.MeterTrack(Ui.Palette.ProductivityProgress),
                 StrokeThickness = 4,
-                Opacity = .16,
+                Opacity = Ui.HighContrast ? 1 : .16,
             }
         );
         var focusRing = new ProgressRing
@@ -102,7 +102,7 @@ internal sealed class SessionFeature(
             Height = 186,
             IsIndeterminate = false,
             Value = 0,
-            Foreground = Ui.Brush(Ui.Palette.FocusRing),
+            Foreground = Ui.MeterInk(Ui.Palette.FocusRing),
         };
         face.Children.Add(focusRing);
         var inside = Ui.Stack(3);

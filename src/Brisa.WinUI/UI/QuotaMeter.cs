@@ -10,7 +10,11 @@ using Windows.Foundation;
 
 namespace Brisa.WinUI;
 
-/// <summary>Animate only real quota changes, starting at the currently displayed percentage.</summary>
+/// <summary>
+/// Animate only visible quota changes, starting at the currently displayed percentage. Decisions
+/// come from <see cref="MeterMotion"/>: unchanged values do nothing, reduced motion and unloaded
+/// meters snap, and changes below about half a percent or one pixel snap.
+/// </summary>
 internal sealed class QuotaMeter : Grid
 {
     readonly ScaleTransform scale = new() { ScaleX = 0, ScaleY = 1 };
@@ -23,7 +27,7 @@ internal sealed class QuotaMeter : Grid
     {
         Height = height;
         VerticalAlignment = VerticalAlignment.Center;
-        Background = Ui.Brush(DockColors.MeterTrack);
+        Background = Ui.MeterTrack();
         CornerRadius = new CornerRadius(2);
         ink.RenderTransform = scale;
         ink.RenderTransformOrigin = new Point(0, .5);
@@ -32,47 +36,64 @@ internal sealed class QuotaMeter : Grid
         Set(value, foreground);
     }
 
-    public void Set(double value, string foreground)
+    /// <summary>Shows <paramref name="value"/>, animating it when the change is visible.</summary>
+    public void Set(double value, string foreground) => Set(value, foreground, animate: true);
+
+    /// <summary>
+    /// Shows <paramref name="value"/>; pass <paramref name="animate"/> false for per-second
+    /// readings or restored values that should appear without motion.
+    /// </summary>
+    public void Set(double value, string foreground, bool animate)
     {
         value = double.IsFinite(value) ? Math.Clamp(value, 0, 100) : 0;
-        if (Value != value)
+        double previous = Value;
+        var change = MeterMotion.Decide(
+            scale.ScaleX * 100,
+            previous,
+            value,
+            ActualWidth,
+            Ui.ReducedMotion,
+            animate && IsLoaded
+        );
+        if (change != MeterChange.None)
         {
-            double previous = Value;
             Value = value;
-            double visible = scale.ScaleX;
-            if (Ui.ReducedMotion || !IsLoaded || ActualWidth <= 0)
+            if (change == MeterChange.Snap)
                 SnapToValue();
             else
-            {
-                transition?.Stop();
-                scale.ScaleX = visible;
-                var storyboard = new Storyboard();
-                var animation = new DoubleAnimation
-                {
-                    From = visible,
-                    To = value / 100,
-                    Duration = new Duration(TimeSpan.FromMilliseconds(220)),
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                };
-                Storyboard.SetTarget(animation, scale);
-                Storyboard.SetTargetProperty(animation, "ScaleX");
-                storyboard.Children.Add(animation);
-                transition = storyboard;
-                storyboard.Completed += (_, _) =>
-                {
-                    if (ReferenceEquals(transition, storyboard))
-                        SnapToValue();
-                };
-                storyboard.Begin();
-            }
+                AnimateFrom(scale.ScaleX);
             if (FrameworkElementAutomationPeer.FromElement(this) is QuotaMeterPeer peer)
                 peer.Notify(previous, value);
         }
         if (color != foreground)
         {
             color = foreground;
-            ink.Background = Ui.Brush(foreground);
+            ink.Background = Ui.MeterInk(foreground);
         }
+    }
+
+    void AnimateFrom(double visible)
+    {
+        transition?.Stop();
+        scale.ScaleX = visible;
+        var storyboard = new Storyboard();
+        var animation = new DoubleAnimation
+        {
+            From = visible,
+            To = Value / 100,
+            Duration = new Duration(TimeSpan.FromMilliseconds(MeterMotion.DurationMs)),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        Storyboard.SetTarget(animation, scale);
+        Storyboard.SetTargetProperty(animation, "ScaleX");
+        storyboard.Children.Add(animation);
+        transition = storyboard;
+        storyboard.Completed += (_, _) =>
+        {
+            if (ReferenceEquals(transition, storyboard))
+                SnapToValue();
+        };
+        storyboard.Begin();
     }
 
     void SnapToValue()

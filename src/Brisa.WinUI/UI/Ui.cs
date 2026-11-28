@@ -34,6 +34,8 @@ internal static partial class Ui
         Highlight,
         HighlightText,
         Border,
+        Ink,
+        Track,
     }
 
     static readonly List<(
@@ -47,7 +49,8 @@ internal static partial class Ui
         role switch
         {
             ContrastRole.Background => ContrastColors.Background,
-            ContrastRole.Highlight => ContrastColors.Highlight,
+            ContrastRole.Highlight or ContrastRole.Ink => ContrastColors.Highlight,
+            ContrastRole.Track => ContrastColors.GrayText,
             ContrastRole.HighlightText => ContrastColors.HighlightText,
             _ => ContrastColors.Foreground,
         };
@@ -68,7 +71,9 @@ internal static partial class Ui
             if (entry.Brush.TryGetTarget(out var brush))
                 brush.Color = Color(
                     HighContrast ? ContrastColor(entry.Role)
-                    : !entry.CreatedInContrast ? entry.Original
+                    : !entry.CreatedInContrast
+                    || entry.Role is ContrastRole.Ink or ContrastRole.Track
+                        ? entry.Original
                     : entry.Role switch
                     {
                         ContrastRole.Background => Surface,
@@ -79,6 +84,19 @@ internal static partial class Ui
                     }
                 );
     }
+
+    /// <summary>
+    /// Ink of a meter, ring or marker: <paramref name="color"/> in the normal themes and the
+    /// system highlight color in high contrast, following later contrast changes.
+    /// </summary>
+    public static SolidColorBrush MeterInk(string color) => Adaptive(color, ContrastRole.Ink);
+
+    /// <summary>
+    /// Track behind a meter or ring: <paramref name="color"/> (the shared meter track by
+    /// default) in the normal themes and the system gray text color in high contrast.
+    /// </summary>
+    public static SolidColorBrush MeterTrack(string? color = null) =>
+        Adaptive(color ?? Brisa.Core.DockColors.MeterTrack, ContrastRole.Track);
 
     public static bool Light { get; set; }
     public static bool Midnight { get; set; }

@@ -48,7 +48,8 @@ internal sealed class LocalUtilitiesFeature(
                 : id == WidgetIds.MonthProgress ? CalendarProgress.Month(now)
                 : CalendarProgress.Year(now);
             value.Text = $"{percent:0.00}%";
-            meter.Set(percent, Ui.MetricAccent);
+            // A per-second reading: show it without motion.
+            meter.Set(percent, Ui.MetricAccent, animate: false);
             detail.Text =
                 id == WidgetIds.DayProgress ? now.ToString("dddd d MMMM · HH:mm", Ui.Spanish)
                 : id == WidgetIds.MonthProgress
