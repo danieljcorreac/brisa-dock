@@ -4,7 +4,11 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
-No additional changes recorded.
+### Fixed
+- Widgets can be reordered by touch and pen while organizing the dock, and shortcuts by dragging their handle in the applications page; the dock and the list no longer pan instead. Panning from elsewhere still scrolls them.
+- World time names the place as the Windows zone list spells it ("TOKIO", "PARÍS"), falling back to the zone's own city name when the list does not include it.
+- "Buscar o abrir" checks a typed local path after a pause in typing and its hint says "No se encuentra esa carpeta o archivo." before Intro is pressed; network paths are still checked only when opened.
+- "Añadir accesos" opens with its search box focused, also while the application list is still loading, instead of leaving focus on the panel.
 
 ## [0.19.0] - 2026-11-28
 
@@ -58,12 +62,6 @@ No additional changes recorded.
 
 ### Maintenance
 - Shared building blocks for widgets (`MeterRing`, `MeterMotion`, `TileDescription`, `ByteFormat`, `ClockFormat`, `TileTextFit`, `DockTileMotion`, `IDockWork.RefreshWidget`, per-widget tick intervals, initial panel focus, `LivePageLayout.FollowHeight`) are documented in `docs/WIDGETS.md`, with the motion, accessibility, undo and reminder rules.
-
-### Fixed
-- Widgets can be reordered by touch and pen while organizing the dock, and shortcuts by dragging their handle in the applications page; the dock and the list no longer pan instead. Panning from elsewhere still scrolls them.
-- World time names the place as the Windows zone list spells it ("TOKIO", "PARÍS"), falling back to the zone's own city name when the list does not include it.
-- "Buscar o abrir" checks a typed local path after a pause in typing and its hint says "No se encuentra esa carpeta o archivo." before Intro is pressed; network paths are still checked only when opened.
-- "Añadir accesos" opens with its search box focused, also while the application list is still loading, instead of leaving focus on the panel.
 
 ## [0.18.0] - 2026-11-28
 
