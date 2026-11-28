@@ -27,6 +27,7 @@ public sealed partial class MainWindow
     long lastNameBurst;
     bool windowChangePending;
     bool appCatalogWarming;
+    bool appCatalogRefresh;
 
     void RegisterApplicationWork()
     {
@@ -143,8 +144,14 @@ public sealed partial class MainWindow
             }
             bool changed = RunningApps.Signature(next) != RunningApps.Signature(runningApps);
             runningApps = next;
-            if (changed)
+            // The catalog's better launch targets can re-key an application that is still open:
+            // rebuild without fading it out.
+            bool catalogRefresh = appCatalogRefresh;
+            appCatalogRefresh = false;
+            if (changed && catalogRefresh)
                 RebuildAppsTile();
+            else if (changed)
+                RebuildAppsTileFading(next);
             WarmAppCatalog();
         }
         finally
@@ -176,11 +183,50 @@ public sealed partial class MainWindow
                     appCatalogWarming = false;
                     appCatalogReady = true;
                 }
+                appCatalogRefresh = true;
                 windowChangePending = true;
                 PollRunningApps();
             },
             lifetime.Token
         );
+    }
+
+    int appFadeVersion;
+
+    /// <summary>
+    /// Rebuilds the application tiles; running-only tiles whose application closed fade out
+    /// first (140 ms) instead of vanishing. Instant with reduced motion.
+    /// </summary>
+    void RebuildAppsTileFading(IReadOnlyList<RunningApp> next)
+    {
+        var gone = appMotionTargets
+            .Where(t =>
+                t.Key.StartsWith("running:", StringComparison.Ordinal)
+                && t.Tile.IsLoaded
+                && !next.Any(a => "running:" + a.Key == t.Key)
+            )
+            .Select(t => t.Tile)
+            .ToArray();
+        int version = ++appFadeVersion;
+        if (gone.Length == 0 || Ui.ReducedMotion)
+        {
+            RebuildAppsTile();
+            return;
+        }
+        foreach (var tile in gone)
+        {
+            tile.IsHitTestVisible = false;
+            Ui.Animate(tile, "Opacity", 0, 140);
+        }
+        var finish = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+        finish.Tick += (_, _) =>
+        {
+            finish.Stop();
+            // A later change already rebuilt or is fading: let it finish instead.
+            if (!closing && version == appFadeVersion)
+                RebuildAppsTile();
+        };
+        finish.Start();
     }
 
     void RebuildAppsTile()
@@ -191,6 +237,16 @@ public sealed partial class MainWindow
         if (host == null || editingDock || draggingPinned || openDockMenus > 0)
             return;
         var previousApps = CaptureAppPositions();
+        // Focus inside the old tiles would otherwise jump to the next widget when they are
+        // replaced: keep it on the same application (or the first one) instead.
+        var focused =
+            host.XamlRoot == null
+                ? null
+                : Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(host.XamlRoot);
+        string? focusedKey = appMotionTargets
+            .FirstOrDefault(t => ReferenceEquals(t.Tile, focused))
+            .Key;
+        bool focusInside = focusedKey != null || IsInside(focused as DependencyObject, host);
         StopEditorTransitions();
         pinnedTargets.Clear();
         appMotionTargets.Clear();
@@ -201,6 +257,27 @@ public sealed partial class MainWindow
         );
         SizeDock();
         AnimateWidgetPositions(new Dictionary<string, double>(), previousApps);
+        if (
+            focusInside
+            && (
+                appMotionTargets.FirstOrDefault(t => t.Key == focusedKey).Tile
+                ?? appMotionTargets.FirstOrDefault().Tile
+            )
+                is Control target
+        )
+            Ui.FocusSoon(target);
+    }
+
+    static bool IsInside(DependencyObject? element, DependencyObject container)
+    {
+        for (
+            var current = element;
+            current != null;
+            current = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(current)
+        )
+            if (ReferenceEquals(current, container))
+                return true;
+        return false;
     }
 
     FrameworkElement BuildApps()
@@ -300,9 +377,9 @@ public sealed partial class MainWindow
             var indicator = new Border
             {
                 Width = 5,
-                Height = 3,
+                Height = 4,
                 CornerRadius = new CornerRadius(2),
-                Background = Ui.Brush(Ui.Palette.ApplicationBadge),
+                Background = Ui.MeterInk(Ui.Palette.ApplicationBadge),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Visibility = key == null ? Visibility.Collapsed : Visibility.Visible,
@@ -338,6 +415,24 @@ public sealed partial class MainWindow
                     ShowAppWindows(current, target);
             }
             var button = Tile(content, name, ActivateApp, settings.IconSize + 20);
+            // Running state is not only the mark under the icon: the help text and the tooltip
+            // say it too. Tiles are rebuilt when the set of windows changes.
+            if (key != null && CurrentApp() is { } running)
+            {
+                string state =
+                    "en ejecución"
+                    + (
+                        running.Windows.Count > 1
+                            ? ", " + Ui.Count(running.Windows.Count, "ventana", "ventanas")
+                            : ""
+                    );
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(
+                    button,
+                    char.ToUpper(state[0], Ui.Spanish) + state[1..]
+                );
+                if (Ui.HoverNames)
+                    ToolTipService.SetToolTip(button, name + " · " + state);
+            }
             appMotionTargets.Add(
                 (button, shortcut == null ? "running:" + key : "app:" + shortcut.Id)
             );
@@ -351,14 +446,26 @@ public sealed partial class MainWindow
             button.PointerPressed += (_, _) => RememberForeground();
             button.Background = Ui.Brush(settings.AppCards ? Ui.Surface : DockColors.Transparent);
             if (key != null)
+            {
+                double shownWidth = 5;
                 appIndicators.Add(foreground =>
                 {
                     var current = CurrentApp();
-                    indicator.Width =
+                    double width =
                         current?.Windows.Any(w => w.Handle == foreground.ToInt64()) == true
                             ? 16
                             : 5;
+                    if (width == shownWidth)
+                        return;
+                    shownWidth = width;
+                    // The foreground app's mark widens; one short ease, instant with reduced
+                    // motion or before the tile is shown.
+                    if (indicator.IsLoaded)
+                        Ui.Animate(indicator, "Width", width, 120);
+                    else
+                        indicator.Width = width;
                 });
+            }
             var menu = new MenuFlyout();
             void Item(string text, Action action)
             {
