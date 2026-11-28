@@ -4,6 +4,10 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
+No additional changes recorded.
+
+## [0.18.0] - 2026-11-28
+
 ### Changed
 - Shrink the isolated package from about 251 MiB to about 186 MiB (659 to 468 files) by publishing the Claude Code quota bridge as one trimmed self-contained executable of about 13 MiB, without changing its cache format.
 - Do less work while the dock is hidden, the session is locked or the computer is suspended: tile refreshes pause, while reminders and timers keep running. No quota refresh task is queued when no quota tile is active.
