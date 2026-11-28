@@ -386,6 +386,12 @@ internal sealed class MediaFeature : IDockWidget
             artImage.Visibility = mediaArt == null ? Visibility.Collapsed : Visibility.Visible;
             artPlaceholder.Visibility =
                 mediaArt == null ? Visibility.Visible : Visibility.Collapsed;
+            // With no session the artwork slot gives its width to the message, so it reads whole.
+            bool idle = mediaSession == null;
+            art.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
+            double textWidth = idle ? IdleTextWidth : TileTextWidth;
+            if (text.Width != textWidth)
+                text.Width = textWidth;
             if (trackChanged)
             {
                 Ui.Crossfade(text, 140);
@@ -433,6 +439,9 @@ internal sealed class MediaFeature : IDockWidget
 
     // Tile padding (6 on each side), artwork and spacing.
     const double TileTextWidth = TileWidth - 12 - 34 - 8;
+
+    // Without a session there is no artwork, so the text uses the whole tile.
+    const double IdleTextWidth = TileWidth - 12;
 
     /// <summary>
     /// Shows a short message in the tile's artist line and the panel's status line, then clears
