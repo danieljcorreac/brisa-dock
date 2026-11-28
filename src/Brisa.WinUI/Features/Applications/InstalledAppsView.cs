@@ -84,7 +84,8 @@ internal sealed partial class AppLibraryFeature
             PageIds.InstalledApps,
             "Añadir accesos",
             "APLICACIONES · ARCHIVOS · CARPETAS",
-            body
+            body,
+            initialFocus: search
         );
         try
         {
