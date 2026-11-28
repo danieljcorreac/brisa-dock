@@ -23,6 +23,7 @@ public static partial class ClaudeDesktopSessionReader
         string name = Path.GetFileName(path);
         return System.Globalization.CultureInfo.CurrentCulture.Name is "en-US" or "es-ES"
             ? (packaged ? PackageDirectoryPattern() : MovedDirectoryPattern()).IsMatch(name)
+            // Other cultures keep their own case rules; the generated patterns are pinned to en-US.
             : Regex.IsMatch(
                 name,
                 packaged ? PackageDirectoryExpression : MovedDirectoryExpression,

@@ -139,7 +139,7 @@ public sealed class ClaudeDesktopDirectProvider : IUsageProvider
                 WidgetIds.Claude,
                 ConnectionState.Error,
                 "",
-                "Claude Desktop · consulta directa",
+                QuotaSources.ClaudeDesktopDirect,
                 null,
                 []
             )

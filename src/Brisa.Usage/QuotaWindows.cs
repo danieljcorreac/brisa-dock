@@ -10,9 +10,13 @@ public enum QuotaWindowKind
 
 public static class QuotaWindows
 {
+    // Persisted identifiers: window labels are stored in the quota history and in alert keys,
+    // so their values must never change. The UI shows them as they are.
     public const string Session = "Sesión";
     public const string Week = "Semana";
     public const string Fable = "Fable";
+    public const string Day = "Día";
+    public const string Unnamed = "Otra cuota";
     public const string ShortSession = "5 h";
 
     public static QuotaWindowKind KindOf(string label) =>

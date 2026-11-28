@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\Brisa.WinUI\Features\Usage\UsageNoticeText.cs" Link="UsageNoticeText.cs" />
     <Compile Include="..\..\src\Brisa.WinUI\UI\FailureText.cs" Link="FailureText.cs" />
+    <Compile Include="..\..\src\Brisa.WinUI\UI\CoreText.cs" Link="CoreText.cs" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
     <PackageReference Include="xunit.v3" />

@@ -49,7 +49,7 @@ internal sealed class NotesFeature(
                 .OrderByDescending(n => n.UpdatedAt)
                 .ToArray();
             value.Text = notes.FirstOrDefault() is NoteItem latest
-                ? NoteText.Title(latest.Text)
+                ? CoreText.NoteTitle(latest.Text)
                 : "Nueva nota";
             caption.Text = notes.Length == 1 ? "1 NOTA" : $"{notes.Length} NOTAS";
         }
@@ -107,7 +107,7 @@ internal sealed class NotesFeature(
             var picker = new ComboBox
             {
                 Header = showArchivedNotes ? "Notas archivadas" : "Tus notas",
-                ItemsSource = visible.Select(n => NoteText.Title(n.Text)).ToArray(),
+                ItemsSource = visible.Select(n => CoreText.NoteTitle(n.Text)).ToArray(),
                 SelectedIndex = Array.IndexOf(visible, selected),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 MaxDropDownHeight = 240,

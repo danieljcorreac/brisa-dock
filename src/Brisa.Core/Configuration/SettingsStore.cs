@@ -35,7 +35,7 @@ public class SettingsStore(string directory, Action<string, Exception>? reportEr
     string? lastSerialized;
     string? lastCache;
     public string DirectoryPath { get; } = Path.GetFullPath(directory);
-    public string? Warning { get; private set; }
+    public SettingsWarning? Warning { get; private set; }
 
     public DockSettings Load()
     {
@@ -57,8 +57,7 @@ public class SettingsStore(string directory, Action<string, Exception>? reportEr
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
-            Warning =
-                "Los ajustes guardados no se pudieron leer. Se conservará una copia antes de guardar cambios.";
+            Warning = SettingsWarning.Unreadable;
             try
             {
                 var previous = JsonSerializer.Deserialize<DockSettings>(
@@ -68,8 +67,7 @@ public class SettingsStore(string directory, Action<string, Exception>? reportEr
                 {
                     LoadCache(previous);
                     previous.Normalize();
-                    Warning =
-                        "Se recuperó la última copia de tus ajustes. El archivo dañado se conservará antes de guardar.";
+                    Warning = SettingsWarning.RecoveredPrevious;
                     return previous;
                 }
             }

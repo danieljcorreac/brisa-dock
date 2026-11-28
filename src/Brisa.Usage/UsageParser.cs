@@ -79,7 +79,7 @@ public static class UsageParser
             WidgetIds.Claude,
             windows.Count > 0 ? ConnectionState.Connected : ConnectionState.Unavailable,
             "",
-            "Claude Desktop · consulta directa",
+            QuotaSources.ClaudeDesktopDirect,
             now,
             windows
                 .OrderBy(w =>
@@ -185,10 +185,10 @@ public static class UsageParser
             string label = minutes switch
             {
                 >= 10080 => QuotaWindows.Week,
-                >= 1440 => "Día",
+                >= 1440 => QuotaWindows.Day,
                 >= 60 => $"{minutes / 60} h",
                 > 0 => $"{minutes} min",
-                _ => key == "primary" ? QuotaWindows.Session : "Otra cuota",
+                _ => key == "primary" ? QuotaWindows.Session : QuotaWindows.Unnamed,
             };
             windows.Add(new(label, used, Unix(w, "resetsAt"), minutes));
         }
@@ -251,7 +251,7 @@ public static class UsageParser
             WidgetIds.Claude,
             windows.Count > 0 ? ConnectionState.Connected : ConnectionState.Unavailable,
             "",
-            "Claude Code · statusLine",
+            QuotaSources.ClaudeCodeStatusLine,
             now,
             windows
         )

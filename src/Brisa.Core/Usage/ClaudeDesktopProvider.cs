@@ -50,7 +50,7 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null, TimeProvid
                 WidgetIds.Claude,
                 ConnectionState.Error,
                 "",
-                "Claude Desktop · historial local",
+                QuotaSources.ClaudeDesktopHistory,
                 null,
                 []
             )
@@ -65,7 +65,7 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null, TimeProvid
             WidgetIds.Claude,
             ConnectionState.Unavailable,
             "",
-            "Claude Desktop · historial local",
+            QuotaSources.ClaudeDesktopHistory,
             null,
             []
         )
@@ -149,7 +149,7 @@ public sealed class ClaudeDesktopProvider(string? historyPath = null, TimeProvid
             WidgetIds.Claude,
             windows.Count > 0 ? ConnectionState.Connected : ConnectionState.Unavailable,
             "",
-            "Claude Desktop · historial local",
+            QuotaSources.ClaudeDesktopHistory,
             latestAt,
             windows
         )

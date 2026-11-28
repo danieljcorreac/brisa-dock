@@ -137,13 +137,11 @@ public sealed class CodexUsageProvider(
                     )
                         continue;
                     if (r.TryGetProperty("error", out _))
-                        throw new InvalidOperationException(
-                            "El servicio no pudo consultar la cuota. Comprueba la sesión de Codex."
-                        );
+                        throw new InvalidOperationException("Codex rejected the quota request.");
                     if (r.TryGetProperty("result", out var result))
                         return result.Clone();
                 }
-                throw new IOException("Codex se cerró antes de responder.");
+                throw new IOException("Codex closed before responding.");
             }
             await Send(
                 new

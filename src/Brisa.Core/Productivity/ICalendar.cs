@@ -11,6 +11,10 @@ public static class ICalendar
 {
     public const int MaxBytes = 5 * 1024 * 1024;
 
+    // Persisted identifier: this default becomes the stored title (and part of the generated
+    // event id) of imported events without a SUMMARY, so its value must never change.
+    const string UntitledEvent = "Evento sin título";
+
     static string Escape(string text) =>
         text.Replace("\\", "\\\\")
             .Replace("\r\n", "\n")
@@ -198,7 +202,7 @@ public static class ICalendar
                         throw Failure.Format(FailureCode.CalendarEndMissing);
                     string title = properties.TryGetValue("SUMMARY", out var summary)
                         ? Unescape(summary.Value).Trim()
-                        : "Evento sin título";
+                        : UntitledEvent;
                     string uid = properties.TryGetValue("UID", out var uidValue)
                         ? Unescape(uidValue.Value)
                         : title + "|" + start.At.ToString("O") + "|" + end.ToString("O");

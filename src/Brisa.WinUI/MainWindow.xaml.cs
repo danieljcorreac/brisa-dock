@@ -235,8 +235,8 @@ public sealed partial class MainWindow : Window
             PositionDock();
             EnsureDockKeyboardFocus();
             OpenReviewPage();
-            if (store.Warning != null)
-                ShowMessage("Ajustes", store.Warning);
+            if (store.Warning is { } warning)
+                ShowMessage("Ajustes", CoreText.SettingsWarning(warning));
             else
                 ReadMaintenanceResult();
         };
@@ -701,7 +701,7 @@ public sealed partial class MainWindow : Window
     {
         if (closing)
             return;
-        title = PageIds.DisplayTitle(id, title);
+        title = CoreText.PageTitle(id, title);
         ReleaseLivePanel();
         if (panel == null)
         {

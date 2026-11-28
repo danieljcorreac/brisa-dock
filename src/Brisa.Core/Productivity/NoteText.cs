@@ -10,7 +10,7 @@ public static class NoteText
             .Split('\n')
             .FirstOrDefault(line => !string.IsNullOrWhiteSpace(line))
             ?.Trim()
-            ?? "Sin titulo";
+            ?? "";
         return title[..Math.Min(title.Length, 60)];
     }
 }

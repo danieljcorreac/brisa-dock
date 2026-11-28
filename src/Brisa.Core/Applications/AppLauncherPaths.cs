@@ -52,6 +52,7 @@ public static partial class AppLauncherPaths
         string folder = path[(parent + 1)..file];
         bool version = System.Globalization.CultureInfo.CurrentCulture.Name is "en-US" or "es-ES"
             ? VersionFolderPattern().IsMatch(folder)
+            // Other cultures keep their own case rules; the generated pattern is pinned to en-US.
             : Regex.IsMatch(folder, VersionFolderExpression, RegexOptions.IgnoreCase);
         return folder.Equals("current", StringComparison.OrdinalIgnoreCase) || version
             ? path[..parent]

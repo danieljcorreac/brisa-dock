@@ -99,7 +99,7 @@ public sealed class OpenMeteoWeather
             || !temperature.TryGetDouble(out double degrees)
             || !double.IsFinite(degrees)
         )
-            throw new JsonException("No hay temperatura actual.");
+            throw new JsonException("No current temperature.");
         int code =
             current.TryGetProperty("weather_code", out var wc)
             && wc.ValueKind == JsonValueKind.Number
