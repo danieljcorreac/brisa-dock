@@ -2,13 +2,15 @@
 
 ## Maintained files
 
-`Brisa.slnx` groups the application, Core library, bridge, setup tool and checks. The root contains solution/build configuration, licensing and community documents, with no operational PowerShell scripts.
+`Brisa.slnx` groups the application, the Core, Usage and Windows libraries, the bridge, the setup tool, the tests and the check projects. The root contains solution/build configuration, licensing and community documents, with no operational PowerShell scripts.
 
 ```text
 src/
   Brisa.Core/
-    Applications/ Configuration/ Deployment/ Dock/
-    Infrastructure/ Productivity/ System/ Usage/ Widgets/
+    Applications/ Configuration/ Deployment/ Dock/ Failures/
+    Infrastructure/ Productivity/ Strings/ System/ Usage/ Widgets/
+  Brisa.Usage/
+  Brisa.Windows/
   Brisa.WinUI/
     App.xaml, MainWindow.xaml
     Assets/ Properties/
@@ -24,6 +26,8 @@ scripts/
     Install-Brisa.ps1, Update-Brisa.ps1
     Restore-Brisa.ps1, Uninstall-Brisa.ps1
 tests/
+  Brisa.Tests/, Brisa.Checks/, Brisa.MediaProbe/
+  Update.Checks.ps1, Deployment.Checks.ps1, Distribution.Checks.ps1
 docs/
 ```
 

@@ -1,19 +1,19 @@
 # Architecture
 
-- `src/Brisa.Core`: configuration, models, state rules, usage providers, calendar processing and calculations independent of WinUI. Related code is grouped by domain.
-- `src/Brisa.WinUI`: dock, feature panels, shared UI, diagnostics and Windows/Shell/audio adapters. `App` and `MainWindow` are the entry points.
-- `src/Brisa.Bridge`: Claude Code statusLine bridge that writes local usage snapshots.
+- `src/Brisa.Core`: configuration, models, state rules, widget descriptors, usage providers, calendar processing and calculations independent of WinUI. Related code is grouped by domain.
 - `src/Brisa.Usage`: dependency-free quota parsing and data types shared by Core and the bridge.
 - `src/Brisa.Windows`: Windows-specific adapters, including DPAPI access for the existing opt-in Claude Desktop provider.
+- `src/Brisa.WinUI`: dock, feature panels, shared UI, diagnostics and Windows/Shell/audio adapters. `App` and `MainWindow` are the entry points.
+- `src/Brisa.Bridge`: Claude Code statusLine bridge that writes local usage snapshots. It is published as a trimmed single-file executable; Native AOT is not used because restoring the SDK-selected compiler package fails the NuGet vulnerability audit.
+- `tools/Brisa.Setup`: per-user setup with an embedded, validated archive and no account credentials.
+- `tests/Brisa.Tests`: xUnit Core cases with deterministic fixtures for upstream providers and persistence.
+- `tests/Brisa.Checks`: diagnostic probes and the simulated Codex subprocess. `tests/Brisa.MediaProbe` publishes a silent media session of its own to check media events.
+- `tests/*.Checks.ps1`: isolated installation, update, rollback and distribution verification.
+- `scripts`: build and release orchestration; deployment sources live in `scripts/deployment`.
 
 The usage feature's `UsageData` owns reading state, polling budgets, history and alert delivery without depending on UI controls. `UsageService` handles panel and tile presentation and reacts to reading changes.
 
 For the local Claude Code cache, file notifications mark the reading dirty rather than starting work on the watcher thread. Scheduled reads coalesce those notifications under the existing quota budget. A 45-second fallback checks for missed notifications; if watching fails, the original scheduled reads continue.
-- `tools/Brisa.Setup`: per-user setup with an embedded, validated archive and no account credentials.
-- `tests/Brisa.Tests`: xUnit Core cases with deterministic fixtures for upstream providers and persistence.
-- `tests/Brisa.Checks`: diagnostic probes and the simulated Codex subprocess.
-- `tests/*.Checks.ps1`: isolated installation, update, rollback and distribution verification.
-- `scripts`: build and release orchestration; deployment sources live in `scripts/deployment`.
 
 See [layout](LAYOUT.md) for the feature directories and generated files.
 
@@ -21,7 +21,13 @@ See [layout](LAYOUT.md) for the feature directories and generated files.
 
 Core declares widget descriptors in one file per feature domain and `WidgetCatalog` assembles them from an explicit domain list. In WinUI, one `IWidgetModule` per domain binds those descriptors to factories over narrow dock capabilities for preferences, panels, notifications, work, window services and tile building. `WidgetRegistry` checks factory coverage at startup, tracks active tiles and applies cadence only to scheduled updates; explicit refreshes run immediately. It isolates recoverable build, tick and tile-to-panel failures, and records tick timings by widget. See the [widget guide](WIDGETS.md) for composition and lifecycle.
 
-Feature owners keep system metrics, weather, media, sound, tasks, notes, sessions, calendars, quota usage and the application library separate. Calendar reminders and productivity sessions outlive tile visibility. Core evaluates which reminders are due; WinUI handles notification and persistence. Tasks, sessions, calendars and quota usage implement `IResidentFeature` and are created at startup; other features are created on first use. Usage polls no provider and watches no file unless a quota tile is active or a quota panel is refreshed. Media follows the current session's property and playback events, marshalled to the UI dispatcher, and polls every 10 seconds only as a backup that also finds new sessions; it does either only while the media tile or panel is active. The sound panel reads its output and application volumes every 2 seconds only while that panel page is visible; the sound tile does not poll. `MainWindow` owns window geometry, editing, panel navigation and dock-integrated application interactions. `DockTickDispatch` runs periodic callbacks in order around widget and panel updates and pauses tile work during suspension, session lock and while the dock is hidden. Running-window refreshes replace only the applications tile and remeasure the dock.
+Widget factories and features reach the host through the narrow interfaces in `Dock/DockCapabilities.cs`: `IDockSettings`, `IDockPanels`, `IDockNotifications`, `IDockWork`, `IDockWindow` and `IDockTiles`. The application library has its own `IDockApplications` in `Features/Applications/ApplicationsModule.cs`. `MainWindow` implements them explicitly, so a widget never depends on the window class.
+
+Core contains no Spanish user-facing text. A Core operation that can fail for a reason the user should read throws a framework exception created through `Failure` (`Failures/`), which carries a `FailureCode` in `Exception.Data`, or returns a typed value such as `SettingsWarning`. The UI layer resolves the Spanish text in `FailureText` (failure codes) and `CoreText` (other typed values and empty results). Strings that are persisted identifiers, such as quota window labels and reading sources, stay in Core with their stored value unchanged. Widget names, descriptions and categories come from `WidgetCatalog.resw`.
+
+Code that reads the current time takes a `TimeProvider`. `MainWindow` holds the single `TimeProvider.System` composition point and passes it to the services and features that need it; Core entry points default an omitted clock to the system clock. Direct reads of `DateTime.Now` and `DateTimeOffset.Now` remain only in the `Diagnostics/` folder. Tests use a fixed clock.
+
+Feature owners keep system metrics, weather, media, sound, tasks, notes, sessions, calendars, quota usage and the application library separate. Calendar reminders and productivity sessions outlive tile visibility. Core evaluates which reminders are due; WinUI handles notification and persistence. Tasks, sessions, calendars and quota usage implement `IResidentFeature` and are created at startup; other features are created on first use. Usage polls no provider and watches no file unless a quota tile is active or a quota panel is refreshed. Media follows the current session's property and playback events, marshalled to the UI dispatcher, and polls every 10 seconds only as a backup that also finds new sessions; it does either only while the media tile or panel is active. The sound panel reads its output and application volumes every 2 seconds only while that panel page is visible; the sound tile does not poll. `MainWindow` owns window geometry, editing, panel navigation and dock-integrated application interactions. `DockTickDispatch` runs periodic callbacks in order around widget and panel updates and pauses tile work during suspension, session lock and while the dock is hidden. Window hooks in `Platform/WindowChanges.cs` report window show, hide, title and destroy events and the applications tile refreshes from them; a 45-second check is the fallback, and the original 2-second refresh applies if the hooks cannot start. Running-window refreshes replace only the applications tile and remeasure the dock.
 
 `Ui`, `QuotaMeter` and `PanelAnchor` centralize presentation and navigation positioning. Background sources cannot duplicate in-flight work; usage providers have separate polling budgets. Old snapshots never become invented zero-percent readings.
 
