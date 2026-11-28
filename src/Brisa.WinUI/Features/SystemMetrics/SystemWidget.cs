@@ -9,6 +9,8 @@ internal sealed class SystemWidget(IDockTiles tiles, SystemStats stats, Action o
     TextBlock? cpu,
         ram;
     TileDescription? description;
+    string? shownCpu,
+        shownRam;
 
     public string Id => WidgetIds.System;
 
@@ -42,6 +44,7 @@ internal sealed class SystemWidget(IDockTiles tiles, SystemStats stats, Action o
         ram = Add("RAM", 1);
         var tile = tiles.Tile(columns, "Sistema", openPanel, 112);
         description = new TileDescription(tile);
+        shownCpu = shownRam = null;
         return tile;
     }
 
@@ -51,6 +54,11 @@ internal sealed class SystemWidget(IDockTiles tiles, SystemStats stats, Action o
     {
         string processor = stats.Cpu is { } load ? $"{MeterMotion.Whole(load)}%" : "—";
         string memory = stats.TotalGb > 0 ? $"{MeterMotion.Whole(stats.MemoryPercent)}%" : "—";
+        // Controls and the description are written only when a shown value changed.
+        if (cpu == null || (processor == shownCpu && memory == shownRam))
+            return;
+        shownCpu = processor;
+        shownRam = memory;
         Set(cpu, processor);
         Set(ram, memory);
         description?.Set($"CPU {processor.TrimEnd('%')} %, RAM {memory.TrimEnd('%')} %");
