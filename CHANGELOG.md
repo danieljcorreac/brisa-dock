@@ -18,6 +18,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - When the bundled bridge is missing, the Claude Code setup page disables "Copiar configuración" and explains that the configuration would not work until Brisa is reinstalled.
 - In high contrast, meter bars and rings draw their track in the window color with a text-color outline instead of the gray-text color, so an empty ring no longer looks complete, low values stay readable and the fill never sits on a dark red track. Content tiles get a text-color outline so they stay distinct from the dock.
 - A world time zone that this computer lacks is no longer replaced with UTC when Brisa starts: the tile and panel show "Zona no disponible" and the saved choice is kept, for example when settings come from another computer.
+- In the light theme, the track of meter bars and rings (the focus ring among them) is a visible grey instead of nearly disappearing against the light background; every meter color stays clearly distinct from it.
 
 ## [0.19.0] - 2026-11-28
 

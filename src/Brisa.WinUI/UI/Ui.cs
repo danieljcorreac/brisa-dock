@@ -122,12 +122,12 @@ internal static partial class Ui
         Adaptive(color ?? Brisa.Core.DockColors.MeterTrack, ContrastRole.Track);
 
     /// <summary>
-    /// Track of a meter bar or ring: the shared meter track in the normal themes and the window
+    /// Track of a meter bar or ring: the theme's meter track in the normal themes and the window
     /// color in high contrast, where <see cref="MeterTrackEdge"/> outlines it
     /// (<see cref="Brisa.Core.MeterContrast"/>).
     /// </summary>
     public static SolidColorBrush MeterTrackFill() =>
-        Adaptive(Brisa.Core.DockColors.MeterTrack, ContrastRole.MeterTrack);
+        Adaptive(Palette.MeterTrack, ContrastRole.MeterTrack);
 
     /// <summary>Outline of a meter track: invisible normally, window text in high contrast.</summary>
     public static SolidColorBrush MeterTrackEdge() =>

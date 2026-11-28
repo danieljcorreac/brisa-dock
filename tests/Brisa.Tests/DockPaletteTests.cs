@@ -200,6 +200,9 @@ public sealed class DockPaletteTests
             { false, false, nameof(DockPalette.WeatherRain), "#A3CFF0" },
             { true, false, nameof(DockPalette.FocusBreakRing), "#3F6A9A" },
             { false, false, nameof(DockPalette.FocusBreakRing), "#A9C8F0" },
+            { true, false, nameof(DockPalette.MeterTrack), "#B9C2CD" },
+            { false, false, nameof(DockPalette.MeterTrack), "#33A0AAB8" },
+            { false, true, nameof(DockPalette.MeterTrack), "#33A0AAB8" },
         };
 
     [Theory]
@@ -280,4 +283,43 @@ public sealed class DockPaletteTests
     [Fact]
     public void High_contrast_meter_track_never_shares_the_fill_color() =>
         Assert.NotEqual(MeterContrast.For(MeterPart.Ink), MeterContrast.For(MeterPart.Track));
+
+    [Fact]
+    public void Light_meter_track_stands_out_from_the_light_background()
+    {
+        var palette = new DockPalette(Light: true, Midnight: false, Translucent: false);
+        Assert.True(Contrast(palette.MeterTrack, palette.Background) >= 1.5);
+    }
+
+    [Theory]
+    [InlineData(nameof(DockPalette.FocusRing))]
+    [InlineData(nameof(DockPalette.FocusBreakRing))]
+    [InlineData(nameof(DockPalette.ProductivityProgress))]
+    [InlineData(nameof(DockPalette.MetricAccent))]
+    [InlineData(nameof(DockPalette.ClaudeQuota))]
+    [InlineData(nameof(DockPalette.CodexQuota))]
+    [InlineData(nameof(DockPalette.QuotaWarning))]
+    public void Light_meter_inks_stay_distinct_from_the_track(string ink)
+    {
+        var palette = new DockPalette(Light: true, Midnight: false, Translucent: false);
+        string color = (string)typeof(DockPalette).GetProperty(ink)!.GetValue(palette)!;
+        Assert.True(Contrast(color, palette.MeterTrack) >= 2.4);
+    }
+
+    /// <summary>WCAG contrast ratio of two opaque #RRGGBB colors.</summary>
+    static double Contrast(string first, string second)
+    {
+        static double Luminance(string hex)
+        {
+            double Channel(int offset)
+            {
+                double value = Convert.ToInt32(hex.Substring(1 + offset, 2), 16) / 255d;
+                return value <= .03928 ? value / 12.92 : Math.Pow((value + .055) / 1.055, 2.4);
+            }
+            return .2126 * Channel(0) + .7152 * Channel(2) + .0722 * Channel(4);
+        }
+        double a = Luminance(first),
+            b = Luminance(second);
+        return (Math.Max(a, b) + .05) / (Math.Min(a, b) + .05);
+    }
 }
