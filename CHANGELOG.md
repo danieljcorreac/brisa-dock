@@ -53,6 +53,9 @@ Changes describe their effect for users and contributors. Tagged versions come f
 ### Maintenance
 - Shared building blocks for widgets (`MeterRing`, `MeterMotion`, `TileDescription`, `ByteFormat`, `ClockFormat`, `TileTextFit`, `DockTileMotion`, `IDockWork.RefreshWidget`, per-widget tick intervals, initial panel focus, `LivePageLayout.FollowHeight`) are documented in `docs/WIDGETS.md`, with the motion, accessibility, undo and reminder rules.
 
+### Fixed
+- Widgets can be reordered by touch and pen while organizing the dock, and shortcuts by dragging their handle in the applications page; the dock and the list no longer pan instead. Panning from elsewhere still scrolls them.
+
 ## [0.18.0] - 2026-11-28
 
 ### Changed

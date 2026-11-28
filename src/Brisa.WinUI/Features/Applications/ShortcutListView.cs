@@ -423,6 +423,9 @@ public sealed partial class MainWindow
         {
             row.Content.GotFocus += (_, _) => list.SelectedItem = row;
             row.Handle.Click += (_, _) => list.SelectedItem = row;
+            // Touch and pen on the handle drag the shortcut; elsewhere on the row they still
+            // scroll the list (System mode would let the list's ScrollViewer take the contact).
+            row.Handle.ManipulationMode = ManipulationModes.TranslateY;
             row.Handle.AddHandler(
                 UIElement.PointerPressedEvent,
                 new PointerEventHandler(
