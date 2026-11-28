@@ -59,8 +59,10 @@ internal sealed class SimpleWidget(
             return;
         if (previous?.Value != next.Value)
             value.Text = next.Value;
-        if (previous?.FontSize != next.FontSize)
-            value.FontSize = next.FontSize;
+        // Long values (progress "100,0%", 12-hour clocks with seconds) shrink to fit the tile.
+        double size = TileTextFit.FontSize(next.Value, next.FontSize);
+        if (value.FontSize != size)
+            value.FontSize = size;
         if (previous?.Caption != next.Caption)
             caption.Text = next.Caption;
         if (previous?.Percent != next.Percent)
