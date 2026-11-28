@@ -19,9 +19,38 @@ public static class NoteText
             .FirstOrDefault(line => !string.IsNullOrWhiteSpace(line))
             ?.Trim()
             ?? "";
-        var elements = new StringInfo(title);
+        return Cut(title, maxLength);
+    }
+
+    public const int PreviewLength = 90;
+
+    /// <summary>
+    /// The text after the title line on one line: line breaks and runs of whitespace become
+    /// single spaces, cut like <see cref="Title"/>. Empty when the note has only a title.
+    /// </summary>
+    public static string Preview(string text, int maxLength = PreviewLength)
+    {
+        var lines = Normalize(text).Split('\n');
+        int title = Array.FindIndex(lines, line => !string.IsNullOrWhiteSpace(line));
+        if (title < 0)
+            return "";
+        string rest = string.Join(
+            ' ',
+            lines
+                .Skip(title + 1)
+                .SelectMany(line =>
+                    line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                )
+        );
+        return Cut(rest, maxLength);
+    }
+
+    // Cuts at text elements, never inside an emoji or a combining sequence.
+    static string Cut(string value, int maxLength)
+    {
+        var elements = new StringInfo(value);
         if (elements.LengthInTextElements <= maxLength)
-            return title;
+            return value;
         return elements.SubstringByTextElements(0, Math.Max(1, maxLength - 1)).TrimEnd() + "…";
     }
 }

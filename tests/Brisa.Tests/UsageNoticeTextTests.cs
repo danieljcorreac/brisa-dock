@@ -7,7 +7,10 @@ namespace Brisa.Tests;
 public sealed class UsageNoticeTextTests
 {
     [Theory]
-    [InlineData(UsageNotice.CodeBridgeMissing, "Conecta Claude Code para ver tu cuota.")]
+    [InlineData(
+        UsageNotice.CodeBridgeMissing,
+        "Todavía no hay lecturas de Claude Code en este equipo."
+    )]
     [InlineData(UsageNotice.CodeBridgeUnreadable, "No se pudo leer la última lectura de Claude.")]
     [InlineData(UsageNotice.CodeQuotaAvailable, "Cuota del plan de Claude")]
     [InlineData(UsageNotice.CodeQuotaUnavailable, "Claude Code aún no ha facilitado límites.")]
@@ -33,6 +36,18 @@ public sealed class UsageNoticeTextTests
     [InlineData(UsageNotice.CodexQuotaAvailable, "Límites del plan · Codex")]
     [InlineData(UsageNotice.CodexQuotaWithoutWindows, "Sin ventanas de cuota disponibles")]
     [InlineData(UsageNotice.CodexLoading, "Consultando mediante Codex CLI…")]
+    [InlineData(
+        UsageNotice.ReviewNotQueried,
+        "Datos de ejemplo: en este modo no se consulta a Claude."
+    )]
+    [InlineData(
+        UsageNotice.CodeReadingDelayed,
+        "Todavía no ha llegado ninguna lectura de Claude Code. Usa Claude Code con el puente configurado o pulsa Conectar Claude para buscar otra fuente."
+    )]
+    [InlineData(
+        UsageNotice.DesktopReadingDelayed,
+        "Todavía no ha llegado ninguna lectura de Claude Desktop. Abre Claude Desktop e inicia sesión, o pulsa Conectar Claude para buscar otra fuente."
+    )]
     public void Parser_and_provider_statuses_keep_the_original_Spanish_text(
         UsageNotice notice,
         string expected

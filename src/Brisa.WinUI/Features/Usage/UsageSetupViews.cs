@@ -73,10 +73,10 @@ internal sealed partial class UsageService
                 {
                     settings.ClaudeSource = ClaudeSource.Desktop;
                     settings.ClaudeDesktopDirect = true;
-                    data[WidgetIds.Claude] = UsageSnapshot.Empty(
-                        WidgetIds.Claude,
-                        "Consultando cuotas…"
-                    );
+                    claudeStep = ClaudeConnectStep.None;
+                    data[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "");
+                    // The first query either answers or, within a bounded time, gives a reason.
+                    data.BeginClaudeConnect();
                     preferences.Save();
                     data.ResetPoll();
                     // Show the panel first so the query's progress appears on it.
@@ -105,6 +105,199 @@ internal sealed partial class UsageService
             LaunchOptions.Current.ReviewFixtures
             && LaunchOptions.Current.Has("--review-bridge-missing")
         ) && System.IO.File.Exists(path);
+
+    static string BridgePath =>
+        System.IO.Path.Combine(AppContext.BaseDirectory, "bridge", "BrisaBridge.exe");
+
+    // The step the last "Conectar Claude" left for the user, until a reading arrives.
+    ClaudeConnectStep claudeStep;
+    bool claudeConnecting;
+
+    /// <summary>
+    /// "Conectar Claude": reads, without sending anything, what this computer holds — the
+    /// Claude Code bridge file first, then Claude Desktop's local history — and uses the first
+    /// source with a reading (Core <see cref="ClaudeConnection.Decide"/>). It never turns on the
+    /// Desktop direct query and never changes consent. Without any local reading it keeps or
+    /// picks the source that can still appear and names the one next step.
+    /// </summary>
+    async Task ConnectClaudeAsync()
+    {
+        if (claudeConnecting)
+            return;
+        claudeConnecting = true;
+        claudeStep = ClaudeConnectStep.None;
+        try
+        {
+            var before = data[WidgetIds.Claude];
+            if (before.Windows.Count == 0)
+                data[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "") with
+                {
+                    State = ConnectionState.Loading,
+                };
+            work.Refresh();
+            var (probe, bridgeReading, desktopReading) = await ProbeClaudeAsync();
+            if (work.Closing)
+                return;
+            var options = LaunchOptions.Current;
+            if (
+                options.ReviewFixtures
+                && !options.Has("--review-claude-found-code")
+                && !options.Has("--review-claude-found-desktop")
+                && !options.Has("--review-claude-found-none")
+            )
+            {
+                // Review fixtures look at nothing on this computer and query no provider.
+                data.BeginClaudeConnect();
+                return;
+            }
+            var plan = ClaudeConnection.Decide(probe);
+            claudeStep = plan.Step;
+            var source = plan.Source ?? settings.ClaudeSource;
+            if (plan.Source is { } chosen && chosen != settings.ClaudeSource)
+            {
+                settings.ClaudeSource = chosen;
+                preferences.Save();
+                data.ResetPoll();
+            }
+            if (plan.Source == null)
+            {
+                // Nothing changes: show the source in use as it was.
+                data[WidgetIds.Claude] = before;
+            }
+            else if (LaunchOptions.Current.ReviewFixtures)
+                data[WidgetIds.Claude] = ReviewConnectResult(source);
+            else if (!ClaudeConnection.ReadsLocally(source, settings.ClaudeDesktopDirect))
+            {
+                // Desktop was already in use with its consented direct query: read it that way.
+                data.BeginClaudeConnect();
+                _ = RefreshUsageAsync(true, WidgetIds.Claude);
+            }
+            else
+            {
+                // The probe already read the chosen file; show it now. The forced check that
+                // follows records it in the history under the usual manual budget.
+                data[WidgetIds.Claude] =
+                    source == ClaudeSource.Code ? bridgeReading : desktopReading;
+                data.BeginClaudeConnect();
+                _ = RefreshUsageAsync(true, WidgetIds.Claude);
+            }
+        }
+        finally
+        {
+            claudeConnecting = false;
+            work.Refresh();
+            panels.RefreshLivePage(WidgetIds.Claude);
+        }
+    }
+
+    /// <summary>Reads both local Claude sources off the UI thread. Review fixtures read nothing.</summary>
+    async Task<(
+        ClaudeConnectProbe Probe,
+        UsageSnapshot Bridge,
+        UsageSnapshot Desktop
+    )> ProbeClaudeAsync()
+    {
+        bool installed = BridgeInstalled(BridgePath);
+        if (LaunchOptions.Current.ReviewFixtures)
+        {
+            var options = LaunchOptions.Current;
+            if (options.Has("--review-usage-slow"))
+                await Task.Delay(TimeSpan.FromSeconds(1.5), time);
+            ClaudeLocalReading Found(string flag) =>
+                options.Has(flag) ? ClaudeLocalReading.Available : ClaudeLocalReading.Missing;
+            var empty = UsageSnapshot.Empty(WidgetIds.Claude, "");
+            return (
+                new(
+                    Found("--review-claude-found-code"),
+                    Found("--review-claude-found-desktop"),
+                    installed,
+                    settings.ClaudeDesktopDirect,
+                    settings.ClaudeSource
+                ),
+                empty,
+                empty
+            );
+        }
+        var lifetime = work.Lifetime;
+        var bridge = await Task.Run(() =>
+            new ClaudeFileProvider(directoryPath, time).RefreshAsync(lifetime)
+        );
+        var history = await Task.Run(() =>
+            new ClaudeDesktopProvider(clock: time).RefreshAsync(lifetime)
+        );
+        return (
+            new(
+                ClaudeConnection.Classify(bridge),
+                ClaudeConnection.Classify(history),
+                installed,
+                settings.ClaudeDesktopDirect,
+                settings.ClaudeSource
+            ),
+            bridge,
+            history
+        );
+    }
+
+    /// <summary>
+    /// Review fixtures only: the result of a connection without asking any provider. A source
+    /// the fixture flags "found" shows sample percentages labelled as such; otherwise the panel
+    /// says that this mode does not query Claude.
+    /// </summary>
+    UsageSnapshot ReviewConnectResult(ClaudeSource source)
+    {
+        var options = LaunchOptions.Current;
+        bool found =
+            source == ClaudeSource.Code && options.Has("--review-claude-found-code")
+            || source == ClaudeSource.Desktop && options.Has("--review-claude-found-desktop");
+        if (!found)
+            return UsageSnapshot.Empty(WidgetIds.Claude, UsageNotice.ReviewNotQueried);
+        var now = time.GetLocalNow();
+        return new(
+            WidgetIds.Claude,
+            ConnectionState.Connected,
+            "Datos de ejemplo",
+            "Revisión visual · datos de ejemplo",
+            now,
+            [
+                new(QuotaWindows.ShortSession, 41, now.AddHours(3), 300),
+                new(QuotaWindows.Week, 58, now.AddDays(4), 10080),
+            ]
+        );
+    }
+
+    /// <summary>The single next step after a connection attempt, as one accent button.</summary>
+    Button? ClaudeStepButton(ClaudeConnectStep step) =>
+        step switch
+        {
+            ClaudeConnectStep.SetUpBridge => Ui.Button(
+                "Configurar puente",
+                "Siguiente paso: configurar puente de Claude Code",
+                ShowClaudeSetup,
+                true
+            ),
+            ClaudeConnectStep.InstallDesktop => Ui.Button(
+                "Descargar Claude Desktop",
+                "Siguiente paso: descargar Claude Desktop",
+                () => windowServices.Launch("https://claude.ai/download"),
+                true
+            ),
+            ClaudeConnectStep.ConfirmDesktop => Ui.Button(
+                "Usar Claude Desktop",
+                "Usar Claude Desktop con su consulta directa autorizada",
+                () =>
+                {
+                    claudeStep = ClaudeConnectStep.None;
+                    settings.ClaudeSource = ClaudeSource.Desktop;
+                    preferences.Save();
+                    data.ResetPoll();
+                    data.BeginClaudeConnect();
+                    work.Refresh();
+                    _ = RefreshUsageAsync(true, WidgetIds.Claude);
+                },
+                true
+            ),
+            _ => null,
+        };
 
     static FrameworkElement Step(int number, string text)
     {
@@ -261,7 +454,7 @@ internal sealed partial class UsageService
             status.Set(state, UsageText.Status(WidgetIds.Claude, state, enabled, snapshot.Notice));
             string text =
                 settings.ClaudeSource != ClaudeSource.Code
-                    ? "La fuente elegida no es Claude Code. Elígela en Conexión y opciones para usar el puente."
+                    ? "La fuente elegida no es Claude Code. Elígela en Conexión y opciones, Elegir otra fuente, para usar el puente."
                 : snapshot.UpdatedAt is { } updated
                 && state is QuotaDisplayState.Current or QuotaDisplayState.Previous
                     ? "Última lectura " + UsageText.Reading(updated, now)

@@ -13,6 +13,8 @@
 
 The usage feature's `UsageData` owns reading state, polling budgets, history and alert delivery without depending on UI controls. `UsageService` handles panel and tile presentation and reacts to reading changes.
 
+A Claude connection (connect, source change or consent) is watched by `UsageData`: while it waits for its first reading, a local source is checked again under its usual manual budget, and at `ClaudeConnection.ReadingDeadline` the pending state is replaced by a coded reason (`UsageNotice.CodeReadingDelayed` / `DesktopReadingDelayed`) that the UI turns into text. Polling budgets, requests and stored data are unchanged.
+
 For the local Claude Code cache, file notifications mark the reading dirty rather than starting work on the watcher thread. Scheduled reads coalesce those notifications under the existing quota budget. A 45-second fallback checks for missed notifications; if watching fails, the original scheduled reads continue.
 
 See [layout](LAYOUT.md) for the feature directories and generated files.
