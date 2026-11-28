@@ -23,7 +23,7 @@ A customizable Windows dock for your apps, shortcuts and everyday tools, built w
 
 Real application screenshots with **sample data**, not live account information. The application currently uses Spanish UI text; source identifiers, comments, file names and repository documentation use English.
 
-**Status:** public preview, **0.19.1**. Download the installer from [GitHub Releases](https://github.com/danieljcorreac/brisa-dock/releases/latest), report issues or propose changes through a pull request.
+**Status:** public preview, **0.19.2**. Download the installer from [GitHub Releases](https://github.com/danieljcorreac/brisa-dock/releases/latest), report issues or propose changes through a pull request.
 
 ## Features
 
