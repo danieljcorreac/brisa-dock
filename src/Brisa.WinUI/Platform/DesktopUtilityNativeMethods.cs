@@ -4,7 +4,8 @@ namespace Brisa.WinUI;
 
 internal static partial class DesktopUtilityNativeMethods
 {
-    // Keep runtime COM marshaling for the existing interface projections.
+    // These stay DllImport: they hand back COM interfaces marshaled at run time (MarshalAs Interface),
+    // which LibraryImport source generation does not support for these projections.
     [DllImport("shell32.dll")]
     internal static extern int SHGetPropertyStoreForWindow(
         nint window,

@@ -27,6 +27,8 @@ Feature owners keep system metrics, weather, media, sound, tasks, notes, session
 
 Native adapters handle desktop reservation, the notification area and shortcuts. The preferred monitor is distinct from a temporary recovery monitor. Native-message simulations do not prove real hardware reconnection behavior.
 
+Native interop follows one rule. Use CsWin32 (`Platform/NativeMethods.txt`) for plain Win32 functions, structs and constants whose signatures it can generate. Write a `LibraryImport` declaration in `Platform/*NativeMethods.cs` only when CsWin32 cannot express the call or the project needs a narrower, hand-controlled signature. Keep native declarations in `Platform/` (or `Brisa.Windows` for DPAPI), never beside feature code, and do not migrate working declarations from one style to the other. Three `DllImport` declarations remain in `DesktopUtilityNativeMethods.cs` because they return COM interfaces marshaled at run time (`MarshalAs(UnmanagedType.Interface)`), which source-generated marshaling does not provide for the existing interface projections.
+
 The notification-area quick menu has its own `TrayMenuWindow`. Its screen anchor comes from `Shell_NotifyIconGetRect`, with a cursor fallback, and `TrayMenuLayout` fits it to the anchor monitor. Opening the menu never uses or repositions the dock's XAML root. Selecting a dock-related command explicitly reveals the dock and opens the associated panel there.
 
 Setup keeps its entry point, presentation (`SetupWindow`/`SetupControls`) and existing installation backend separate. Owner-drawn controls retain native button/checkbox accessibility and keyboard behavior; Windows supplies the outer rounded window corners. Safe preview states exercise layout without installing files.
