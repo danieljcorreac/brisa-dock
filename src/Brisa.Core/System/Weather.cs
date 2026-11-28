@@ -16,6 +16,8 @@ public record WeatherReading(
     DateTimeOffset UpdatedAt
 )
 {
+    // Persisted text: this get-only property is serialized into the cached reading in
+    // dock-cache.json, so moving it out of Core would change the stored file format.
     public string Description =>
         Code switch
         {
