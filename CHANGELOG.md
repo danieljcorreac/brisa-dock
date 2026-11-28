@@ -9,6 +9,8 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 - The music tile is rebalanced: its artwork and text start one inset from the left edge, the play/pause button sits one inset from the right edge as a round 30 × 36 target, vertically centred, with a clear gap after the text; the title and artist still end in an ellipsis within the tile's width. Without a session the disabled play button shows only its dimmed glyph.
 
+- "Buscar o abrir" lets you choose the web search engine: Bing (the default, as before), Google, DuckDuckGo or Brave, as compact choice cards under the search button that the arrow keys move through. The choice is saved with the search widget's options, and the hint ("Intro busca en la web con Google, en tu navegador.") and the button ("Buscar con Google") follow it; the search box keeps the initial focus. Queries are encoded as a single value for every engine.
+
 ### Fixed
 - A dock narrower than its tiles can be scrolled with the mouse: the wheel moves it sideways (about one compact tile per notch), and a small chevron at each end that still hides tiles ("Desplazar el dock a la izquierda" / "…a la derecha") pages it by about one window width, over a soft edge fade. Moving keyboard focus to a hidden tile brings it into view clear of the chevrons, Home and End go to the first and last tiles, and a panel opened from a partly hidden tile points at its visible part. Reduced motion jumps instead of scrolling smoothly; high contrast drops the fade and keeps the outlined chevrons.
 
