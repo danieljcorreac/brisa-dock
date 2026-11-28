@@ -24,6 +24,9 @@ internal sealed class MediaFeature : IDockWidget
         mediaCanNext;
     BitmapImage? mediaArt;
     DateTimeOffset lastMediaPoll;
+    bool mediaFailed;
+    string? mediaNotice;
+    Microsoft.UI.Dispatching.DispatcherQueueTimer? noticeTimer;
 
     // Session events refresh the current session; the poll is a long-interval backup that also
     // finds new sessions, because Windows did not deliver session-list changes in the probe.
@@ -54,15 +57,21 @@ internal sealed class MediaFeature : IDockWidget
 
     public void Poll()
     {
-        if (Watching)
+        // Schedule nothing when the backup interval has not elapsed or a read is running.
+        if (Watching && !mediaReading && time.GetLocalNow() - lastMediaPoll >= BackupPollInterval)
             work.RunBackground("media", _ => RefreshMediaAsync());
     }
+
+    // The tile is written from the refresh path when a session or its playback changes; the
+    // scheduled tick is only a slow safety net and writes nothing when the values are unchanged.
+    public TimeSpan TickInterval => TimeSpan.FromSeconds(30);
 
     public void Tick(DateTimeOffset now) => tileUpdate?.Invoke();
 
     public void Dispose()
     {
         tileUpdate = null;
+        noticeTimer?.Stop();
         Unwatch();
     }
 
@@ -126,11 +135,6 @@ internal sealed class MediaFeature : IDockWidget
             work.RunBackground("media-event", _ => RefreshMediaAsync(true));
         });
 
-    static string DurationText(TimeSpan t) =>
-        t.TotalHours >= 1
-            ? $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}"
-            : $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
-
     async Task RefreshMediaAsync(bool force = false)
     {
         if (work.Closing)
@@ -179,6 +183,7 @@ internal sealed class MediaFeature : IDockWidget
                 && !mediaSessions.Any(s => s.Equals(preferredMediaSession))
             )
                 preferredMediaSession = null;
+            mediaFailed = false;
             if (session == null)
             {
                 mediaSession = null;
@@ -209,7 +214,10 @@ internal sealed class MediaFeature : IDockWidget
                 mediaTitle = string.IsNullOrWhiteSpace(properties.Title)
                     ? "Reproducci\u00f3n activa"
                     : properties.Title;
-                mediaArtist = properties.Artist;
+                // Without an artist, name the app that plays it.
+                mediaArtist = string.IsNullOrWhiteSpace(properties.Artist)
+                    ? MediaText.SourceLabel(session.SourceAppUserModelId)
+                    : properties.Artist;
                 mediaCanToggle = playback.Controls.IsPlayPauseToggleEnabled;
                 mediaCanPrevious = playback.Controls.IsPreviousEnabled;
                 mediaCanNext = playback.Controls.IsNextEnabled;
@@ -254,6 +262,7 @@ internal sealed class MediaFeature : IDockWidget
             mediaArtist = "Windows no ha facilitado la sesi\u00f3n";
             mediaArt = null;
             mediaPlaying = false;
+            mediaFailed = true;
         }
         finally
         {
@@ -298,6 +307,23 @@ internal sealed class MediaFeature : IDockWidget
                 or OperationCanceledException
                 or TimeoutException;
 
+    static void SetText(TextBlock text, string value)
+    {
+        if (text.Text != value)
+            text.Text = value;
+    }
+
+    static void SetName(Control control, string name)
+    {
+        if (Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(control) == name)
+            return;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, name);
+        ToolTipService.SetToolTip(control, name);
+    }
+
+    /// <summary>The artist line: the artist, else the source app's name, else empty.</summary>
+    string ArtistLine => mediaNotice ?? mediaArtist;
+
     public FrameworkElement BuildTile(Action openPanel)
     {
         var art = new Grid { Width = 34, Height = 34 };
@@ -308,52 +334,88 @@ internal sealed class MediaFeature : IDockWidget
             Height = 34,
             Stretch = Stretch.UniformToFill,
         };
-        var artPlaceholder = Ui.Glyph("\uE8D6", 26, Ui.Palette.MediaTilePlaceholder);
+        var artPlaceholder = Ui.Glyph("", 26, Ui.Palette.MediaTilePlaceholder);
         art.Children.Add(artImage);
         art.Children.Add(artPlaceholder);
-        var title = Ui.Text(mediaTitle, 12, bold: true);
+        var title = Ui.Text("", 12, bold: true);
         title.MaxLines = 1;
+        title.TextWrapping = TextWrapping.NoWrap;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
-        var artist = Ui.Text(mediaArtist, 10, Ui.MutedColor);
+        var artist = Ui.Text("", 10, Ui.MutedColor);
         artist.MaxLines = 1;
+        artist.TextWrapping = TextWrapping.NoWrap;
         artist.TextTrimming = TextTrimming.CharacterEllipsis;
         var text = Ui.Stack(2);
-        text.Width = 100;
+        text.Width = TileTextWidth;
         text.Children.Add(title);
         text.Children.Add(artist);
         var content = Ui.Stack(8, true);
         content.Children.Add(art);
         content.Children.Add(text);
-        var tile = tiles.Tile(content, "Reproducci\u00f3n actual", openPanel, 158);
-        var pauseGlyph = Ui.Glyph("\uE768", 14);
-        var pause = Ui.ButtonAsync(pauseGlyph, "Pausar o reproducir", () => MediaCommandAsync(0));
-        pause.Width = 30;
-        pause.Height = 36;
-        pause.Padding = new Thickness(3);
+        var tile = tiles.Tile(content, "Reproducción actual", openPanel, TileWidth);
+        // One surface for the tile and its pause button: neither draws its own background.
+        tile.Background = Ui.Brush(DockColors.Transparent);
+        var pauseGlyph = Ui.Glyph("", 14);
+        var pause = new Button
+        {
+            Content = pauseGlyph,
+            Width = PauseWidth,
+            Height = 40,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(10),
+            Background = Ui.Brush(DockColors.Transparent),
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        pause.Click += async (_, _) =>
+            await ((App)Application.Current).RunUiActionAsync(() => MediaCommandAsync(0));
         var line = Ui.Stack(0, true);
         line.VerticalAlignment = VerticalAlignment.Center;
         line.Children.Add(tile);
         line.Children.Add(pause);
+        string? shownIdentity = null;
+        string? shownTitle = null;
         void Update()
         {
-            title.Text = mediaTitle;
-            artist.Text = mediaArtist;
+            bool trackChanged = shownIdentity != null && shownIdentity != mediaIdentity;
+            shownIdentity = mediaIdentity;
+            SetText(title, mediaTitle);
+            SetText(artist, ArtistLine);
             if (!ReferenceEquals(artImage.Source, mediaArt))
                 artImage.Source = mediaArt;
             artImage.Visibility = mediaArt == null ? Visibility.Collapsed : Visibility.Visible;
             artPlaceholder.Visibility =
                 mediaArt == null ? Visibility.Visible : Visibility.Collapsed;
-            pauseGlyph.Glyph = mediaPlaying ? "\uE769" : "\uE768";
-            pause.IsEnabled = mediaSession != null && mediaCanToggle;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
-                pause,
-                mediaPlaying ? "Pausar reproducci\u00f3n" : "Reproducir"
-            );
-            ToolTipService.SetToolTip(
-                tile,
-                mediaTitle
-                    + (string.IsNullOrWhiteSpace(mediaArtist) ? "" : " \u00b7 " + mediaArtist)
-            );
+            if (trackChanged)
+            {
+                Ui.Crossfade(text, 140);
+                Ui.Crossfade(art, 140);
+            }
+            string glyph = mediaPlaying ? "" : "";
+            if (pauseGlyph.Glyph != glyph)
+                pauseGlyph.Glyph = glyph;
+            bool canToggle = mediaSession != null && mediaCanToggle;
+            if (pause.IsEnabled != canToggle)
+            {
+                pause.IsEnabled = canToggle;
+                pause.Opacity = canToggle ? 1 : .45;
+            }
+            // Name and tooltip change together.
+            SetName(pause, mediaPlaying ? "Pausar reproducción" : "Reproducir");
+            if (shownTitle != mediaTitle + "\n" + ArtistLine)
+            {
+                shownTitle = mediaTitle + "\n" + ArtistLine;
+                string reading =
+                    mediaTitle + (string.IsNullOrWhiteSpace(ArtistLine) ? "" : " · " + ArtistLine);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
+                    tile,
+                    mediaSession == null
+                        ? "Reproducción actual"
+                        : "Reproducción actual: " + mediaTitle
+                );
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(tile, reading);
+                ToolTipService.SetToolTip(tile, reading);
+            }
         }
         Update();
         tileUpdate = Update;
@@ -363,6 +425,47 @@ internal sealed class MediaFeature : IDockWidget
             Background = Ui.Brush(Ui.TileSurface),
             CornerRadius = new(14),
         };
+    }
+
+    // The descriptor width covers the tile and its pause button together.
+    const double PauseWidth = 28;
+    const double TileWidth = 164 - PauseWidth;
+
+    // Tile padding (6 on each side), artwork and spacing.
+    const double TileTextWidth = TileWidth - 12 - 34 - 8;
+
+    /// <summary>
+    /// Shows a short message in the tile's artist line and the panel's status line, then clears
+    /// it; a failed command no longer opens a page over the dock.
+    /// </summary>
+    void Notify(string message)
+    {
+        mediaNotice = message;
+        noticeTimer ??= CreateNoticeTimer();
+        noticeTimer.Stop();
+        noticeTimer.Start();
+        RefreshViews();
+    }
+
+    Microsoft.UI.Dispatching.DispatcherQueueTimer CreateNoticeTimer()
+    {
+        var timer = dispatcher.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(4);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            mediaNotice = null;
+            if (!work.Closing)
+                RefreshViews();
+        };
+        return timer;
+    }
+
+    void RefreshViews()
+    {
+        if (work.IsWidgetActive(Id))
+            tileUpdate?.Invoke();
+        panels.RefreshLivePage(PageIds.Music);
     }
 
     async Task MediaCommandAsync(int command)
@@ -380,10 +483,7 @@ internal sealed class MediaFeature : IDockWidget
             };
             if (!accepted)
             {
-                panels.ShowMessage(
-                    "Multimedia",
-                    "La aplicaci\u00f3n no ha aceptado el control. Puedes seguir usando sus propios controles."
-                );
+                Notify("La aplicación no aceptó el control");
                 return;
             }
             await RefreshMediaAsync(true);
@@ -391,10 +491,7 @@ internal sealed class MediaFeature : IDockWidget
         catch (Exception error)
             when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
-            panels.ShowMessage(
-                "Multimedia",
-                "La sesi\u00f3n ha cambiado o ya no est\u00e1 disponible."
-            );
+            Notify("La sesión ya no está disponible");
         }
     }
 
@@ -404,6 +501,20 @@ internal sealed class MediaFeature : IDockWidget
     {
         RenderMusic();
         await RefreshMediaAsync(true);
+    }
+
+    /// <summary>Formats the seek thumb's tooltip, in seconds, as a playback position.</summary>
+    sealed class PositionText : Microsoft.UI.Xaml.Data.IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, string language) =>
+            MediaText.Duration(value is double seconds ? seconds : 0);
+
+        public object ConvertBack(
+            object value,
+            Type targetType,
+            object parameter,
+            string language
+        ) => throw new NotSupportedException();
     }
 
     void RenderMusic()
@@ -441,21 +552,30 @@ internal sealed class MediaFeature : IDockWidget
             Height = 112,
             Stretch = Stretch.UniformToFill,
         };
-        var placeholder = Ui.Glyph("\uE8D6", 54, Ui.Palette.MediaPanelPlaceholder);
+        var placeholder = Ui.Glyph("", 54, Ui.Palette.MediaPanelPlaceholder);
         art.Children.Add(image);
         art.Children.Add(placeholder);
         body.Children.Add(art);
-        var title = Ui.Text(mediaTitle, 24, bold: true);
-        var artist = Ui.Text(mediaArtist, 13, Ui.MutedColor);
-        body.Children.Add(title);
-        body.Children.Add(artist);
+        var heading = Ui.Stack(4);
+        // A long title wraps to two lines at most, so it never grows the panel; the full text
+        // is in the tooltip.
+        var title = Ui.Text("", 22, bold: true);
+        title.MaxLines = 2;
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
+        title.TextAlignment = TextAlignment.Center;
+        var artist = Ui.Text("", 13, Ui.MutedColor);
+        artist.MaxLines = 1;
+        artist.TextTrimming = TextTrimming.CharacterEllipsis;
+        artist.TextAlignment = TextAlignment.Center;
+        heading.Children.Add(title);
+        heading.Children.Add(artist);
+        body.Children.Add(heading);
+        var status = Ui.Status(12);
+        status.TextAlignment = TextAlignment.Center;
+        body.Children.Add(status);
         var transport = Ui.Stack(14);
         body.Children.Add(transport);
-        var noSession = Ui.Text(
-            "Abre una aplicaci\u00f3n que publique su sesi\u00f3n multimedia en Windows.",
-            12,
-            Ui.MutedColor
-        );
+        var noSession = Ui.Text("", 12, Ui.MutedColor);
         body.Children.Add(noSession);
         var seekDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         bool released = false;
@@ -470,6 +590,7 @@ internal sealed class MediaFeature : IDockWidget
                 Value = 0,
                 StepFrequency = 1,
                 Header = "Posición de reproducción",
+                ThumbToolTipValueConverter = new PositionText(),
             };
             transport.Children.Add(seek);
             var seeking = new ControlInteraction(seek);
@@ -498,13 +619,13 @@ internal sealed class MediaFeature : IDockWidget
                         data.StartTime.Ticks + TimeSpan.FromSeconds(seek.Value).Ticks
                     );
                     if (!accepted && !released && Equals(timelineSession, mediaSession))
-                        timeline.Text = "La aplicación no aceptó el cambio de posición.";
+                        status.Text = "La aplicación no aceptó el cambio de posición.";
                 }
                 catch (Exception error) when (IsSessionFailure(error))
                 {
                     BackgroundDiagnostics.Record("media-seek", error);
                     if (!released && Equals(timelineSession, mediaSession))
-                        timeline.Text = "La sesión ya no está disponible.";
+                        status.Text = "La sesión ya no está disponible.";
                 }
             };
             seek.ValueChanged += (_, _) =>
@@ -526,8 +647,9 @@ internal sealed class MediaFeature : IDockWidget
                     double length = (data.EndTime - data.StartTime).TotalSeconds;
                     if (length <= 0 || length > TimeSpan.FromDays(7).TotalSeconds)
                     {
-                        seek.IsEnabled = false;
-                        timeline.Text = "Sin duración disponible";
+                        if (seek.IsEnabled)
+                            seek.IsEnabled = false;
+                        SetText(timeline, "Sin duración disponible");
                         return;
                     }
                     double position = (data.Position - data.StartTime).TotalSeconds;
@@ -536,65 +658,82 @@ internal sealed class MediaFeature : IDockWidget
                             Math.Max(0, (time.GetLocalNow() - data.LastUpdatedTime).TotalSeconds)
                             * (playback.PlaybackRate ?? 1);
                     position = Math.Clamp(position, 0, length);
-                    timeline.Text =
-                        DurationText(TimeSpan.FromSeconds(position))
-                        + " / "
-                        + DurationText(TimeSpan.FromSeconds(length));
-                    seek.IsEnabled = playback.Controls.IsPlaybackPositionEnabled;
+                    // Paused playback does not move: these writes are skipped when unchanged.
+                    SetText(
+                        timeline,
+                        MediaText.Duration(position) + " / " + MediaText.Duration(length)
+                    );
+                    bool canSeek = playback.Controls.IsPlaybackPositionEnabled;
+                    if (seek.IsEnabled != canSeek)
+                        seek.IsEnabled = canSeek;
                     if (!seekDelay.IsEnabled && !seeking.Active)
                     {
                         updatingSeek = true;
-                        seek.Maximum = length;
-                        seek.Value = position;
+                        if (seek.Maximum != length)
+                            seek.Maximum = length;
+                        if (Math.Abs(seek.Value - position) >= .5)
+                            seek.Value = position;
                         updatingSeek = false;
                     }
                 }
                 catch (Exception error) when (IsSessionFailure(error))
                 {
                     BackgroundDiagnostics.Record("media-timeline", error);
-                    seek.IsEnabled = false;
-                    timeline.Text = "La sesión ha terminado.";
+                    if (seek.IsEnabled)
+                        seek.IsEnabled = false;
+                    SetText(timeline, "La sesión ha terminado.");
                 }
             }
-            var buttons = Ui.Stack(8, true);
-            var previous = Ui.ButtonAsync(Ui.Glyph("\uE892", 18), "Pista anterior", () =>
-                MediaCommandAsync(-1)
-            );
-            previous.IsEnabled = mediaCanPrevious;
-            buttons.Children.Add(previous);
-            var toggle = Ui.ButtonAsync(
+            var buttons = Ui.Stack(10, true);
+            buttons.HorizontalAlignment = HorizontalAlignment.Center;
+            Button Transport(string glyph, string name, int command, bool accent = false)
+            {
+                var button = Ui.ButtonAsync(
+                    Ui.Glyph(glyph, 18, accent ? Ui.Palette.HighlightText : null),
+                    name,
+                    () => MediaCommandAsync(command),
+                    accent
+                );
+                button.Width = accent ? 64 : 52;
+                button.HorizontalAlignment = HorizontalAlignment.Center;
+                return button;
+            }
+            var previous = Transport("", "Pista anterior", -1);
+            var toggle = Transport(
+                mediaPlaying ? "" : "",
                 mediaPlaying ? "Pausar" : "Reproducir",
-                "Pausar o reproducir",
-                () => MediaCommandAsync(0),
-                true
+                0,
+                accent: true
             );
-            toggle.IsEnabled = mediaCanToggle;
+            var next = Transport("", "Pista siguiente", 1);
+            buttons.Children.Add(previous);
             buttons.Children.Add(toggle);
-            var next = Ui.ButtonAsync(Ui.Glyph("\uE893", 18), "Pista siguiente", () =>
-                MediaCommandAsync(1)
-            );
-            next.IsEnabled = mediaCanNext;
             buttons.Children.Add(next);
             transport.Children.Add(buttons);
             return () =>
             {
-                previous.IsEnabled = mediaCanPrevious;
-                toggle.IsEnabled = mediaCanToggle;
-                next.IsEnabled = mediaCanNext;
-                if (toggle.Content is TextBlock label)
+                if (previous.IsEnabled != mediaCanPrevious)
+                    previous.IsEnabled = mediaCanPrevious;
+                if (toggle.IsEnabled != mediaCanToggle)
+                    toggle.IsEnabled = mediaCanToggle;
+                if (next.IsEnabled != mediaCanNext)
+                    next.IsEnabled = mediaCanNext;
+                if (toggle.Content is FontIcon icon)
                 {
-                    string action = mediaPlaying ? "Pausar" : "Reproducir";
-                    if (label.Text != action)
-                        label.Text = action;
+                    string glyph = mediaPlaying ? "" : "";
+                    if (icon.Glyph != glyph)
+                        icon.Glyph = glyph;
                 }
+                SetName(toggle, mediaPlaying ? "Pausar" : "Reproducir");
                 UpdateTimeline();
             };
         }
         var updateTransport = BuildTransport();
-        body.Children.Add(Ui.Button("Actualizar", "Actualizar reproducci\u00f3n", () =>
+        body.Children.Add(Ui.Button("Actualizar", "Actualizar reproducción", () =>
             {
                 _ = RefreshMediaAsync(true);
             }));
+        string? shownIdentity = null;
         panels.ShowLivePage(
             new(PageIds.Music, "Lo que suena", "MULTIMEDIA DE WINDOWS", body, Update, Release: () =>
             {
@@ -621,7 +760,12 @@ internal sealed class MediaFeature : IDockWidget
                     {
                         choices = mediaSessions.ToArray();
                         sources.ItemsSource = choices
-                            .Select(s => s.SourceAppUserModelId.Split('!')[0].Split('_')[0])
+                            .Select(s =>
+                                MediaText.SourceLabel(s.SourceAppUserModelId)
+                                    is { Length: > 0 } label
+                                    ? label
+                                    : "Aplicación"
+                            )
                             .ToArray();
                     }
                     sources.SelectedIndex = Math.Max(
@@ -639,14 +783,29 @@ internal sealed class MediaFeature : IDockWidget
                 renderedSession == null ? Visibility.Collapsed : Visibility.Visible;
             noSession.Visibility =
                 renderedSession == null ? Visibility.Visible : Visibility.Collapsed;
+            SetText(
+                noSession,
+                mediaFailed
+                    ? "Windows no ha facilitado la sesión multimedia. Prueba a actualizar en unos segundos."
+                    : "Abre una aplicación que publique su sesión multimedia en Windows."
+            );
             if (title.Text != mediaTitle)
+            {
                 title.Text = mediaTitle;
-            if (artist.Text != mediaArtist)
-                artist.Text = mediaArtist;
+                ToolTipService.SetToolTip(title, mediaTitle);
+            }
+            SetText(artist, mediaArtist);
+            SetText(status, mediaNotice ?? "");
             if (!ReferenceEquals(image.Source, mediaArt))
                 image.Source = mediaArt;
             image.Visibility = mediaArt == null ? Visibility.Collapsed : Visibility.Visible;
             placeholder.Visibility = mediaArt == null ? Visibility.Visible : Visibility.Collapsed;
+            if (shownIdentity != null && shownIdentity != mediaIdentity)
+            {
+                Ui.Crossfade(heading, 150);
+                Ui.Crossfade(art, 150);
+            }
+            shownIdentity = mediaIdentity;
             if (renderedSession != null)
                 updateTransport();
         }
