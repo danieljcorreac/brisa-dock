@@ -325,7 +325,7 @@ internal sealed class PanelWindow : Window
             or PageIds.AppGroup
             or PageIds.GroupEditor
             or PageIds.RecentDocuments => "\uE8B7",
-            "quota-history" or PageIds.ClaudeSetup or PageIds.ClaudeDirectConsent => "\uE99A",
+            PageIds.QuotaHistory or PageIds.ClaudeSetup or PageIds.ClaudeDirectConsent => "\uE99A",
             PageIds.Accessibility => "\uE776",
             _ => id.StartsWith(PageIds.FolderStackPrefix) ? "\uE8B7" : "\uE8A9",
         };
