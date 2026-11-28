@@ -7,6 +7,16 @@ public static class ReminderRules
     public static bool IsDue(TodoItem task, DateTimeOffset now) =>
         !task.Archived && !task.Done && !task.ReminderSent && task.RemindAt <= now;
 
+    /// <summary>Positions of the tasks whose reminder is due now, in list order.</summary>
+    public static int[] DueTasks(IReadOnlyList<TodoItem> tasks, DateTimeOffset now) =>
+        Enumerable.Range(0, tasks.Count).Where(i => IsDue(tasks[i], now)).ToArray();
+
+    /// <summary>
+    /// More than this many reminders due at once (after sleep or a restart) are announced as one
+    /// notification instead of one each.
+    /// </summary>
+    public const int SeparateTaskReminders = 2;
+
     public static IEnumerable<CalendarOccurrence> DueCalendarOccurrences(
         IEnumerable<CalendarEvent> events,
         IReadOnlyCollection<string> sentKeys,
