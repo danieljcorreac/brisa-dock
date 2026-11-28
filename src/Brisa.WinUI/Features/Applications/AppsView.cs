@@ -573,6 +573,9 @@ public sealed partial class MainWindow
         target.ContextRequested += (_, args) =>
         {
             args.Handled = true;
+            // A pen held on a tile asks again when it lifts; the open menu stays as it is.
+            if (menu.IsOpen)
+                return;
             menu.ShowAt(
                 target,
                 new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions
