@@ -1,4 +1,3 @@
-using System.Numerics;
 using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -94,10 +93,17 @@ public sealed partial class MainWindow
     /// <summary>Lifts and fades the dragged tile, or puts it back; instant with reduced motion.</summary>
     static void LiftPinned(Button tile, bool lifted, Edge edge)
     {
-        tile.TranslationTransition = Ui.ReducedMotion
-            ? null
-            : new Vector3Transition { Duration = TimeSpan.FromMilliseconds(140) };
-        tile.Translation = lifted ? new Vector3(0, edge == Edge.Top ? 4 : -4, 0) : Vector3.Zero;
+        // Dock tiles already use a render transform for hover and press, which rules out the
+        // composition Translation property: lift through the same transform.
+        if (tile.RenderTransform is CompositeTransform transform)
+            Ui.Animate(
+                transform,
+                "TranslateY",
+                !lifted ? 0
+                    : edge == Edge.Top ? 4
+                    : -4,
+                140
+            );
         Ui.Animate(tile, "Opacity", lifted ? .55 : 1, 140);
     }
 
@@ -137,7 +143,10 @@ public sealed partial class MainWindow
                     var target = PinnedTargetAt(args.GetCurrentPoint(row).Position, source.Tile);
                     ClearDropTarget();
                     if (moved)
+                    {
                         LiftPinned(source.Tile, false, settings.Edge);
+                        EndTileHover(source.Tile);
+                    }
                     pinnedSource = null;
                     draggingPinned = false;
                     row.ReleasePointerCaptures();
@@ -190,7 +199,10 @@ public sealed partial class MainWindow
     {
         ClearDropTarget();
         if (pinnedSource is { } source && draggingPinned)
+        {
             LiftPinned(source.Tile, false, settings.Edge);
+            EndTileHover(source.Tile);
+        }
         pinnedSource = null;
         draggingPinned = false;
     }

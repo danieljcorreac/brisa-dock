@@ -13,7 +13,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - Opening an address, settings page, folder or file that fails now says what could not be opened.
 
 ### Applications
-- Dragging a pinned shortcut lifts and fades it, outlines the shortcut or group under the pointer and says what releasing does ("Soltar para agrupar", "Soltar para añadir a Trabajo"); dropping on itself or on empty space does nothing.
+- Dragging a pinned shortcut lifts and fades it, outlines the shortcut or group under the pointer and says what releasing does ("Soltar para agrupar", "Soltar para añadir a Trabajo"); dropping on itself or on empty space does nothing, and the shortcut then returns to its normal size.
 - The running mark under an app is 4 px high, follows high contrast and eases between the short and foreground widths; a running-only app that closes fades out. Running apps say "En ejecución" (and their window count) to screen readers and in the tooltip, keyboard focus stays on the same app when tiles are rebuilt, and an empty dock's add tile reads "Añadir aplicaciones".
 - Closing a window from the window previews keeps the panel open: its card fades out, the rest close up, the subtitle updates and focus moves to the next window; the panel closes with the last window. Clicking a preview or its title activates that window.
 - Running-application tiles are current as soon as a dock menu, drag or editor closes, and the first tiles no longer wait for the installed-application catalog. Title changes are read at most every 2 seconds; windows opening, closing or taking the foreground are read at once.

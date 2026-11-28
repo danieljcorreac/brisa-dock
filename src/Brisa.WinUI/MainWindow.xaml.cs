@@ -653,7 +653,26 @@ public sealed partial class MainWindow : Window
         );
         button.PointerCanceled += (_, _) => Press(false);
         button.PointerCaptureLost += (_, _) => Press(false);
+        tileHoverResets.AddOrUpdate(button, () =>
+        {
+            hovered = pressed = false;
+            Move(DockTileMotion.HoverOutMs);
+        });
         return button;
+    }
+
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Button, Action> tileHoverResets =
+    [];
+
+    /// <summary>
+    /// Ends the hover state of a tile whose pointer was captured elsewhere (a pinned drag
+    /// captures the row), which never receives the pointer exit that would end it.
+    /// </summary>
+    void EndTileHover(Button tile)
+    {
+        VisualStateManager.GoToState(tile, "Normal", false);
+        if (tileHoverResets.TryGetValue(tile, out var reset))
+            reset();
     }
 
     void BringAppIntoView(string key) =>
