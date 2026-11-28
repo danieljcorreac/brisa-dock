@@ -37,16 +37,23 @@ try
         IsMuted = true,
         AutoPlay = false,
     };
-    player.Source = MediaSource.CreateFromStorageFile(await StorageFile.GetFileFromPathAsync(wave));
+    // With the command manager enabled the player publishes the playing item's display
+    // properties and overwrites anything written to the display updater directly, so the title
+    // and artist travel on the item.
+    var item = new MediaPlaybackItem(
+        MediaSource.CreateFromStorageFile(await StorageFile.GetFileFromPathAsync(wave))
+    );
+    var display = item.GetDisplayProperties();
+    display.Type = MediaPlaybackType.Music;
+    display.MusicProperties.Title = "Brisa · Verificación silenciosa";
+    display.MusicProperties.Artist = "Prueba local";
+    item.ApplyDisplayProperties(display);
+    player.Source = item;
     player.CommandManager.IsEnabled = true;
     var controls = player.SystemMediaTransportControls;
     controls.IsEnabled = true;
     controls.IsPlayEnabled = true;
     controls.IsPauseEnabled = true;
-    controls.DisplayUpdater.Type = MediaPlaybackType.Music;
-    controls.DisplayUpdater.MusicProperties.Title = "Brisa · Verificación silenciosa";
-    controls.DisplayUpdater.MusicProperties.Artist = "Prueba local";
-    controls.DisplayUpdater.Update();
     player.Play();
     var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
     GlobalSystemMediaTransportControlsSession? session = null;
@@ -74,8 +81,8 @@ try
         await Task.Delay(TimeSpan.FromSeconds(6));
         for (int change = 1; change <= changes; change++)
         {
-            controls.DisplayUpdater.MusicProperties.Title = $"Brisa · Prueba {change}";
-            controls.DisplayUpdater.Update();
+            display.MusicProperties.Title = $"Brisa · Prueba {change}";
+            item.ApplyDisplayProperties(display);
             Console.WriteLine(
                 JsonSerializer.Serialize(
                     new { Change = change, At = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }

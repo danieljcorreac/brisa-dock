@@ -53,7 +53,7 @@ Run the isolated build with `--check-visual --review-fixtures --check-window-eve
 
 Run the isolated build with `--check-visual --review-fixtures --check-widget-scale` to compare 28 and 200 synthetic WinUI tiles through the production registry. The probe builds and lays out each row, then forces 20 ticks with changing values. Read `qa-data/logs/brisa-widget-scale.jsonl` for build time and tick time per tile. The probe does not add widgets to the catalog, measure desktop rendering, or start provider polling.
 
-`tests/Brisa.MediaProbe` publishes a muted, silent media session of its own. Without arguments it checks pause, play, seek and toggle on that session. With `--hold <n>` it keeps the session published and renames it `n` times, seven seconds apart, printing each change time as JSON, so an isolated build with the media panel open can show how quickly a property change reaches the panel. It never controls other sessions.
+`tests/Brisa.MediaProbe` publishes a muted, silent media session of its own, titled "Brisa · Verificación silenciosa" by the artist "Prueba local". Without arguments it checks pause, play, seek and toggle on that session. With `--hold <n>` it keeps the session published and renames it `n` times, seven seconds apart, printing each change time as JSON, so an isolated build with the media panel open can show how quickly a property change reaches the panel. It never controls other sessions.
 
 Review a normal state, a relevant empty/error state and a second theme/scale for UI changes. An accessibility tree alone does not prove visual quality. Quota bars must not restart animation for identical percentages.
 

@@ -6,6 +6,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ### Fixed
 - The Claude Code bridge setup page shows the quotes inside the bridge command as `\"` instead of `"`, and keeps accented letters in the paths as written; the copied configuration is still valid JSON.
+- `tests/Brisa.MediaProbe` publishes its artist ("Prueba local") with the title, so the music tile shows "title · artist" for the probe session instead of an empty artist; the player's command manager no longer overwrites it.
 
 ## [0.19.1] - 2026-11-28
 
