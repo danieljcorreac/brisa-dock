@@ -1,36 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
-    <PropertyGroup>
-        <OutputType>Exe</OutputType>
-        <TargetFramework>net10.0</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
-    </PropertyGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\Brisa.WinUI\Features\Usage\UsageNoticeText.cs" Link="UsageNoticeText.cs" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+    <PackageReference Include="xunit.v3" />
+    <ProjectReference Include="..\..\src\Brisa.Core\Brisa.Core.csproj" />
+    <ProjectReference Include="..\..\src\Brisa.Bridge\Brisa.Bridge.csproj" />
+    <ProjectReference Include="..\Brisa.Checks\Brisa.Checks.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Target Name="CopyCodexFixture" AfterTargets="Build">
+    <MSBuild Projects="..\Brisa.Checks\Brisa.Checks.csproj" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="CodexFixtureAssembly" />
+    </MSBuild>
     <ItemGroup>
-        <Compile
-            Include="..\..\src\Brisa.WinUI\Features\Usage\UsageNoticeText.cs"
-            Link="UsageNoticeText.cs"
-        />
-        <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
-        <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
-        <PackageReference Include="xunit.v3" />
-        <ProjectReference Include="..\..\src\Brisa.Core\Brisa.Core.csproj" />
-        <ProjectReference Include="..\..\src\Brisa.Bridge\Brisa.Bridge.csproj" />
-        <ProjectReference
-            Include="..\Brisa.Checks\Brisa.Checks.csproj"
-            ReferenceOutputAssembly="false"
-        />
+      <CodexFixture Include="%(CodexFixtureAssembly.RootDir)%(CodexFixtureAssembly.Directory)*.*" />
     </ItemGroup>
-    <Target Name="CopyCodexFixture" AfterTargets="Build">
-        <MSBuild Projects="..\Brisa.Checks\Brisa.Checks.csproj" Targets="GetTargetPath">
-            <Output TaskParameter="TargetOutputs" ItemName="CodexFixtureAssembly" />
-        </MSBuild>
-        <ItemGroup>
-            <CodexFixture Include="%(CodexFixtureAssembly.RootDir)%(CodexFixtureAssembly.Directory)*.*" />
-        </ItemGroup>
-        <Copy
-            SourceFiles="@(CodexFixture)"
-            DestinationFolder="$(OutDir)codex-fixture"
-            SkipUnchangedFiles="true"
-        />
-    </Target>
+    <Copy SourceFiles="@(CodexFixture)" DestinationFolder="$(OutDir)codex-fixture" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
