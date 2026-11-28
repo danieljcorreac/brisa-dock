@@ -7,8 +7,16 @@ namespace Brisa.Core;
 /// Receives a component name and the exception for cache failures that loading recovers from.
 /// Callers must record only the exception type.
 /// </param>
-public class SettingsStore(string directory, Action<string, Exception>? reportError = null)
+/// <param name="clock">Time source for backup file names and normalization; defaults to the system clock.</param>
+public class SettingsStore(
+    string directory,
+    Action<string, Exception>? reportError = null,
+    TimeProvider? clock = null
+)
 {
+    readonly TimeProvider clock = clock ?? TimeProvider.System;
+
+    public TimeProvider Clock => clock;
     public const string CacheFileName = "dock-cache.json";
     static readonly JsonSerializerOptions settingsOptions = new()
     {
@@ -50,7 +58,7 @@ public class SettingsStore(string directory, Action<string, Exception>? reportEr
                 var value = JsonSerializer.Deserialize<DockSettings>(input)
                     ?? throw new JsonException();
                 LoadCache(value);
-                value.Normalize();
+                value.Normalize(clock);
                 lastSerialized = input;
                 return value;
             }
@@ -66,7 +74,7 @@ public class SettingsStore(string directory, Action<string, Exception>? reportEr
                 if (previous != null)
                 {
                     LoadCache(previous);
-                    previous.Normalize();
+                    previous.Normalize(clock);
                     Warning = SettingsWarning.RecoveredPrevious;
                     return previous;
                 }
@@ -76,7 +84,7 @@ public class SettingsStore(string directory, Action<string, Exception>? reportEr
         }
         var defaults = new DockSettings();
         LoadCache(defaults);
-        defaults.Normalize();
+        defaults.Normalize(clock);
         return defaults;
     }
 
@@ -212,7 +220,7 @@ public class SettingsStore(string directory, Action<string, Exception>? reportEr
                     path,
                     path
                         + ".backup-"
-                        + DateTime.Now.ToString("yyyyMMddHHmmssfff")
+                        + clock.GetLocalNow().DateTime.ToString("yyyyMMddHHmmssfff")
                         + "-"
                         + Guid.NewGuid().ToString("N")[..8]
                 );

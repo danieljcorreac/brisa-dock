@@ -28,7 +28,11 @@ internal sealed class UsageData
         this.work = work;
         this.directoryPath = directoryPath;
         this.time = time;
-        claudeDirect = new(null, Brisa.Platform.ClaudeDesktopSessionReader.Read, time.GetLocalNow);
+        claudeDirect = new(
+            null,
+            () => Brisa.Platform.ClaudeDesktopSessionReader.Read(time),
+            time.GetLocalNow
+        );
         usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "Conecta tu plan");
         usage[WidgetIds.Chatgpt] = UsageSnapshot.Empty(WidgetIds.Chatgpt, "Conecta tu plan");
     }

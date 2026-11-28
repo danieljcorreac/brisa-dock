@@ -137,7 +137,9 @@ public static partial class ClaudeDesktopSessionReader
         }
     }
 
-    public static ClaudeDesktopCredential Read()
+    public static ClaudeDesktopCredential Read() => Read(TimeProvider.System);
+
+    public static ClaudeDesktopCredential Read(TimeProvider clock)
     {
         try
         {
@@ -184,7 +186,7 @@ public static partial class ClaudeDesktopSessionReader
                     return Select(
                         account.GetString()!,
                         caches.Select(c => c.RootElement),
-                        DateTimeOffset.Now
+                        clock.GetLocalNow()
                     );
                 }
                 finally

@@ -35,7 +35,8 @@ public record WeatherReading(
         };
 }
 
-public sealed class OpenMeteoWeather
+/// <param name="clock">Time source for reading timestamps; defaults to the system clock.</param>
+public sealed class OpenMeteoWeather(TimeProvider? clock = null)
 {
     static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
@@ -87,7 +88,7 @@ public sealed class OpenMeteoWeather
             + coordinates
             + "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto&temperature_unit=celsius";
         using var data = JsonDocument.Parse(await http.GetStringAsync(url, token));
-        return Parse(data.RootElement, DateTimeOffset.Now);
+        return Parse(data.RootElement, (clock ?? TimeProvider.System).GetLocalNow());
     }
 
     public static WeatherReading Parse(JsonElement data, DateTimeOffset now)

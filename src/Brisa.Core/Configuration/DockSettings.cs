@@ -31,7 +31,7 @@ public partial class DockSettings
         WidgetIds.Clock,
     ];
 
-    public void Normalize()
+    public void Normalize(TimeProvider? clock = null)
     {
         Material =
             Material is Material.Solid or Material.Translucent ? Material
@@ -96,7 +96,7 @@ public partial class DockSettings
             .Select(n => n with { Text = n.Text ?? "" })
             .ToList();
         if (Notes.Count == 0 && !string.IsNullOrEmpty(Note))
-            Notes.Add(new("legacy-note", Note, DateTimeOffset.Now));
+            Notes.Add(new("legacy-note", Note, (clock ?? TimeProvider.System).GetLocalNow()));
         if (
             WeatherLocation != null
             && (

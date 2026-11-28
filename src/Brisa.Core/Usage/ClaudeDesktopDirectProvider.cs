@@ -27,7 +27,7 @@ public sealed class ClaudeDesktopDirectProvider : IUsageProvider
                 new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }
             );
         this.credential = credential;
-        this.clock = clock ?? (() => DateTimeOffset.Now);
+        this.clock = clock ?? TimeProvider.System.GetLocalNow;
     }
 
     public async Task<UsageSnapshot> RefreshAsync(CancellationToken cancellationToken)

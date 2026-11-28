@@ -15,9 +15,14 @@ public static class SettingsBackup
 {
     public const int MaxBytes = 5 * 1024 * 1024;
 
-    public static string Export(DockSettings settings) =>
+    public static string Export(DockSettings settings, TimeProvider? clock = null) =>
         JsonSerializer.Serialize(
-            new BackupDocument("BrisaDock.Backup", 1, DateTimeOffset.UtcNow, settings),
+            new BackupDocument(
+                "BrisaDock.Backup",
+                1,
+                (clock ?? TimeProvider.System).GetUtcNow(),
+                settings
+            ),
             SharedJsonOptions.Indented
         );
 
@@ -86,7 +91,7 @@ public static class SettingsBackup
         string recovery = Path.Combine(
             store.DirectoryPath,
             "antes-de-restaurar-"
-                + DateTime.Now.ToString("yyyyMMdd-HHmmssfff")
+                + store.Clock.GetLocalNow().DateTime.ToString("yyyyMMdd-HHmmssfff")
                 + "-"
                 + Guid.NewGuid().ToString("N")[..8]
                 + ".json"

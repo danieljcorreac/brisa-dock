@@ -104,7 +104,10 @@ internal sealed class WeatherFeature : IDockWidget
         lastWeatherPoll = time.GetLocalNow();
         try
         {
-            var reading = await new OpenMeteoWeather().FetchAsync(requestedPlace, work.Lifetime);
+            var reading = await new OpenMeteoWeather(time).FetchAsync(
+                requestedPlace,
+                work.Lifetime
+            );
             if (work.Closing)
                 return;
             if (settings.WeatherLocation == requestedPlace)

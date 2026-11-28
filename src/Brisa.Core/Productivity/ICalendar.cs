@@ -261,7 +261,7 @@ public static class ICalendar
         return new(result.DistinctBy(e => e.Id).ToArray(), omitted + (depth > 0 ? 1 : 0));
     }
 
-    public static string Export(IEnumerable<CalendarEvent> events)
+    public static string Export(IEnumerable<CalendarEvent> events, TimeProvider? clock = null)
     {
         var result = new StringBuilder();
         void Line(string value)
@@ -295,7 +295,9 @@ public static class ICalendar
             Line("UID:" + Escape(item.ExternalUid ?? "brisa-" + item.Id + "@local"));
             Line(
                 "DTSTAMP:"
-                    + DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)
+                    + (clock ?? TimeProvider.System)
+                        .GetUtcNow()
+                        .UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)
             );
             Line(
                 item.AllDay
