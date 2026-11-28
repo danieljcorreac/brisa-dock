@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -139,13 +138,7 @@ internal sealed partial class UsageService
             "bridge",
             "BrisaBridge.exe"
         );
-        string bridge = bridgePath.Replace('\\', '/');
-        string directory = directoryPath.Replace('\\', '/');
-        string command = $"\"{bridge}\" --data-dir \"{directory}\"";
-        string snippet = JsonSerializer.Serialize(
-            new { statusLine = new { type = "command", command } },
-            SharedJsonOptions.Indented
-        );
+        string snippet = ClaudeBridgeSetup.StatusLineSnippet(bridgePath, directoryPath);
         var body = Ui.Stack(12);
         bool installed = BridgeInstalled(bridgePath);
         if (!installed)

@@ -129,6 +129,10 @@ internal sealed class UsageData : IDisposable
         if (LaunchOptions.Current.ReviewFixtures)
         {
             lastAiPoll = time.GetLocalNow();
+            // Review only: a manual check takes a visible moment, so "Comprobando…" and then
+            // "Recién comprobado" can be observed. No provider is asked and nothing changes.
+            if (force && LaunchOptions.Current.Has("--review-usage-slow"))
+                await Task.Delay(TimeSpan.FromSeconds(1.5), time);
             return;
         }
         if (disposed || work.Closing || !await usageGate.WaitAsync(0))

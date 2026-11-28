@@ -212,6 +212,31 @@ public sealed partial class MainWindow
         pinnedTargets.Add((tile, app, group));
         if (app == null || activate == null)
             return;
+        // A pen drags a shortcut like the mouse: its tip is precise and it hovers, so a stroke
+        // that starts on a shortcut moves it instead of panning the dock. The dock's
+        // ScrollViewer claims a contact when it lands, so the tile leaves the system
+        // manipulation mode while a pen hovers over it (as the widget organizer does) and
+        // returns to it for any other pointer. Touch keeps panning the dock; a tap opens and
+        // press-and-hold opens the menu, which offers the same moves.
+        void FollowPointer(PointerRoutedEventArgs args, bool over) =>
+            tile.ManipulationMode =
+                over
+                && args.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Pen
+                && !settings.DockLocked
+                && !editingDock
+                    ? ManipulationModes.TranslateX | ManipulationModes.TranslateY
+                    : ManipulationModes.System;
+        tile.PointerEntered += (_, args) => FollowPointer(args, true);
+        tile.PointerExited += (_, args) => FollowPointer(args, false);
+        // Press-and-hold (touch or pen) opens the menu while the contact is still down; lifting
+        // it afterwards must not also open the shortcut.
+        tile.ContextRequested += (_, _) =>
+        {
+            if (pinnedSource is not { } source || source.Tile != tile || draggingPinned)
+                return;
+            CancelPinnedDrag();
+            row.ReleasePointerCaptures();
+        };
         tile.AddHandler(
             UIElement.PointerPressedEvent,
             new PointerEventHandler(

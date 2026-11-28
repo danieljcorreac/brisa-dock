@@ -50,11 +50,32 @@ public sealed partial class MainWindow
     Action[]? reviewPages;
     bool ReviewFixtures => LaunchOptions.Current.ReviewFixtures;
 
+    /// <summary>World time fixture zone: UTC−10, behind every European and American date.</summary>
+    const string ReviewYesterdayZone = "Hawaiian Standard Time";
+
+    /// <summary>
+    /// The dock's clock. Only <c>--review-world-yesterday</c> (with review fixtures) shifts it:
+    /// it starts at 07:30 UTC on today's UTC date and keeps running, so the world time fixture
+    /// zone is at 21:30 of the previous day while the local date is today for local offsets
+    /// from UTC−07:30 to UTC+14:00.
+    /// </summary>
+    static TimeProvider CreateClock()
+    {
+        var options = LaunchOptions.Current;
+        if (!options.ReviewFixtures || !options.Has("--review-world-yesterday"))
+            return TimeProvider.System;
+        var today = TimeProvider.System.GetUtcNow().UtcDateTime.Date;
+        return ShiftedClock.StartingAt(
+            TimeProvider.System,
+            new DateTimeOffset(today.AddHours(7.5), TimeSpan.Zero)
+        );
+    }
+
     void SetReviewQuotas()
     {
         if (!ReviewFixtures)
             return;
-        var now = DateTimeOffset.Now;
+        var now = clock.GetLocalNow();
         usageFeature[WidgetIds.Claude] = new(
             WidgetIds.Claude,
             ConnectionState.Connected,
@@ -192,6 +213,9 @@ public sealed partial class MainWindow
                 Notice = UsageNotice.CodexExecutableMissing,
             };
         }
+        SetReviewWeather(now);
+        if (options.Has("--review-world-yesterday"))
+            settings.WorldTimeZone = ReviewYesterdayZone;
         settings.QuotaHistory.Clear();
         foreach (var provider in new[] { WidgetIds.Claude, WidgetIds.Chatgpt })
         foreach (var window in new[] { QuotaWindows.ShortSession, QuotaWindows.Week })
@@ -292,10 +316,29 @@ public sealed partial class MainWindow
         Title = $"Brisa · Prueba visual {reviewIndex + 1}/{reviewPages.Length}";
     }
 
+    /// <summary>
+    /// Weather fixtures for a chosen city without any Open-Meteo request: a first reading under
+    /// way, a fresh reading, or one 45 minutes old (stale after 30).
+    /// </summary>
+    void SetReviewWeather(DateTimeOffset now)
+    {
+        var options = LaunchOptions.Current;
+        bool pending = options.Has("--review-weather-pending");
+        bool stale = options.Has("--review-weather-stale");
+        if (!pending && !stale && !options.Has("--review-weather"))
+            return;
+        settings.WeatherLocation = new("Valencia", "España", 39.47, -0.38);
+        settings.WeatherCache = null;
+        weatherFeature.SetFixture(
+            pending ? null : new(18, 12, 22, 2, true, stale ? now.AddMinutes(-45) : now),
+            pending
+        );
+    }
+
     void ReviewPopulatedWeather()
     {
         settings.WeatherLocation = new("Ciudad de ejemplo", "Revisión visual", 0, 0);
-        weatherFeature.SetFixture(new(18, 12, 22, 2, true, DateTimeOffset.Now));
+        weatherFeature.SetFixture(new(18, 12, 22, 2, true, clock.GetLocalNow()));
         weatherFeature.OpenPanel();
     }
 
