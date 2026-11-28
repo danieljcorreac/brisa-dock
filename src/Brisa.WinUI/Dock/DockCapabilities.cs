@@ -1,0 +1,61 @@
+using Brisa.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Brisa.WinUI;
+
+internal interface IDockSettings
+{
+    DockSettings Settings { get; }
+    void Save();
+}
+
+internal interface IDockPanels
+{
+    void ShowPage(string id, string title, string description, UIElement body, bool wide = false);
+    void ShowLivePage(LiveDockPage page);
+    void RefreshLivePage(string id);
+    bool IsPageVisible(string id);
+    void ShowMessage(string title, string message);
+    void SetLivePanelUpdate(Action? update);
+
+    /// <summary>Vertical scroll offset of the visible page, or null when no panel is shown.</summary>
+    double? PageScrollOffset { get; }
+
+    /// <summary>
+    /// Restores a saved scroll offset on page <paramref name="id"/> after its layout settles, then
+    /// runs <paramref name="settled"/>. Used when returning to a page that had to be rebuilt.
+    /// Panel position and size are not affected.
+    /// </summary>
+    void RestorePageScroll(string id, double offset, Action? settled = null);
+}
+
+internal interface IDockNotifications
+{
+    bool Notify(string title, string message);
+    bool QuietNow { get; }
+    bool TrayActive { get; }
+}
+
+internal interface IDockWork
+{
+    void RebuildDock();
+    void Refresh();
+    bool IsWidgetActive(string id);
+    void RunBackground(string key, Func<CancellationToken, Task> work);
+    CancellationToken Lifetime { get; }
+    bool Closing { get; }
+}
+
+internal interface IDockWindow
+{
+    void Launch(string target);
+    nint WindowHandle { get; }
+    Task<T?> PickForPanel<T>(object picker, Func<Windows.Foundation.IAsyncOperation<T>> choose)
+        where T : class;
+}
+
+internal interface IDockTiles
+{
+    Button Tile(UIElement content, string name, Action action, double width);
+}

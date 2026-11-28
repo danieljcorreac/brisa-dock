@@ -10,4 +10,15 @@ Only non-draft, non-prerelease versions newer than the installed three-part vers
 
 GitHub account/repository control is the update trust boundary. These packages have no commercial Windows signature; SHA-256 does not defend against a compromised maintainer account. The updater never silently replaces the running application, offers a downgrade, or installs arbitrary links from release notes.
 
+## Release provenance
+
+For releases carrying GitHub artifact attestations, verify both downloaded assets against the repository and release workflow:
+
+```powershell
+gh attestation verify .\Brisa-X.Y.Z-win-x64.zip --repo danieljcorreac/brisa-dock --signer-workflow danieljcorreac/brisa-dock/.github/workflows/release.yml
+gh attestation verify .\Brisa-Setup-X.Y.Z-win-x64.exe --repo danieljcorreac/brisa-dock --signer-workflow danieljcorreac/brisa-dock/.github/workflows/release.yml
+```
+
+Replace `X.Y.Z` with the release version. A missing attestation does not establish provenance. This optional verification does not change the in-app updater or replace Windows publisher signing.
+
 Metadata and download behavior follow the [GitHub release asset API](https://docs.github.com/en/rest/releases/assets).

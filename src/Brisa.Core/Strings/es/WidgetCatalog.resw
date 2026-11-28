@@ -1,0 +1,192 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data name="Category.ApplicationsAndFiles" xml:space="preserve">
+    <value>Aplicaciones y archivos</value>
+  </data>
+  <data name="Category.ArtificialIntelligence" xml:space="preserve">
+    <value>Inteligencia artificial</value>
+  </data>
+  <data name="Category.Desktop" xml:space="preserve">
+    <value>Escritorio</value>
+  </data>
+  <data name="Category.TimeAndClocks" xml:space="preserve">
+    <value>Tiempo y relojes</value>
+  </data>
+  <data name="Category.YourDay" xml:space="preserve">
+    <value>Tu día</value>
+  </data>
+  <data name="ai-limits.Description" xml:space="preserve">
+    <value>Claude y Codex juntos, con cuota y reinicios.</value>
+  </data>
+  <data name="ai-limits.Name" xml:space="preserve">
+    <value>Límites de IA</value>
+  </data>
+  <data name="apps.Description" xml:space="preserve">
+    <value>Accesos a aplicaciones, archivos y carpetas, y tus ventanas abiertas.</value>
+  </data>
+  <data name="apps.Name" xml:space="preserve">
+    <value>Aplicaciones</value>
+  </data>
+  <data name="battery.Description" xml:space="preserve">
+    <value>Carga y alimentación del equipo.</value>
+  </data>
+  <data name="battery.Name" xml:space="preserve">
+    <value>Batería</value>
+  </data>
+  <data name="chatgpt.Description" xml:space="preserve">
+    <value>Límites del plan a través del conector oficial de Codex.</value>
+  </data>
+  <data name="chatgpt.Name" xml:space="preserve">
+    <value>ChatGPT · Codex</value>
+  </data>
+  <data name="claude.Description" xml:space="preserve">
+    <value>Cuota del plan desde Claude Desktop o Claude Code.</value>
+  </data>
+  <data name="claude.Name" xml:space="preserve">
+    <value>Claude</value>
+  </data>
+  <data name="clock.Description" xml:space="preserve">
+    <value>Hora, fecha y calendario mensual.</value>
+  </data>
+  <data name="clock.Name" xml:space="preserve">
+    <value>Hoy</value>
+  </data>
+  <data name="cpu.Description" xml:space="preserve">
+    <value>Carga de CPU con indicador circular.</value>
+  </data>
+  <data name="cpu.Name" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="date.Description" xml:space="preserve">
+    <value>Fecha completa y acceso al calendario.</value>
+  </data>
+  <data name="date.Name" xml:space="preserve">
+    <value>Fecha</value>
+  </data>
+  <data name="day-number.Description" xml:space="preserve">
+    <value>El día como una pequeña hoja de calendario.</value>
+  </data>
+  <data name="day-number.Name" xml:space="preserve">
+    <value>Día del mes</value>
+  </data>
+  <data name="day-progress.Description" xml:space="preserve">
+    <value>El día transcurrido, con porcentaje y barra.</value>
+  </data>
+  <data name="day-progress.Name" xml:space="preserve">
+    <value>Progreso del día</value>
+  </data>
+  <data name="focus.Description" xml:space="preserve">
+    <value>Temporizador de 25 minutos, con pausa y reinicio.</value>
+  </data>
+  <data name="focus.Name" xml:space="preserve">
+    <value>Foco</value>
+  </data>
+  <data name="keyboard.Description" xml:space="preserve">
+    <value>Abre o cierra el teclado en pantalla de Windows.</value>
+  </data>
+  <data name="keyboard.Name" xml:space="preserve">
+    <value>Teclado en pantalla</value>
+  </data>
+  <data name="month-progress.Description" xml:space="preserve">
+    <value>El mes transcurrido, incluidos días y horas.</value>
+  </data>
+  <data name="month-progress.Name" xml:space="preserve">
+    <value>Progreso del mes</value>
+  </data>
+  <data name="music.Description" xml:space="preserve">
+    <value>Título y controles de la sesión multimedia de Windows.</value>
+  </data>
+  <data name="music.Name" xml:space="preserve">
+    <value>Reproducción</value>
+  </data>
+  <data name="network.Description" xml:space="preserve">
+    <value>Descarga y subida agregadas de interfaces activas.</value>
+  </data>
+  <data name="network.Name" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="notes.Description" xml:space="preserve">
+    <value>Una nota rápida que se guarda en este equipo.</value>
+  </data>
+  <data name="notes.Name" xml:space="preserve">
+    <value>Notas</value>
+  </data>
+  <data name="ram.Description" xml:space="preserve">
+    <value>Memoria en uso con indicador circular.</value>
+  </data>
+  <data name="ram.Name" xml:space="preserve">
+    <value>RAM</value>
+  </data>
+  <data name="recycle-bin.Description" xml:space="preserve">
+    <value>Elementos y tamaño de la papelera de Windows.</value>
+  </data>
+  <data name="recycle-bin.Name" xml:space="preserve">
+    <value>Papelera</value>
+  </data>
+  <data name="search.Description" xml:space="preserve">
+    <value>Busca en la web o abre una ruta de carpeta.</value>
+  </data>
+  <data name="search.Name" xml:space="preserve">
+    <value>Buscar</value>
+  </data>
+  <data name="sound.Description" xml:space="preserve">
+    <value>Volumen y silencio del dispositivo de salida.</value>
+  </data>
+  <data name="sound.Name" xml:space="preserve">
+    <value>Sonido</value>
+  </data>
+  <data name="stopwatch.Description" xml:space="preserve">
+    <value>Tiempo transcurrido y vueltas.</value>
+  </data>
+  <data name="stopwatch.Name" xml:space="preserve">
+    <value>Cronómetro</value>
+  </data>
+  <data name="storage.Description" xml:space="preserve">
+    <value>Espacio libre y ocupado de la unidad elegida.</value>
+  </data>
+  <data name="storage.Name" xml:space="preserve">
+    <value>Almacenamiento</value>
+  </data>
+  <data name="system.Description" xml:space="preserve">
+    <value>CPU y memoria de tu PC, en tiempo real.</value>
+  </data>
+  <data name="system.Name" xml:space="preserve">
+    <value>Sistema</value>
+  </data>
+  <data name="tasks.Description" xml:space="preserve">
+    <value>Anota lo pendiente y márcalo al terminar.</value>
+  </data>
+  <data name="tasks.Name" xml:space="preserve">
+    <value>Tareas</value>
+  </data>
+  <data name="timer.Description" xml:space="preserve">
+    <value>Horas, minutos y segundos, pausa y duraciones favoritas.</value>
+  </data>
+  <data name="timer.Name" xml:space="preserve">
+    <value>Temporizador</value>
+  </data>
+  <data name="weather.Description" xml:space="preserve">
+    <value>Temperatura y previsión del día en la ciudad que elijas.</value>
+  </data>
+  <data name="weather.Name" xml:space="preserve">
+    <value>Tiempo</value>
+  </data>
+  <data name="world-time.Description" xml:space="preserve">
+    <value>Una zona horaria elegida, con su diferencia horaria.</value>
+  </data>
+  <data name="world-time.Name" xml:space="preserve">
+    <value>Hora mundial</value>
+  </data>
+  <data name="year-progress.Description" xml:space="preserve">
+    <value>El año transcurrido, respetando años bisiestos.</value>
+  </data>
+  <data name="year-progress.Name" xml:space="preserve">
+    <value>Progreso del año</value>
+  </data>
+</root>

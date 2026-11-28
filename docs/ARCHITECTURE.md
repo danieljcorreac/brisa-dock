@@ -1,20 +1,39 @@
 # Architecture
 
-- `src/Brisa.Core`: configuration, models, state rules, usage providers, calendar processing and calculations independent of WinUI. Related code is grouped by domain.
+- `src/Brisa.Core`: configuration, models, state rules, widget descriptors, usage providers, calendar processing and calculations independent of WinUI. Related code is grouped by domain.
+- `src/Brisa.Usage`: dependency-free quota parsing and data types shared by Core and the bridge.
+- `src/Brisa.Windows`: Windows-specific adapters, including DPAPI access for the existing opt-in Claude Desktop provider.
 - `src/Brisa.WinUI`: dock, feature panels, shared UI, diagnostics and Windows/Shell/audio adapters. `App` and `MainWindow` are the entry points.
-- `src/Brisa.Bridge`: Claude Code statusLine bridge that writes local usage snapshots.
+- `src/Brisa.Bridge`: Claude Code statusLine bridge that writes local usage snapshots. It is published as a trimmed single-file executable; Native AOT is not used because restoring the SDK-selected compiler package fails the NuGet vulnerability audit.
 - `tools/Brisa.Setup`: per-user setup with an embedded, validated archive and no account credentials.
-- `tests/Brisa.Checks`: logic checks and simulated upstream providers.
+- `tests/Brisa.Tests`: xUnit Core cases with deterministic fixtures for upstream providers and persistence.
+- `tests/Brisa.Checks`: diagnostic probes and the simulated Codex subprocess. `tests/Brisa.MediaProbe` publishes a silent media session of its own to check media events.
 - `tests/*.Checks.ps1`: isolated installation, update, rollback and distribution verification.
 - `scripts`: build and release orchestration; deployment sources live in `scripts/deployment`.
 
+The usage feature's `UsageData` owns reading state, polling budgets, history and alert delivery without depending on UI controls. `UsageService` handles panel and tile presentation and reacts to reading changes.
+
+For the local Claude Code cache, file notifications mark the reading dirty rather than starting work on the watcher thread. Scheduled reads coalesce those notifications under the existing quota budget. A 45-second fallback checks for missed notifications; if watching fails, the original scheduled reads continue.
+
 See [layout](LAYOUT.md) for the feature directories and generated files.
 
-`SettingsStore` owns local state. `SettingsBackup` validates portable backups and preserves the installation's connections during restore. Updates and rollback handle application payloads separately from user data.
+`SettingsStore` owns local persistence. Preferences stay in `dock.json`; replaceable quota history and weather cache move to `dock-cache.json` beside it. Legacy inline caches are copied on load before the next settings write drops the inline fields. When both copies exist, as after running an older version that writes the inline fields again, loading merges them: quota samples are combined without duplicates in time order under the usual limit, and the newer weather reading for the selected location wins. Recoverable cache failures go to the host's diagnostic log through an injected callback. `SettingsSaveQueue` receives serialized snapshots on the UI thread, coalesces writes off that thread, and flushes before close, lifecycle checkpoints, backup operations and maintenance. `SettingsBackup` keeps both preference and cache values in portable backups and preserves the installation's connections during restore. Updates and rollback handle application payloads separately from user data.
+
+Core declares widget descriptors in one file per feature domain and `WidgetCatalog` assembles them from an explicit domain list. In WinUI, one `IWidgetModule` per domain binds those descriptors to factories over narrow dock capabilities for preferences, panels, notifications, work, window services and tile building. `WidgetRegistry` checks factory coverage at startup, tracks active tiles and applies cadence only to scheduled updates; explicit refreshes run immediately. It isolates recoverable build, tick and tile-to-panel failures, and records tick timings by widget. See the [widget guide](WIDGETS.md) for composition and lifecycle.
+
+Widget factories and features reach the host through the narrow interfaces in `Dock/DockCapabilities.cs`: `IDockSettings`, `IDockPanels`, `IDockNotifications`, `IDockWork`, `IDockWindow` and `IDockTiles`. The application library has its own `IDockApplications` in `Features/Applications/ApplicationsModule.cs`. `MainWindow` implements them explicitly, so a widget never depends on the window class.
+
+Core contains no Spanish user-facing text. A Core operation that can fail for a reason the user should read throws a framework exception created through `Failure` (`Failures/`), which carries a `FailureCode` in `Exception.Data`, or returns a typed value such as `SettingsWarning`. The UI layer resolves the Spanish text in `FailureText` (failure codes) and `CoreText` (other typed values and empty results). Strings that are persisted identifiers, such as quota window labels and reading sources, stay in Core with their stored value unchanged. Widget names, descriptions and categories come from `WidgetCatalog.resw`.
+
+Code that reads the current time takes a `TimeProvider`. `MainWindow` holds the single `TimeProvider.System` composition point and passes it to the services and features that need it; Core entry points default an omitted clock to the system clock. Direct reads of `DateTime.Now` and `DateTimeOffset.Now` remain only in the `Diagnostics/` folder. Tests use a fixed clock.
+
+Feature owners keep system metrics, weather, media, sound, tasks, notes, sessions, calendars, quota usage and the application library separate. Calendar reminders and productivity sessions outlive tile visibility. Core evaluates which reminders are due; WinUI handles notification and persistence. Tasks, sessions, calendars and quota usage implement `IResidentFeature` and are created at startup; other features are created on first use. Usage polls no provider and watches no file unless a quota tile is active or a quota panel is refreshed. Media follows the current session's property and playback events, marshalled to the UI dispatcher, and polls every 10 seconds only as a backup that also finds new sessions; it does either only while the media tile or panel is active. The sound panel reads its output and application volumes every 2 seconds only while that panel page is visible; the sound tile does not poll. `MainWindow` owns window geometry, editing, panel navigation and dock-integrated application interactions. `DockTickDispatch` runs periodic callbacks in order around widget and panel updates and pauses tile work during suspension, session lock and while the dock is hidden. Window hooks in `Platform/WindowChanges.cs` report window show, hide, title and destroy events and the applications tile refreshes from them; a 45-second check is the fallback, and the original 2-second refresh applies if the hooks cannot start. Running-window refreshes replace only the applications tile and remeasure the dock.
 
 `Ui`, `QuotaMeter` and `PanelAnchor` centralize presentation and navigation positioning. Background sources cannot duplicate in-flight work; usage providers have separate polling budgets. Old snapshots never become invented zero-percent readings.
 
 Native adapters handle desktop reservation, the notification area and shortcuts. The preferred monitor is distinct from a temporary recovery monitor. Native-message simulations do not prove real hardware reconnection behavior.
+
+Native interop follows one rule. Use CsWin32 (`Platform/NativeMethods.txt`) for plain Win32 functions, structs and constants whose signatures it can generate. Write a `LibraryImport` declaration in `Platform/*NativeMethods.cs` only when CsWin32 cannot express the call or the project needs a narrower, hand-controlled signature. Keep native declarations in `Platform/` (or `Brisa.Windows` for DPAPI), never beside feature code, and do not migrate working declarations from one style to the other. Three `DllImport` declarations remain in `DesktopUtilityNativeMethods.cs` because they return COM interfaces marshaled at run time (`MarshalAs(UnmanagedType.Interface)`), which source-generated marshaling does not provide for the existing interface projections.
 
 The notification-area quick menu has its own `TrayMenuWindow`. Its screen anchor comes from `Shell_NotifyIconGetRect`, with a cursor fallback, and `TrayMenuLayout` fits it to the anchor monitor. Opening the menu never uses or repositions the dock's XAML root. Selecting a dock-related command explicitly reveals the dock and opens the associated panel there.
 
