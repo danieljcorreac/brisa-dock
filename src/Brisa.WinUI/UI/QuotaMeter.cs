@@ -18,7 +18,10 @@ namespace Brisa.WinUI;
 internal sealed class QuotaMeter : Grid
 {
     readonly ScaleTransform scale = new() { ScaleX = 0, ScaleY = 1 };
-    readonly Border ink = new() { CornerRadius = new CornerRadius(2) };
+
+    // Square ink: a rounded Border under a small ScaleX (a few percent) is not rendered at all,
+    // and fades below about 20 %. The track's rounded corners still shape the ends.
+    readonly Border ink = new();
     Storyboard? transition;
     string? color;
     public double Value { get; private set; }
