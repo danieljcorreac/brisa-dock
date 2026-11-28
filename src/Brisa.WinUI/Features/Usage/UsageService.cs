@@ -2,7 +2,7 @@ using Brisa.Core;
 
 namespace Brisa.WinUI;
 
-internal sealed partial class UsageService
+internal sealed partial class UsageService : IResidentFeature
 {
     readonly IDockSettings preferences;
     readonly IDockPanels panels;

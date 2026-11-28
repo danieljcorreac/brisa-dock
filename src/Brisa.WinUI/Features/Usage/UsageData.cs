@@ -44,6 +44,12 @@ internal sealed class UsageData
     public void Poll()
     {
         UpdateFileWatcher();
+        // Without an active quota tile no provider is due; skip scheduling an empty refresh.
+        if (
+            !IncludesProvider(WidgetIds.Claude, null, false)
+            && !IncludesProvider(WidgetIds.Chatgpt, null, false)
+        )
+            return;
         if (time.GetLocalNow() - lastAiPoll > TimeSpan.FromSeconds(5))
             work.RunBackground("usage", _ => RefreshAsync());
     }

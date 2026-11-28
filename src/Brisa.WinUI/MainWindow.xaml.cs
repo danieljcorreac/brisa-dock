@@ -113,7 +113,8 @@ public sealed partial class MainWindow : Window
                 if (!closing)
                     ReportSaveFailure();
             }));
-        // Reminders, session checkpoints and quota alerts are resident without tiles.
+        // Only IResidentFeature implementations are created here: reminders, session checkpoints
+        // and quota readings work without tiles. Other features are created on first use.
         tasksFeature = new(this, this, this, this, this, TimeProvider.System);
         sessions = new(this, this, this, this, TimeProvider.System, PersistSessionCheckpoint);
         sessions.Restore();

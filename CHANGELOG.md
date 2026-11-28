@@ -15,6 +15,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - Include per-widget refresh timings in local health diagnostics and split deployment checks into independent scenarios.
 - Register dock tiles through a single composition point, with per-widget refresh cadence and in-place updates for the applications tile.
 - Declare widget descriptors in one Core file per domain and bind their factories in one WinUI module per domain, without conditional compilation.
+- Skip the idle quota refresh task when no quota tile is active.
 - Refresh tiles immediately after explicit actions, and move feature state out of the dock window.
 - Coalesce settings writes while preserving the existing file format and synchronous recovery checkpoints.
 - Pin C# formatting and run independent Core scenarios with xUnit through `dotnet test`.

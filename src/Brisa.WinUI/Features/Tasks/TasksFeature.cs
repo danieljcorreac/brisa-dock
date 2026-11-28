@@ -15,7 +15,7 @@ internal sealed class TasksFeature(
     IDockWork work,
     IDockTiles tiles,
     TimeProvider clock
-) : IDockWidget
+) : IDockWidget, IResidentFeature
 {
     DockSettings settings => preferences.Settings;
     Action? tileUpdate;

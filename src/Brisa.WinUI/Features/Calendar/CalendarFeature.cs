@@ -14,7 +14,7 @@ internal sealed partial class CalendarFeature(
     IDockWork work,
     IDockWindow windowServices,
     TimeProvider time
-)
+) : IResidentFeature
 {
     DockSettings settings => preferences.Settings;
     DateTime calendarMonth = new(DateTime.Now.Year, DateTime.Now.Month, 1);

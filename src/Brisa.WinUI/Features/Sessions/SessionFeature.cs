@@ -16,7 +16,7 @@ internal sealed class SessionFeature(
     IDockTiles tiles,
     TimeProvider time,
     Action<bool, bool> persist
-)
+) : IResidentFeature
 {
     DockSettings settings => preferences.Settings;
 
