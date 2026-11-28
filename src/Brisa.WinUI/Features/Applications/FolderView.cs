@@ -135,11 +135,7 @@ internal sealed partial class AppLibraryFeature
                         Ui.Glyph(
                             entry.Directory ? "\uE8B7" : "\uE8A5",
                             26,
-                            entry.Directory
-                                ? Ui.Light
-                                    ? "#9A6835"
-                                    : "#E5BE85"
-                                : Ui.MutedColor
+                            entry.Directory ? Ui.Palette.FolderGlyph : Ui.MutedColor
                         )
                     );
                     var name = Ui.Text(entry.Name, 12, bold: true);

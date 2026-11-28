@@ -96,7 +96,7 @@ public sealed partial class MainWindow
             grip.VerticalAlignment = VerticalAlignment.Center;
             grip.Padding = new Thickness(0);
             grip.BorderThickness = new Thickness(0);
-            grip.Background = Ui.Brush("#00FFFFFF");
+            grip.Background = Ui.Brush(DockColors.Transparent);
             grip.CornerRadius = new(8);
             line.Children.Add(grip);
             AutomationProperties.SetHelpText(
@@ -131,7 +131,7 @@ public sealed partial class MainWindow
                     ShowGroupEditor(key[6..]);
             });
             edit.Padding = new Thickness(6);
-            edit.Background = Ui.Brush("#00FFFFFF");
+            edit.Background = Ui.Brush(DockColors.Transparent);
             edit.BorderThickness = new Thickness(0);
             edit.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             edit.VerticalAlignment = VerticalAlignment.Center;

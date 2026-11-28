@@ -31,7 +31,7 @@ internal sealed partial class UsageService
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        var ink = Ui.Brush(id == WidgetIds.Claude ? "#A66142" : "#275E53");
+        var ink = Ui.Brush(id == WidgetIds.Claude ? DockColors.ClaudeMark : DockColors.CodexMark);
         if (id == WidgetIds.Claude)
         {
             for (int i = 0; i < 12; i++)
@@ -71,7 +71,11 @@ internal sealed partial class UsageService
             Width = 36,
             Height = 36,
             CornerRadius = new CornerRadius(10),
-            Background = Ui.Brush(id == WidgetIds.Claude ? "#FFE9DB" : "#ECF7F3"),
+            Background = Ui.Brush(
+                id == WidgetIds.Claude
+                    ? DockColors.ClaudeMarkBackground
+                    : DockColors.CodexMarkBackground
+            ),
             Child = art,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -79,7 +83,8 @@ internal sealed partial class UsageService
 
     public (FrameworkElement, Action?) BuildUsageTile(string id, Action open)
     {
-        string accent = id == WidgetIds.Claude ? "#EAB494" : "#A8DECE";
+        string accent =
+            id == WidgetIds.Claude ? DockColors.ClaudeTileAccent : DockColors.CodexTileAccent;
         var layout = Ui.Stack(9, true);
         layout.VerticalAlignment = VerticalAlignment.Center;
         layout.Children.Add(UsageLogo(id));
@@ -179,7 +184,8 @@ internal sealed partial class UsageService
     {
         var snapshot = data[id].WithFreshness(DateTimeOffset.Now);
         var body = Ui.Stack(12);
-        string accent = id == WidgetIds.Claude ? "#EAB494" : "#A8DECE";
+        string accent =
+            id == WidgetIds.Claude ? DockColors.ClaudeTileAccent : DockColors.CodexTileAccent;
         static string Status(ConnectionState state) =>
             state switch
             {

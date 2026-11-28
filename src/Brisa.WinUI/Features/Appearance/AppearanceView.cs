@@ -24,9 +24,9 @@ public sealed partial class MainWindow
         foreach (
             var (id, name, color) in new[]
             {
-                (Theme.Glass, "Azulado", "#26364A"),
-                (Theme.Midnight, "Medianoche", "#111722"),
-                (Theme.Light, "Claro", "#EEF3FA"),
+                (Theme.Glass, "Azulado", new DockPalette(false, false, false).Background),
+                (Theme.Midnight, "Medianoche", new DockPalette(false, true, false).Background),
+                (Theme.Light, "Claro", new DockPalette(true, false, false).Background),
             }
         )
         {
@@ -41,8 +41,12 @@ public sealed partial class MainWindow
                     EndPoint = new(1, 1),
                     GradientStops =
                     {
-                        new GradientStop { Color = Ui.Color("#596B9A"), Offset = 0 },
-                        new GradientStop { Color = Ui.Color("#D9A68B"), Offset = 1 },
+                        new GradientStop
+                        {
+                            Color = Ui.Color(DockColors.SwatchSkyStart),
+                            Offset = 0,
+                        },
+                        new GradientStop { Color = Ui.Color(DockColors.SwatchSkyEnd), Offset = 1 },
                     },
                 },
             };
@@ -51,7 +55,7 @@ public sealed partial class MainWindow
                 {
                     Width = 46,
                     Height = 46,
-                    Fill = Ui.Brush("#6FAACCBF"),
+                    Fill = Ui.Brush(DockColors.SwatchSun),
                     HorizontalAlignment = HorizontalAlignment.Left,
                     VerticalAlignment = VerticalAlignment.Top,
                     Margin = new Thickness(7, 4, 0, 0),
@@ -63,7 +67,7 @@ public sealed partial class MainWindow
                     Width = 46,
                     Height = 22,
                     CornerRadius = new CornerRadius(5),
-                    Background = Ui.Brush("#60FFFFFF"),
+                    Background = Ui.Brush(DockColors.SwatchPane),
                     HorizontalAlignment = HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Top,
                     Margin = new Thickness(0, 8, 9, 0),
@@ -77,8 +81,8 @@ public sealed partial class MainWindow
                     Width = 12,
                     Height = 12,
                     CornerRadius = new CornerRadius(4),
-                    Background = Ui.Brush("#D3A283"),
-                    Child = Ui.Glyph("\uE8D4", 8, "#332A27"),
+                    Background = Ui.Brush(DockColors.SwatchWarmChip),
+                    Child = Ui.Glyph("\uE8D4", 8, DockColors.SwatchWarmGlyph),
                 }
             );
             mini.Children.Add(
@@ -87,8 +91,8 @@ public sealed partial class MainWindow
                     Width = 12,
                     Height = 12,
                     CornerRadius = new CornerRadius(4),
-                    Background = Ui.Brush("#A9D8C6"),
-                    Child = Ui.Glyph("\uE99A", 8, "#243B35"),
+                    Background = Ui.Brush(DockColors.SwatchCoolChip),
+                    Child = Ui.Glyph("\uE99A", 8, DockColors.SwatchCoolGlyph),
                 }
             );
             mini.Children.Add(
@@ -97,7 +101,9 @@ public sealed partial class MainWindow
                     Width = 17,
                     Height = 3,
                     CornerRadius = new CornerRadius(1),
-                    Background = Ui.Brush(id == Theme.Light ? "#486D63" : "#B9E9D6"),
+                    Background = Ui.Brush(
+                        new DockPalette(id == Theme.Light, false, false).SwatchInk
+                    ),
                     VerticalAlignment = VerticalAlignment.Center,
                 }
             );

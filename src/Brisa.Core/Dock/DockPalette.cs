@@ -38,4 +38,18 @@ public readonly record struct DockPalette(bool Light, bool Midnight, bool Transl
     public string ClaudeQuota => Light ? "#A35D3E" : "#EAB494";
     public string CodexQuota => Light ? "#326E62" : "#A8DECE";
     public string ApplicationBadge => Light ? "#367669" : "#B9E9D6";
+    public string HighlightFill => Light ? "#326E62" : "#C1DACF";
+    public string HighlightText => Light ? "#FFFFFF" : "#162D29";
+    public string Hairline => Light ? "#10000000" : "#10FFFFFF";
+    public string AccentWash => Light ? "#E6F1EC" : "#203F766A";
+    public string ChoiceOutline => Light ? "#16000000" : "#16FFFFFF";
+    public string IconChip => Light ? "#D5E9E1" : "#314E48";
+    public string SampleCard =>
+        Light ? "#E0EAE7"
+        : Midnight ? "#202A39"
+        : "#354A5C";
+    public string FolderGlyph => Light ? "#9A6835" : "#E5BE85";
+    public string SelectedDayText => Light ? "#FFFFFF" : "#142B24";
+    public string BatteryLow => Light ? "#A53E32" : "#F2A995";
+    public string SwatchInk => Light ? "#486D63" : "#B9E9D6";
 }

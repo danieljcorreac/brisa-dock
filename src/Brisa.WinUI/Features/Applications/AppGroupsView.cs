@@ -29,15 +29,7 @@ public sealed partial class MainWindow
             )
         );
 
-    static string GroupColor(string accent) =>
-        accent switch
-        {
-            "blue" => "#88BCFF",
-            "peach" => "#F2BE93",
-            "violet" => "#BAA6EE",
-            "rose" => "#EBA8BD",
-            _ => "#A7D8C5",
-        };
+    static string GroupColor(string accent) => DockColors.GroupAccent(accent);
 
     IEnumerable<AppShortcut> GroupMembers(AppGroup group) =>
         group
@@ -70,7 +62,7 @@ public sealed partial class MainWindow
                 Width = (settings.IconSize - 10) / 2d,
                 Height = (settings.IconSize - 10) / 2d,
             };
-            icon.Children.Add(Ui.Glyph("\uE8A5", 12, "#24364A"));
+            icon.Children.Add(Ui.Glyph("\uE8A5", 12, DockColors.FolderGroupGlyph));
             _ = LoadIconAsync(icon, app.Target, (settings.IconSize - 10) / 2d);
             Grid.SetColumn(icon, cell % 2);
             Grid.SetRow(icon, cell / 2);
@@ -79,7 +71,7 @@ public sealed partial class MainWindow
         }
         if (members.Length == 0)
         {
-            var glyph = Ui.Glyph("\uE8F1", 22, "#24364A");
+            var glyph = Ui.Glyph("\uE8F1", 22, DockColors.FolderGroupGlyph);
             Grid.SetColumnSpan(glyph, 2);
             Grid.SetRowSpan(glyph, 2);
             preview.Children.Add(glyph);
@@ -113,7 +105,7 @@ public sealed partial class MainWindow
             settings.IconSize + 20
         );
         appMotionTargets.Add((tile, "group:" + group.Id));
-        tile.Background = Ui.Brush(settings.AppCards ? Ui.Surface : "#00FFFFFF");
+        tile.Background = Ui.Brush(settings.AppCards ? Ui.Surface : DockColors.Transparent);
         var menu = new MenuFlyout();
         void Item(string label, Action action)
         {

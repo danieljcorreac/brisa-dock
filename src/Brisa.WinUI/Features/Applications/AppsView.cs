@@ -241,7 +241,9 @@ public sealed partial class MainWindow
                 Ui.Glyph(
                     shortcut?.Folder == true || shortcut?.Id == "files" ? "\uE8B7" : "\uE8A5",
                     30,
-                    shortcut?.Id == "files" ? "#F5C565" : "#9DC6FF"
+                    shortcut?.Id == "files"
+                        ? DockColors.FilesShortcutGlyph
+                        : DockColors.ShortcutGlyph
                 )
             );
             _ = LoadIconAsync(holder, target);
@@ -301,7 +303,7 @@ public sealed partial class MainWindow
             }
             button.PointerEntered += (_, _) => RememberForeground();
             button.PointerPressed += (_, _) => RememberForeground();
-            button.Background = Ui.Brush(settings.AppCards ? Ui.Surface : "#00FFFFFF");
+            button.Background = Ui.Brush(settings.AppCards ? Ui.Surface : DockColors.Transparent);
             if (key != null)
                 appIndicators.Add(foreground =>
                 {

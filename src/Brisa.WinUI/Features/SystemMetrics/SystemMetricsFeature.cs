@@ -290,14 +290,7 @@ internal sealed class SystemMetricsFeature(
                 : stats.Plugged ? "Conectado a la corriente"
                 : "Funcionando con batería";
             bar.Visibility = stats.Battery == null ? Visibility.Collapsed : Visibility.Visible;
-            bar.Set(
-                stats.Battery ?? 0,
-                stats.Battery < 20
-                    ? Ui.Light
-                        ? "#A53E32"
-                        : "#F2A995"
-                    : Ui.Accent
-            );
+            bar.Set(stats.Battery ?? 0, stats.Battery < 20 ? Ui.Palette.BatteryLow : Ui.Accent);
             batteryDetail.Text =
                 stats.Battery == null
                     ? ""
@@ -366,11 +359,7 @@ internal sealed class SystemMetricsFeature(
                     : Visibility.Collapsed;
                 progress.Set(
                     stats.Battery ?? 0,
-                    stats.Battery < 20
-                        ? Ui.Light
-                            ? "#A53E32"
-                            : "#F2A995"
-                        : Ui.Accent
+                    stats.Battery < 20 ? Ui.Palette.BatteryLow : Ui.Accent
                 );
             }
         );

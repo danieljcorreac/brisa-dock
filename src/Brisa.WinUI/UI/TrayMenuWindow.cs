@@ -61,7 +61,7 @@ internal sealed class TrayMenuWindow : Window
                 item.Action();
             });
             command.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            command.Background = Ui.Brush("#00FFFFFF");
+            command.Background = Ui.Brush(DockColors.Transparent);
             command.BorderThickness = new Thickness(0);
             command.MinHeight = 44;
             command.Padding = new Thickness(10, 8, 10, 8);

@@ -469,11 +469,7 @@ public sealed partial class MainWindow : Window
                 Ui.Glyph(
                     editingDock ? "\uE73E" : "\uE70F",
                     19,
-                    editingDock
-                        ? Ui.Light
-                            ? "#376F66"
-                            : "#B9E9D6"
-                        : Ui.MutedColor
+                    editingDock ? Ui.Palette.EditingAccent : Ui.MutedColor
                 ),
                 editingDock ? "Terminar organización" : "Organizar widgets en la barra",
                 () => SetDockEditing(!editingDock),
@@ -566,7 +562,7 @@ public sealed partial class MainWindow : Window
         button.Width = width;
         button.Height = Ui.DockTileHeight;
         button.Padding = new Thickness(6);
-        button.Background = Ui.Brush(width > 50 ? Ui.TileSurface : "#00FFFFFF");
+        button.Background = Ui.Brush(width > 50 ? Ui.TileSurface : DockColors.Transparent);
         button.BorderThickness = new Thickness(0);
         button.CornerRadius = new(14);
         if (!settings.HoverNames)

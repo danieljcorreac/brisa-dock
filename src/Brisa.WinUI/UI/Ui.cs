@@ -67,9 +67,9 @@ internal static partial class Ui
                     : entry.Role switch
                     {
                         ContrastRole.Background => Surface,
-                        ContrastRole.Highlight => Light ? "#326E62" : "#C1DACF",
-                        ContrastRole.HighlightText => Light ? "#FFFFFF" : "#162D29",
-                        ContrastRole.Border => Light ? "#10000000" : "#10FFFFFF",
+                        ContrastRole.Highlight => Palette.HighlightFill,
+                        ContrastRole.HighlightText => Palette.HighlightText,
+                        ContrastRole.Border => Palette.Hairline,
                         _ => TextColor,
                     }
                 );
@@ -200,7 +200,7 @@ internal static partial class Ui
 
     static Button CreateButton(object content, string name, bool accent)
     {
-        string foreground = accent ? (Light ? "#FFFFFF" : "#162D29") : TextColor;
+        string foreground = accent ? Palette.HighlightText : TextColor;
         object display = content is string label
             ? new TextBlock
             {
@@ -223,7 +223,7 @@ internal static partial class Ui
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(14, 11, 14, 11),
             Background = Adaptive(
-                accent ? (Light ? "#326E62" : "#C1DACF") : Surface,
+                accent ? Palette.HighlightFill : Surface,
                 accent ? ContrastRole.Highlight : ContrastRole.Background
             ),
             Foreground = Adaptive(
@@ -231,7 +231,7 @@ internal static partial class Ui
                 accent ? ContrastRole.HighlightText : ContrastRole.Text
             ),
             BorderThickness = new Thickness(1),
-            BorderBrush = Adaptive(Light ? "#10000000" : "#10FFFFFF", ContrastRole.Border),
+            BorderBrush = Adaptive(Palette.Hairline, ContrastRole.Border),
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         button.IsEnabledChanged += (_, _) => button.Opacity = button.IsEnabled ? 1 : .45;
@@ -247,7 +247,7 @@ internal static partial class Ui
             Padding = new Thickness(padding),
             CornerRadius = new CornerRadius(16),
             Background = Adaptive(Surface, ContrastRole.Background),
-            BorderBrush = Adaptive(Light ? "#10000000" : "#10FFFFFF", ContrastRole.Border),
+            BorderBrush = Adaptive(Palette.Hairline, ContrastRole.Border),
             BorderThickness = new Thickness(1),
         };
 
@@ -264,7 +264,7 @@ internal static partial class Ui
                 Width = 38,
                 Height = 38,
                 CornerRadius = new(11),
-                Background = Brush(Light ? "#E6F1EC" : "#203F766A"),
+                Background = Brush(Palette.AccentWash),
             }
         );
         var text = Stack(3);

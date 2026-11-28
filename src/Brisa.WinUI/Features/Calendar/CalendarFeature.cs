@@ -88,13 +88,9 @@ internal sealed partial class CalendarFeature(
                             : ""
                     ),
                 13,
-                selected
-                    ? Ui.Light
-                        ? "#FFFFFF"
-                        : "#142B24"
-                    : date.Month == calendarMonth.Month
-                        ? Ui.TextColor
-                        : Ui.MutedColor,
+                selected ? Ui.Palette.SelectedDayText
+                    : date.Month == calendarMonth.Month ? Ui.TextColor
+                    : Ui.MutedColor,
                 date.Date == DateTime.Today
             );
             var day = Ui.Button(

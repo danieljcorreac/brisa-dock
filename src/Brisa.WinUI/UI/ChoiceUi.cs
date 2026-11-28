@@ -1,3 +1,4 @@
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -49,13 +50,7 @@ internal static class ChoiceUi
         button.Padding = new Thickness(7, 9, 7, 9);
         button.BorderThickness = new Thickness(2);
         button.BorderBrush = Ui.Brush(
-            selected
-                ? Ui.Light
-                    ? "#376F66"
-                    : "#B9E9D6"
-                : Ui.Light
-                    ? "#16000000"
-                    : "#16FFFFFF"
+            selected ? Ui.Palette.EditingAccent : Ui.Palette.ChoiceOutline
         );
         AutomationProperties.SetHelpText(button, description);
         ToolTipService.SetToolTip(button, null);
@@ -87,16 +82,16 @@ internal static class ChoiceUi
                 EndPoint = new(1, 1),
                 GradientStops =
                 {
-                    new GradientStop { Color = Ui.Color("#627DA0"), Offset = 0 },
-                    new GradientStop { Color = Ui.Color("#B48E98"), Offset = .55 },
-                    new GradientStop { Color = Ui.Color("#A6C0A6"), Offset = 1 },
+                    new GradientStop { Color = Ui.Color(DockColors.ChoiceSkyStart), Offset = 0 },
+                    new GradientStop { Color = Ui.Color(DockColors.ChoiceSkyMiddle), Offset = .55 },
+                    new GradientStop { Color = Ui.Color(DockColors.ChoiceSkyEnd), Offset = 1 },
                 },
             },
         };
         scene.Children.Add(
             new Border
             {
-                Background = Ui.Brush("#40FFFFFF"),
+                Background = Ui.Brush(DockColors.ChoicePane),
                 CornerRadius = new CornerRadius(3),
                 Width = 35,
                 Height = Math.Min(16, height / 3),
@@ -107,7 +102,7 @@ internal static class ChoiceUi
         );
         var mini = Ui.Stack(4, true);
         mini.HorizontalAlignment = HorizontalAlignment.Center;
-        foreach (string ink in new[] { "#E2B797", "#B0D6C5", "#BAC9E8" })
+        foreach (string ink in DockColors.ChoiceChips)
             mini.Children.Add(
                 new Border
                 {
@@ -133,7 +128,7 @@ internal static class ChoiceUi
         );
         if (number != null)
         {
-            var label = Ui.Text(number, 11, "#FFFFFF", true);
+            var label = Ui.Text(number, 11, DockColors.White, true);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             label.VerticalAlignment = VerticalAlignment.Top;
             label.Margin = new Thickness(0, 2, 0, 0);

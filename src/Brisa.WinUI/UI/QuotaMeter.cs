@@ -1,3 +1,4 @@
+using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -22,7 +23,7 @@ internal sealed class QuotaMeter : Grid
     {
         Height = height;
         VerticalAlignment = VerticalAlignment.Center;
-        Background = Ui.Brush("#33A0AAB8");
+        Background = Ui.Brush(DockColors.MeterTrack);
         CornerRadius = new CornerRadius(2);
         ink.RenderTransform = scale;
         ink.RenderTransformOrigin = new Point(0, .5);

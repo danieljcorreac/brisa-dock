@@ -109,7 +109,7 @@ public sealed partial class MainWindow
                     Width = 36,
                     Height = 36,
                     CornerRadius = new(10),
-                    Background = Ui.Brush(Ui.Light ? "#D5E9E1" : "#314E48"),
+                    Background = Ui.Brush(Ui.Palette.IconChip),
                     Child = Ui.Glyph("\uE8D6", 20, Ui.Accent),
                 }
             );
@@ -245,11 +245,7 @@ public sealed partial class MainWindow
             Width = Math.Max(140, definition.Width + 16),
             Height = 82,
             CornerRadius = new CornerRadius(12),
-            Background = Ui.Brush(
-                Ui.Light ? "#E0EAE7"
-                : Ui.Midnight ? "#202A39"
-                : "#354A5C"
-            ),
+            Background = Ui.Brush(Ui.Palette.SampleCard),
             Child = content,
         };
         content.VerticalAlignment = VerticalAlignment.Center;
