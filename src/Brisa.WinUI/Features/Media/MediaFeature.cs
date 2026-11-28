@@ -25,6 +25,13 @@ internal sealed class MediaFeature : IDockWidget
     BitmapImage? mediaArt;
     DateTimeOffset lastMediaPoll;
 
+    // Session events refresh the current session; the poll is a long-interval backup that also
+    // finds new sessions, because Windows did not deliver session-list changes in the probe.
+    static readonly TimeSpan BackupPollInterval = TimeSpan.FromSeconds(10);
+    readonly Microsoft.UI.Dispatching.DispatcherQueue dispatcher;
+    GlobalSystemMediaTransportControlsSession? watchedSession;
+    bool refreshAgain;
+
     readonly IDockPanels panels;
     readonly IDockWork work;
     readonly IDockTiles tiles;
@@ -40,17 +47,84 @@ internal sealed class MediaFeature : IDockWidget
         this.work = work;
         this.tiles = tiles;
         this.time = time;
+        dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
     }
+
+    bool Watching => work.IsWidgetActive(Id) || panels.IsPageVisible(PageIds.Music);
 
     public void Poll()
     {
-        if (work.IsWidgetActive(Id))
+        if (Watching)
             work.RunBackground("media", _ => RefreshMediaAsync());
     }
 
     public void Tick(DateTimeOffset now) => tileUpdate?.Invoke();
 
-    public void Dispose() => tileUpdate = null;
+    public void Dispose()
+    {
+        tileUpdate = null;
+        Unwatch();
+    }
+
+    void Watch(GlobalSystemMediaTransportControlsSession? session)
+    {
+        if (ReferenceEquals(watchedSession, session))
+            return;
+        Unwatch();
+        if (session == null)
+            return;
+        try
+        {
+            session.MediaPropertiesChanged += OnMediaPropertiesChanged;
+            session.PlaybackInfoChanged += OnPlaybackInfoChanged;
+            watchedSession = session;
+        }
+        catch (Exception error) when (IsSessionFailure(error))
+        {
+            BackgroundDiagnostics.Record("media-events", error);
+        }
+    }
+
+    void Unwatch()
+    {
+        var session = watchedSession;
+        watchedSession = null;
+        if (session == null)
+            return;
+        try
+        {
+            session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
+            session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
+        }
+        catch (Exception error) when (IsSessionFailure(error))
+        {
+            BackgroundDiagnostics.Record("media-events", error);
+        }
+    }
+
+    void OnMediaPropertiesChanged(
+        GlobalSystemMediaTransportControlsSession sender,
+        MediaPropertiesChangedEventArgs args
+    ) => QueueEventRefresh(sender);
+
+    void OnPlaybackInfoChanged(
+        GlobalSystemMediaTransportControlsSession sender,
+        PlaybackInfoChangedEventArgs args
+    ) => QueueEventRefresh(sender);
+
+    // Raised on a Windows thread: hand the refresh to the UI dispatcher.
+    void QueueEventRefresh(GlobalSystemMediaTransportControlsSession sender) =>
+        dispatcher.TryEnqueue(() =>
+        {
+            if (work.Closing || !ReferenceEquals(sender, watchedSession))
+                return;
+            if (!Watching)
+            {
+                Unwatch();
+                return;
+            }
+            work.RunBackground("media-event", _ => RefreshMediaAsync(true));
+        });
 
     static string DurationText(TimeSpan t) =>
         t.TotalHours >= 1
@@ -59,17 +133,16 @@ internal sealed class MediaFeature : IDockWidget
 
     async Task RefreshMediaAsync(bool force = false)
     {
-        if (
-            work.Closing
-            || mediaReading
-            || (
-                !force
-                && (
-                    !work.IsWidgetActive(Id)
-                    || time.GetLocalNow() - lastMediaPoll < TimeSpan.FromSeconds(2)
-                )
-            )
-        )
+        if (work.Closing)
+            return;
+        if (mediaReading)
+        {
+            // A session event during a read is applied by one follow-up read.
+            if (force)
+                refreshAgain = true;
+            return;
+        }
+        if (!force && (!Watching || time.GetLocalNow() - lastMediaPoll < BackupPollInterval))
             return;
         var before = (
             mediaTitle,
@@ -186,6 +259,7 @@ internal sealed class MediaFeature : IDockWidget
         {
             mediaReading = false;
         }
+        Watch(!work.Closing && Watching ? mediaSession : null);
         if (!work.Lifetime.IsCancellationRequested)
         {
             if (work.IsWidgetActive(Id))
@@ -208,6 +282,11 @@ internal sealed class MediaFeature : IDockWidget
                 )
         )
             panels.RefreshLivePage(PageIds.Music);
+        if (refreshAgain && !work.Closing)
+        {
+            refreshAgain = false;
+            await RefreshMediaAsync(true);
+        }
     }
 
     public void Deactivate() => Dispose();
@@ -521,6 +600,8 @@ internal sealed class MediaFeature : IDockWidget
             {
                 released = true;
                 seekDelay.Stop();
+                if (!work.IsWidgetActive(Id))
+                    Unwatch();
             })
         );
 

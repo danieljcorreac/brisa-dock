@@ -66,6 +66,26 @@ try
     }
     if (session == null)
         throw new InvalidOperationException("Windows no publicó la sesión de prueba.");
+    if (args is ["--hold", var holdText, ..] && int.TryParse(holdText, out int changes))
+    {
+        // Keeps the silent session published and renames it at a fixed interval, so a reader can
+        // measure how quickly it notices a property change. Only this probe's session changes.
+        player.IsLoopingEnabled = true;
+        await Task.Delay(TimeSpan.FromSeconds(6));
+        for (int change = 1; change <= changes; change++)
+        {
+            controls.DisplayUpdater.MusicProperties.Title = $"Brisa · Prueba {change}";
+            controls.DisplayUpdater.Update();
+            Console.WriteLine(
+                JsonSerializer.Serialize(
+                    new { Change = change, At = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }
+                )
+            );
+            await Task.Delay(TimeSpan.FromSeconds(7));
+        }
+        player.Pause();
+        return 0;
+    }
     bool pauseAccepted = await session.TryPauseAsync();
     await Task.Delay(500);
     bool paused = player.PlaybackSession.PlaybackState == MediaPlaybackState.Paused;
