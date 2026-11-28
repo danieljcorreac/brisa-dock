@@ -176,6 +176,6 @@ internal sealed class LocalUtilitiesFeature(
         body.Children.Add(
             Ui.Text("Las búsquedas web se abren en el navegador predeterminado.", 12, Ui.MutedColor)
         );
-        panels.ShowPage(PageIds.Search, "Encuentra algo", "BÚSQUEDA", body);
+        panels.ShowPage(PageIds.Search, "Encuentra algo", "BÚSQUEDA", body, initialFocus: input);
     }
 }

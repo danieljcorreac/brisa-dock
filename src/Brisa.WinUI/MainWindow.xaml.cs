@@ -710,7 +710,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    void ShowPage(string id, string title, string description, UIElement body, bool wide = false)
+    void ShowPage(
+        string id,
+        string title,
+        string description,
+        UIElement body,
+        bool wide = false,
+        Control? initialFocus = null
+    )
     {
         if (closing)
             return;
@@ -761,7 +768,8 @@ public sealed partial class MainWindow : Window
             wide,
             anchorX,
             settings.Scale,
-            openingPanelFromDock
+            openingPanelFromDock,
+            initialFocus
         );
     }
 

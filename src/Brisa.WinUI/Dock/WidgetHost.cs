@@ -87,7 +87,7 @@ public sealed partial class MainWindow
     {
         if (closing)
             return;
-        ShowPage(page.Id, page.Title, page.Description, page.Body, page.Wide);
+        ShowPage(page.Id, page.Title, page.Description, page.Body, page.Wide, page.InitialFocus);
         livePanelUpdate = page.Refresh;
         releaseLivePanel = page.Release;
         page.Refresh();
@@ -132,8 +132,9 @@ public sealed partial class MainWindow
         string title,
         string description,
         UIElement body,
-        bool wide
-    ) => ShowPage(id, title, description, body, wide);
+        bool wide,
+        Control? initialFocus
+    ) => ShowPage(id, title, description, body, wide, initialFocus);
 
     bool IDockPanels.IsPageVisible(string id) => panel?.PageId == id && panel.AppWindow.IsVisible;
 

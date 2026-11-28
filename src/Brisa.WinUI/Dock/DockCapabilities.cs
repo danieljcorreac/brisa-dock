@@ -12,7 +12,20 @@ internal interface IDockSettings
 
 internal interface IDockPanels
 {
-    void ShowPage(string id, string title, string description, UIElement body, bool wide = false);
+    /// <summary>
+    /// Shows a panel page. When the page is newly opened, <paramref name="initialFocus"/> (if
+    /// given and focusable) receives programmatic focus after layout, so the keyboard focus
+    /// visual appears when the panel was opened from the keyboard; otherwise the close button
+    /// is focused as before.
+    /// </summary>
+    void ShowPage(
+        string id,
+        string title,
+        string description,
+        UIElement body,
+        bool wide = false,
+        Control? initialFocus = null
+    );
     void ShowLivePage(LiveDockPage page);
     void RefreshLivePage(string id);
     bool IsPageVisible(string id);
