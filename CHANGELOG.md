@@ -6,6 +6,17 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 No additional changes recorded.
 
+## [0.19.2] - 2026-11-28
+
+### Changed
+- Review fixtures can show states that were hard to catch: `--review-usage-slow` makes a manual quota check take a visible moment, `--review-weather`, `--review-weather-stale` and `--review-weather-pending` show a chosen city with a fresh, stale or pending reading without asking Open-Meteo, and `--review-world-yesterday` shows world time on the previous day through a shifted review clock (see `docs/TESTING.md`).
+- A pen drags a pinned shortcut on the dock like the mouse does, onto another shortcut to group them or onto a group to add it. Touch still pans the dock from a shortcut, a tap opens it and press-and-hold opens its menu, which offers the moves; a locked dock pans with the pen too.
+
+### Fixed
+- Press-and-hold on a pinned shortcut with touch or pen opens only its menu; lifting the finger or pen no longer also opens the shortcut.
+- The Claude Code bridge setup page shows the quotes inside the bridge command as `\"` instead of `"`, and keeps accented letters in the paths as written; the copied configuration is still valid JSON.
+- `tests/Brisa.MediaProbe` publishes its artist ("Prueba local") with the title, so the music tile shows "title · artist" for the probe session instead of an empty artist; the player's command manager no longer overwrites it.
+
 ## [0.19.1] - 2026-11-28
 
 ### Fixed
