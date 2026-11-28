@@ -21,6 +21,19 @@ internal sealed class WindowThumbnail : Grid
 
     nint thumbnail;
     PreviewRect? last;
+    (int Width, int Height, PreviewRect Slot, PreviewRect Visible)? lastLayout;
+    bool released;
+
+    /// <summary>
+    /// Stops drawing the preview for good, before the card that holds it fades out: DWM draws
+    /// above the panel and does not follow XAML opacity.
+    /// </summary>
+    public void Release()
+    {
+        released = true;
+        Disconnect();
+        placeholder.Visibility = Visibility.Collapsed;
+    }
 
     public WindowThumbnail(Func<Window?> owner, AppWindowInfo source)
     {
@@ -41,7 +54,7 @@ internal sealed class WindowThumbnail : Grid
     {
         Disconnect();
         var window = owner();
-        if (window == null || !DesktopWindows.MatchesWindow(source))
+        if (released || window == null || !DesktopWindows.MatchesWindow(source))
             return;
         if (
             DwmRegisterThumbnail(
@@ -78,6 +91,7 @@ internal sealed class WindowThumbnail : Grid
             DwmUnregisterThumbnail(thumbnail);
         thumbnail = 0;
         last = null;
+        lastLayout = null;
     }
 
     void Update()
@@ -127,6 +141,12 @@ internal sealed class WindowThumbnail : Grid
                 Math.Max(0, Math.Min(visible.Y + visible.Height, clip.Y + clip.Height) - y)
             );
         }
+        // LayoutUpdated fires for any layout pass in the panel: skip the fit and the DWM update
+        // when neither the source size nor the slot and its visible area moved.
+        var layout = (size.Width, size.Height, slot, visible);
+        if (layout == lastLayout && !viewportChanged)
+            return;
+        lastLayout = layout;
         var fit = WindowPreviewLayout.Fit(size.Width, size.Height, slot, visible);
         if (viewportChanged && LaunchOptions.Current.Diagnostics)
             try

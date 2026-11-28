@@ -325,7 +325,7 @@ internal sealed class PanelWindow : Window
             or PageIds.AppGroup
             or PageIds.GroupEditor
             or PageIds.RecentDocuments => "\uE8B7",
-            "quota-history" or PageIds.ClaudeSetup or PageIds.ClaudeDirectConsent => "\uE99A",
+            PageIds.QuotaHistory or PageIds.ClaudeSetup or PageIds.ClaudeDirectConsent => "\uE99A",
             PageIds.Accessibility => "\uE776",
             _ => id.StartsWith(PageIds.FolderStackPrefix) ? "\uE8B7" : "\uE8A9",
         };
@@ -388,7 +388,8 @@ internal sealed class PanelWindow : Window
         bool wide = false,
         double? anchorX = null,
         double userScale = 1,
-        bool newInteraction = false
+        bool newInteraction = false,
+        Control? initialFocus = null
     )
     {
         if (closed)
@@ -506,7 +507,7 @@ internal sealed class PanelWindow : Window
             {
                 scroll.ChangeView(null, previousOffset, null, true);
                 if (entering)
-                    close.Focus(FocusState.Keyboard);
+                    FocusInitial(initialFocus);
             }
         });
         if (entering)
@@ -529,6 +530,40 @@ internal sealed class PanelWindow : Window
                 content.InvalidateMeasure();
                 ShowPage(id, title, description, content, dock, area, wide, anchorX, userScale);
             });
+    }
+
+    /// <summary>
+    /// Focuses the page's initial element, or the close button when there is none or it cannot
+    /// take focus. Programmatic focus keeps the keyboard focus visual when the last input was the
+    /// keyboard and avoids it after a pointer click.
+    /// </summary>
+    void FocusInitial(Control? initial)
+    {
+        if (initial == null || !initial.IsEnabled || initial.Visibility != Visibility.Visible)
+        {
+            close.Focus(FocusState.Keyboard);
+            return;
+        }
+        if (initial.Focus(FocusState.Programmatic))
+            return;
+        if (initial.IsLoaded)
+        {
+            close.Focus(FocusState.Keyboard);
+            return;
+        }
+        string page = PageId;
+        void Loaded(object sender, RoutedEventArgs e)
+        {
+            initial.Loaded -= Loaded;
+            if (
+                !closed
+                && PageId == page
+                && AppWindow.IsVisible
+                && !initial.Focus(FocusState.Programmatic)
+            )
+                close.Focus(FocusState.Keyboard);
+        }
+        initial.Loaded += Loaded;
     }
 
     public void Reflow(Window dock, RectInt32 area, double userScale)

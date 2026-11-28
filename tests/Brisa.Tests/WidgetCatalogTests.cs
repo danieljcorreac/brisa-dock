@@ -90,7 +90,7 @@ public sealed class WidgetCatalogTests
         ("sound", Desktop, "\uE767", 62),
         ("clock", YourDay, "\uE787", 114),
         ("tasks", YourDay, "\uE73A", 80),
-        ("notes", YourDay, "\uE70B", 66),
+        ("notes", YourDay, "\uE70B", 158),
         ("focus", YourDay, "\uE916", 84),
         ("music", YourDay, "\uE8D6", 164),
         ("weather", YourDay, "\uE753", 96),

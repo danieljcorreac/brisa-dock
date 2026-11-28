@@ -39,6 +39,43 @@ public sealed class SessionCheckpointPolicyTests
         Assert.False(checkpoints.IsDue(focus, timer, time.Now));
     }
 
+    [Theory]
+    [InlineData(null, 300)]
+    [InlineData(0d, 300)]
+    [InlineData(0.4d, 300)]
+    [InlineData(double.NaN, 300)]
+    [InlineData(-5d, 300)]
+    [InlineData(42d, 42)]
+    public void Restored_timer_resumes_a_remainder_or_shows_the_configured_duration(
+        double? saved,
+        double expectedSeconds
+    ) =>
+        Assert.Equal(
+            TimeSpan.FromSeconds(expectedSeconds),
+            SessionCheckpointPolicy.RestoredTimer(saved, 300)
+        );
+
+    [Fact]
+    public void A_finished_timer_restores_ready_to_start_again()
+    {
+        var checkpoints = new SessionCheckpointPolicy(time);
+        var settings = new DockSettings { TimerSeconds = 90 };
+        timer.Set(TimeSpan.FromSeconds(90));
+        timer.Start(time.Now);
+        time.Now = time.Now.AddSeconds(95);
+        Assert.True(timer.CompleteIfDue(time.Now));
+
+        checkpoints.Capture(settings, focus, timer);
+
+        Assert.Equal(
+            TimeSpan.FromSeconds(90),
+            SessionCheckpointPolicy.RestoredTimer(
+                settings.TimerRemainingSeconds,
+                settings.TimerSeconds
+            )
+        );
+    }
+
     sealed class TestClock : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UnixEpoch;

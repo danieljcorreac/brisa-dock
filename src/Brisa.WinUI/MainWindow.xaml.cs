@@ -32,7 +32,7 @@ public sealed partial class MainWindow : Window
     SoundFeature? sound;
     WeatherFeature weatherFeature => weather ??= new(this, this, this, this, this, clock);
     MediaFeature mediaFeature => media ??= new(this, this, this, clock);
-    SoundFeature soundFeature => sound ??= new(this, this, this, clock);
+    SoundFeature soundFeature => sound ??= new(this, this, this, this, clock);
     readonly TasksFeature tasksFeature;
     NotesFeature? notes;
     NotesFeature notesFeature => notes ??= new(this, this, this, this, clock);
@@ -40,7 +40,7 @@ public sealed partial class MainWindow : Window
     readonly CalendarFeature calendarFeature;
     readonly UsageService usageFeature;
     LocalUtilitiesFeature? utilities;
-    LocalUtilitiesFeature localUtilities => utilities ??= new(this, this, this, clock);
+    LocalUtilitiesFeature localUtilities => utilities ??= new(this, this, this, this, clock);
     AppLibraryFeature? library;
     AppLibraryFeature appLibrary =>
         library ??= new(
@@ -100,6 +100,7 @@ public sealed partial class MainWindow : Window
             DesktopWindows.Clock =
             SteamApplications.Clock =
             InstalledApplications.Clock =
+            ShellIcons.Clock =
                 clock;
         widgets = new(clock: clock);
         InitializeComponent();
@@ -109,6 +110,7 @@ public sealed partial class MainWindow : Window
             DispatcherQueue,
             () => closing,
             () => dockBehavior?.TilesVisible,
+            () => panel?.AppWindow.IsVisible == true,
             () => Tick(),
             clock
         );
@@ -128,7 +130,7 @@ public sealed partial class MainWindow : Window
         // Only IResidentFeature implementations are created here: reminders, session checkpoints
         // and quota readings work without tiles. Other features are created on first use.
         tasksFeature = new(this, this, this, this, this, clock);
-        sessions = new(this, this, this, this, clock, PersistSessionCheckpoint);
+        sessions = new(this, this, this, this, this, clock, PersistSessionCheckpoint);
         sessions.Restore();
         calendarFeature = new(this, this, this, this, this, clock);
         usageFeature = new(this, this, this, this, this, this, store.DirectoryPath, clock);
@@ -283,6 +285,7 @@ public sealed partial class MainWindow : Window
             dockBehavior?.Dispose();
             usageFeature.StopWatching();
             lifetime.Cancel();
+            usageFeature.Dispose();
             timer.Stop();
             widgets.Dispose();
             panel?.Close();
@@ -306,6 +309,7 @@ public sealed partial class MainWindow : Window
         Ui.Light = Ui.HighContrast ? ContrastColors.Light : settings.Theme == Theme.Light;
         Ui.Midnight = settings.Theme == Theme.Midnight;
         Ui.TintStrength = settings.TintStrength;
+        Ui.HoverNames = settings.HoverNames;
         Ui.RefreshContrast();
         if (Ui.ReducedMotion)
             StopEditorTransitions();
@@ -351,6 +355,8 @@ public sealed partial class MainWindow : Window
 
     void PersistSessionCheckpoint(bool flush, bool propagateFailure)
     {
+        // A note being typed is part of every checkpoint (closing, backups, updates, failures).
+        notes?.ApplyPendingEdit();
         try
         {
             QueueSettingsChange();
@@ -385,6 +391,7 @@ public sealed partial class MainWindow : Window
         pinnedTargets.Clear();
         appMotionTargets.Clear();
         row.Children.Clear();
+        Ui.HoverNames = settings.HoverNames;
         widgets.BeginRebuild();
         appIndicators.Clear();
         editTargets.Clear();
@@ -467,7 +474,8 @@ public sealed partial class MainWindow : Window
                 doneContent,
                 "Terminar edición del dock",
                 () => SetDockEditing(false),
-                84
+                84,
+                DockTileKind.Content
             );
             done.Background = Ui.Brush(Ui.Surface);
             row.Children.Add(done);
@@ -552,7 +560,18 @@ public sealed partial class MainWindow : Window
             }
         );
 
-    Button Tile(UIElement content, string name, Action action, double width)
+    /// <summary>
+    /// Builds a dock tile. Icon tiles (applications, groups, dock controls) magnify on hover by
+    /// the user's magnification setting; content tiles (widgets) lift slightly. Both scale down
+    /// briefly while pressed. All motion is skipped under reduced motion.
+    /// </summary>
+    Button Tile(
+        UIElement content,
+        string name,
+        Action action,
+        double width,
+        DockTileKind kind = DockTileKind.Icon
+    )
     {
         Button? button = null;
         button = Ui.Button(content, name, () =>
@@ -575,27 +594,85 @@ public sealed partial class MainWindow : Window
         button.Background = Ui.Brush(width > 50 ? Ui.TileSurface : DockColors.Transparent);
         button.BorderThickness = new Thickness(0);
         button.CornerRadius = new(14);
-        if (!settings.HoverNames)
+        if (!Ui.HoverNames)
             ToolTipService.SetToolTip(button, null);
         var transform = new CompositeTransform();
         button.RenderTransform = transform;
         button.RenderTransformOrigin = new(.5, .5);
+        bool hovered = false,
+            pressed = false;
+        void Move(int milliseconds)
+        {
+            double scale = DockTileMotion.Scale(kind, settings.Magnification, hovered, pressed);
+            Ui.Animate(transform, "ScaleX", scale, milliseconds);
+            Ui.Animate(transform, "ScaleY", scale, milliseconds);
+            Ui.Animate(
+                transform,
+                "TranslateY",
+                !hovered ? 0
+                    : settings.Edge == Edge.Bottom ? -2
+                    : 2,
+                milliseconds
+            );
+        }
         button.PointerEntered += (_, _) =>
         {
+            hovered = true;
             if (!Ui.ReducedMotion)
-            {
-                Ui.Animate(transform, "ScaleX", width < 70 ? settings.Magnification : 1.025, 130);
-                Ui.Animate(transform, "ScaleY", width < 70 ? settings.Magnification : 1.025, 130);
-                Ui.Animate(transform, "TranslateY", settings.Edge == Edge.Bottom ? -2 : 2, 130);
-            }
+                Move(DockTileMotion.HoverInMs);
         };
         button.PointerExited += (_, _) =>
         {
-            Ui.Animate(transform, "ScaleX", 1, 160);
-            Ui.Animate(transform, "ScaleY", 1, 160);
-            Ui.Animate(transform, "TranslateY", 0, 160);
+            hovered = pressed = false;
+            Move(DockTileMotion.HoverOutMs);
         };
+        // Buttons handle pointer presses themselves, so listen to handled events too.
+        void Press(bool down)
+        {
+            if (pressed == down)
+                return;
+            pressed = down;
+            if (!Ui.ReducedMotion)
+                Move(DockTileMotion.PressMs);
+        }
+        button.AddHandler(
+            UIElement.PointerPressedEvent,
+            new PointerEventHandler(
+                (_, e) =>
+                {
+                    if (e.GetCurrentPoint(button).Properties.IsLeftButtonPressed)
+                        Press(true);
+                }
+            ),
+            true
+        );
+        button.AddHandler(
+            UIElement.PointerReleasedEvent,
+            new PointerEventHandler((_, _) => Press(false)),
+            true
+        );
+        button.PointerCanceled += (_, _) => Press(false);
+        button.PointerCaptureLost += (_, _) => Press(false);
+        tileHoverResets.AddOrUpdate(button, () =>
+        {
+            hovered = pressed = false;
+            Move(DockTileMotion.HoverOutMs);
+        });
         return button;
+    }
+
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Button, Action> tileHoverResets =
+    [];
+
+    /// <summary>
+    /// Ends the hover state of a tile whose pointer was captured elsewhere (a pinned drag
+    /// captures the row), which never receives the pointer exit that would end it.
+    /// </summary>
+    void EndTileHover(Button tile)
+    {
+        VisualStateManager.GoToState(tile, "Normal", false);
+        if (tileHoverResets.TryGetValue(tile, out var reset))
+            reset();
     }
 
     void BringAppIntoView(string key) =>
@@ -609,6 +686,11 @@ public sealed partial class MainWindow : Window
                     );
         });
 
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<
+        ShellIcon,
+        Microsoft.UI.Xaml.Media.Imaging.WriteableBitmap
+    > iconImages = new();
+
     async Task LoadIconAsync(Grid holder, string target, double? size = null)
     {
         try
@@ -616,18 +698,24 @@ public sealed partial class MainWindow : Window
             var icon = await ShellIcons.Read(target);
             if (icon == null || closing)
                 return;
-            var image = new Microsoft.UI.Xaml.Media.Imaging.WriteableBitmap(
-                icon.Width,
-                icon.Height
-            );
-            using (
-                var stream =
-                    System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsStream(
-                        image.PixelBuffer
-                    )
-            )
-                stream.Write(icon.Pixels);
-            image.Invalidate();
+            // One bitmap per extracted icon, shared by every tile and size that shows it; it
+            // goes away with the icon when the icon cache drops it.
+            if (!iconImages.TryGetValue(icon, out var image))
+            {
+                image = new Microsoft.UI.Xaml.Media.Imaging.WriteableBitmap(
+                    icon.Width,
+                    icon.Height
+                );
+                using (
+                    var stream =
+                        System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsStream(
+                            image.PixelBuffer
+                        )
+                )
+                    stream.Write(icon.Pixels);
+                image.Invalidate();
+                iconImages.AddOrUpdate(icon, image);
+            }
             holder.Children.Clear();
             holder.Children.Add(
                 new Image
@@ -707,7 +795,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    void ShowPage(string id, string title, string description, UIElement body, bool wide = false)
+    void ShowPage(
+        string id,
+        string title,
+        string description,
+        UIElement body,
+        bool wide = false,
+        Control? initialFocus = null
+    )
     {
         if (closing)
             return;
@@ -758,7 +853,8 @@ public sealed partial class MainWindow : Window
             wide,
             anchorX,
             settings.Scale,
-            openingPanelFromDock
+            openingPanelFromDock,
+            initialFocus
         );
     }
 
@@ -770,22 +866,51 @@ public sealed partial class MainWindow : Window
         ShowPage(PageIds.Message, title, "BRISA", Ui.Text(message, 14));
     }
 
-    void Launch(string target)
+    /// <summary>
+    /// Opens <paramref name="target"/>. A failed pinned shortcut suggests re-adding it; other
+    /// targets (addresses, Windows pages, folders and files) say what could not be opened.
+    /// </summary>
+    void Launch(string target, bool shortcut = true)
+    {
+        if (TryLaunch(target))
+            return;
+        ShowMessage(
+            "No se pudo abrir",
+            shortcut
+                ? "El acceso ya no está disponible. Puedes quitarlo y añadirlo de nuevo."
+                : SearchTarget.Classify(target).Kind switch
+                {
+                    SearchTargetKind.Address =>
+                        "Windows no ha podido abrir la dirección en el navegador predeterminado.",
+                    SearchTargetKind.Shell
+                        when target.StartsWith(
+                            "ms-settings:",
+                            StringComparison.OrdinalIgnoreCase
+                        ) => "Windows no ha podido abrir Configuración.",
+                    SearchTargetKind.Shell => "Windows no ha podido abrir esa ubicación.",
+                    SearchTargetKind.Path => "La carpeta o el archivo ya no está disponible.",
+                    _ => "Windows no ha podido abrirlo.",
+                }
+        );
+    }
+
+    bool TryLaunch(string target)
     {
         try
         {
             if (target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 target = AppLaunchers.PreferredTarget(target);
-            if (AppTargets.AppId(target) != null)
-                Process.Start(
-                    new ProcessStartInfo("explorer.exe")
-                    {
-                        Arguments = "\"" + target + "\"",
-                        UseShellExecute = true,
-                    }
-                );
-            else
-                Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+            using var process =
+                AppTargets.AppId(target) != null
+                    ? Process.Start(
+                        new ProcessStartInfo("explorer.exe")
+                        {
+                            Arguments = "\"" + target + "\"",
+                            UseShellExecute = true,
+                        }
+                    )
+                    : Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+            return true;
         }
         catch (Exception error)
             when (error
@@ -795,10 +920,7 @@ public sealed partial class MainWindow : Window
                         or System.Runtime.InteropServices.COMException
             )
         {
-            ShowMessage(
-                "No se pudo abrir",
-                "El acceso ya no está disponible. Puedes quitarlo y añadirlo de nuevo."
-            );
+            return false;
         }
     }
 

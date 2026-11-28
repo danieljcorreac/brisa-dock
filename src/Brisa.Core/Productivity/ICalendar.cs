@@ -321,31 +321,83 @@ public static class ICalendar
         IReadOnlyList<CalendarEvent> incoming
     )
     {
+        var change = Apply(current, incoming);
+        return (change.Added.Count, change.Replaced.Count);
+    }
+
+    /// <summary>
+    /// The stored events that importing <paramref name="incoming"/> would replace, in import
+    /// order, so the review page can name them before anything changes.
+    /// </summary>
+    public static IReadOnlyList<CalendarEvent> Replaced(
+        IReadOnlyList<CalendarEvent> current,
+        IReadOnlyList<CalendarEvent> incoming
+    ) =>
+        CalendarEvents
+            .Normalize(incoming)
+            .Select(item => current.FirstOrDefault(e => e.Id == item.Id))
+            .OfType<CalendarEvent>()
+            .ToArray();
+
+    /// <summary>
+    /// Merges <paramref name="incoming"/> into <paramref name="current"/>: new events are added
+    /// and events with the same id are replaced, keeping their archive and reminder preferences.
+    /// Returns what changed so the import can be undone with <see cref="Undo"/>.
+    /// </summary>
+    public static CalendarImportChange Apply(
+        List<CalendarEvent> current,
+        IReadOnlyList<CalendarEvent> incoming
+    )
+    {
         var events = CalendarEvents.Normalize(incoming);
         if (current.Count + events.Count(e => current.All(c => c.Id != e.Id)) > 1000)
             throw Failure.InvalidData(FailureCode.CalendarEventLimit);
-        int added = 0,
-            updated = 0;
+        var added = new List<string>();
+        var replaced = new List<CalendarEvent>();
         foreach (var item in events)
         {
             int at = current.FindIndex(e => e.Id == item.Id);
             if (at < 0)
             {
                 current.Add(item);
-                added++;
+                added.Add(item.Id);
             }
             else
             {
                 var previous = current[at];
+                replaced.Add(previous);
                 current[at] = item with
                 {
                     Archived = previous.Archived,
                     Reminder = previous.Reminder,
                     ReminderSent = previous.Start == item.Start && previous.ReminderSent,
                 };
-                updated++;
             }
         }
-        return (added, updated);
+        return new(added, replaced);
+    }
+
+    /// <summary>
+    /// Reverts an import: removes the events it added and puts back the previous version of the
+    /// events it replaced (re-adding one that was removed since). Other events are untouched.
+    /// </summary>
+    public static void Undo(List<CalendarEvent> current, CalendarImportChange change)
+    {
+        var added = change.Added.ToHashSet(StringComparer.Ordinal);
+        current.RemoveAll(e => added.Contains(e.Id));
+        foreach (var previous in change.Replaced)
+        {
+            int at = current.FindIndex(e => e.Id == previous.Id);
+            if (at < 0)
+                current.Add(previous);
+            else
+                current[at] = previous;
+        }
     }
 }
+
+/// <summary>What an import changed: ids it added and the previous versions it replaced.</summary>
+public sealed record CalendarImportChange(
+    IReadOnlyList<string> Added,
+    IReadOnlyList<CalendarEvent> Replaced
+);

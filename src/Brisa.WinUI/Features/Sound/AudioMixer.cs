@@ -122,21 +122,6 @@ internal static partial class Audio
         }
     }
 
-    static T OnVolume<T>(string id, Func<IVolume, T> action) => OnDevice(id, device =>
-        {
-            var iid = typeof(IVolume).GUID;
-            object? volume = null;
-            try
-            {
-                device.Activate(ref iid, 23, 0, out volume);
-                return action((IVolume)volume);
-            }
-            finally
-            {
-                Release(volume);
-            }
-        });
-
     public static IReadOnlyList<AudioOutput> Outputs()
     {
         var enumerator = (IEnumerator)new Enumerator();
@@ -202,126 +187,211 @@ internal static partial class Audio
         }
     }
 
-    public static (int Volume, bool Muted) Read(string id) => OnVolume(id, v =>
-        {
-            v.GetMasterVolumeLevelScalar(out float volume);
-            v.GetMute(out bool muted);
-            return ((int)Math.Round(volume * 100), muted);
-        });
+    public static (int Volume, bool Muted) Read(string id)
+    {
+        using var endpoint = AudioEndpoint.Open(id);
+        return endpoint.Read();
+    }
 
-    public static void SetVolume(string id, float value) => OnVolume(id, v =>
-        {
-            var context = Guid.Empty;
-            v.SetMasterVolumeLevelScalar(Math.Clamp(value, 0, 1), ref context);
-            return 0;
-        });
+    public static IReadOnlyList<AudioSession> ReadSessions(string output)
+    {
+        using var endpoint = AudioEndpoint.Open(output);
+        return endpoint.ReadSessions();
+    }
 
-    public static void SetMute(string id, bool muted) => OnVolume(id, v =>
-        {
-            var context = Guid.Empty;
-            v.SetMute(muted, ref context);
-            return 0;
-        });
+    // Friendly names by session instance id: resolving version information is slow, and a
+    // session keeps its process for its whole life.
+    static readonly Dictionary<string, string> sessionNames = [];
 
-    static T Sessions<T>(string output, Func<ISessions, T> action) => OnDevice(output, device =>
+    static string SessionName(string id, uint pid)
+    {
+        if (sessionNames.TryGetValue(id, out var cached))
+            return cached;
+        string name = "Aplicación de audio";
+        try
         {
-            var iid = typeof(ISessionManager).GUID;
-            object? manager = null;
-            ISessions? sessions = null;
+            using var process = Process.GetProcessById((int)pid);
+            string? description = null;
+            string? product = null;
             try
             {
-                device.Activate(ref iid, 23, 0, out manager);
-                ((ISessionManager)manager).GetSessionEnumerator(out sessions);
-                return action(sessions);
+                if (process.MainModule?.FileName is { } file)
+                {
+                    var info = FileVersionInfo.GetVersionInfo(file);
+                    description = info.FileDescription;
+                    product = info.ProductName;
+                }
+            }
+            catch (Exception e)
+                when (e
+                        is System.ComponentModel.Win32Exception
+                            or InvalidOperationException
+                            or System.IO.IOException
+                ) { }
+            name = Brisa.Core.SoundLevels.AppName(description, product, process.ProcessName);
+        }
+        catch (Exception e)
+            when (e
+                    is ArgumentException
+                        or InvalidOperationException
+                        or System.ComponentModel.Win32Exception
+            ) { }
+        if (sessionNames.Count > 256)
+            sessionNames.Clear();
+        sessionNames[id] = name;
+        return name;
+    }
+
+    /// <summary>
+    /// One output's volume and session manager, held for a panel's lifetime so slider moves do
+    /// not create COM objects per step. Session controls from the last read are kept by id for
+    /// per-application writes. Dispose releases everything; use it from one thread.
+    /// </summary>
+    internal sealed class AudioEndpoint : IDisposable
+    {
+        IVolume? volume;
+        ISessionManager? manager;
+        readonly Dictionary<string, object> sessions = [];
+
+        AudioEndpoint(string id) => Id = id;
+
+        public string Id { get; }
+
+        public static AudioEndpoint Open(string id)
+        {
+            var endpoint = new AudioEndpoint(id);
+            try
+            {
+                OnDevice(id, device =>
+                {
+                    var iid = typeof(IVolume).GUID;
+                    device.Activate(ref iid, 23, 0, out object volume);
+                    endpoint.volume = (IVolume)volume;
+                    iid = typeof(ISessionManager).GUID;
+                    device.Activate(ref iid, 23, 0, out object manager);
+                    endpoint.manager = (ISessionManager)manager;
+                    return 0;
+                });
+                return endpoint;
+            }
+            catch
+            {
+                endpoint.Dispose();
+                throw;
+            }
+        }
+
+        IVolume Volume => volume ?? throw new ObjectDisposedException(nameof(AudioEndpoint));
+
+        public (int Volume, bool Muted) Read()
+        {
+            Volume.GetMasterVolumeLevelScalar(out float level);
+            Volume.GetMute(out bool muted);
+            return ((int)Math.Round(level * 100), muted);
+        }
+
+        public void SetVolume(float value)
+        {
+            var context = Guid.Empty;
+            Volume.SetMasterVolumeLevelScalar(Math.Clamp(value, 0, 1), ref context);
+        }
+
+        public void SetMute(bool muted)
+        {
+            var context = Guid.Empty;
+            Volume.SetMute(muted, ref context);
+        }
+
+        public IReadOnlyList<AudioSession> ReadSessions()
+        {
+            if (manager == null)
+                throw new ObjectDisposedException(nameof(AudioEndpoint));
+            ISessions? list = null;
+            var result = new List<AudioSession>();
+            var seen = new HashSet<string>();
+            try
+            {
+                manager.GetSessionEnumerator(out list);
+                list.GetCount(out int count);
+                for (int i = 0; i < count; i++)
+                {
+                    object? instance = null;
+                    bool kept = false;
+                    try
+                    {
+                        list.GetSession(i, out instance);
+                        var control = (ISessionControl)instance;
+                        control.GetState(out int state);
+                        if (state == 2)
+                            continue;
+                        control.GetSessionInstanceIdentifier(out string id);
+                        if (!seen.Add(id))
+                            continue;
+                        control.GetProcessId(out uint pid);
+                        string name =
+                            control.IsSystemSoundsSession() == 0
+                                ? "Sonidos del sistema"
+                                : SessionName(id, pid);
+                        var session = (ISessionVolume)instance;
+                        session.GetMasterVolume(out float level);
+                        session.GetMute(out bool muted);
+                        result.Add(new(id, name, (int)Math.Round(level * 100), muted, state == 1));
+                        if (!sessions.ContainsKey(id))
+                        {
+                            sessions[id] = instance;
+                            kept = true;
+                        }
+                    }
+                    catch (COMException) { }
+                    finally
+                    {
+                        if (!kept)
+                            Release(instance);
+                    }
+                }
             }
             finally
             {
-                Release(sessions);
-                Release(manager);
+                Release(list);
             }
-        });
-
-    public static IReadOnlyList<AudioSession> ReadSessions(string output) =>
-        Sessions(output, sessions =>
-        {
-            var result = new List<AudioSession>();
-            sessions.GetCount(out int count);
-            for (int i = 0; i < count; i++)
+            foreach (var gone in sessions.Keys.Where(k => !seen.Contains(k)).ToArray())
             {
-                object? instance = null;
-                try
-                {
-                    sessions.GetSession(i, out instance);
-                    var control = (ISessionControl)instance;
-                    control.GetState(out int state);
-                    if (state == 2)
-                        continue;
-                    control.GetSessionInstanceIdentifier(out string id);
-                    control.GetProcessId(out uint pid);
-                    string name = "Aplicación de audio";
-                    if (control.IsSystemSoundsSession() == 0)
-                        name = "Sonidos del sistema";
-                    else
-                        try
-                        {
-                            using var process = Process.GetProcessById((int)pid);
-                            name = process.ProcessName;
-                        }
-                        catch (Exception e)
-                            when (e
-                                    is ArgumentException
-                                        or InvalidOperationException
-                                        or System.ComponentModel.Win32Exception
-                            ) { }
-                    var volume = (ISessionVolume)instance;
-                    volume.GetMasterVolume(out float level);
-                    volume.GetMute(out bool muted);
-                    result.Add(new(id, name, (int)Math.Round(level * 100), muted, state == 1));
-                }
-                catch (COMException) { }
-                finally
-                {
-                    Release(instance);
-                }
+                Release(sessions[gone]);
+                sessions.Remove(gone);
             }
+            var names = Brisa.Core.SoundLevels.Distinct(result.Select(s => s.Name).ToArray());
             return result
-                .DistinctBy(s => s.Id)
+                .Select((s, i) => s with { Name = names[i] })
                 .OrderByDescending(s => s.Active)
-                .ThenBy(s => s.Name)
+                .ThenBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToArray();
-        });
+        }
 
-    public static bool SetSession(
-        string output,
-        string id,
-        float? level = null,
-        bool? muted = null
-    ) => Sessions(output, sessions =>
+        /// <summary>
+        /// Writes a session read by the last <see cref="ReadSessions"/>; false when it has ended.
+        /// </summary>
+        public bool SetSession(string id, float? level = null, bool? muted = null)
         {
-            sessions.GetCount(out int count);
-            for (int i = 0; i < count; i++)
-            {
-                object? instance = null;
-                try
-                {
-                    sessions.GetSession(i, out instance);
-                    ((ISessionControl)instance).GetSessionInstanceIdentifier(out string candidate);
-                    if (candidate != id)
-                        continue;
-                    var volume = (ISessionVolume)instance;
-                    var context = Guid.Empty;
-                    if (level.HasValue)
-                        volume.SetMasterVolume(Math.Clamp(level.Value, 0, 1), ref context);
-                    if (muted.HasValue)
-                        volume.SetMute(muted.Value, ref context);
-                    return true;
-                }
-                catch (COMException) { }
-                finally
-                {
-                    Release(instance);
-                }
-            }
-            return false;
-        });
+            if (!sessions.TryGetValue(id, out var instance))
+                return false;
+            var session = (ISessionVolume)instance;
+            var context = Guid.Empty;
+            if (level.HasValue)
+                session.SetMasterVolume(Math.Clamp(level.Value, 0, 1), ref context);
+            if (muted.HasValue)
+                session.SetMute(muted.Value, ref context);
+            return true;
+        }
+
+        public void Dispose()
+        {
+            foreach (var instance in sessions.Values)
+                Release(instance);
+            sessions.Clear();
+            Release(volume);
+            Release(manager);
+            volume = null;
+            manager = null;
+        }
+    }
 }

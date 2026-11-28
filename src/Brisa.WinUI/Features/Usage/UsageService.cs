@@ -49,6 +49,9 @@ internal sealed partial class UsageService : IResidentFeature
 
     public void StopWatching() => data.StopWatching();
 
+    /// <summary>Shutdown: releases the quota sources after background work was cancelled.</summary>
+    public void Dispose() => data.Dispose();
+
     Task RefreshUsageAsync(bool force = false, string? provider = null) =>
         data.RefreshAsync(force, provider);
 }

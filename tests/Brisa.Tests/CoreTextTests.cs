@@ -35,18 +35,47 @@ public sealed class CoreTextTests
     [InlineData(PageIds.WorldTime, "Hora mundial")]
     [InlineData(PageIds.Storage, "Almacenamiento")]
     [InlineData(PageIds.Network, "Red")]
-    [InlineData(PageIds.Search, "Buscar")]
+    [InlineData(PageIds.Search, "Buscar o abrir")]
     [InlineData(PageIds.RecycleBin, "Papelera")]
     public void Page_titles_keep_their_original_Spanish_text(string id, string expected) =>
         Assert.Equal(expected, CoreText.PageTitle(id, "ignored"));
+
+    static readonly System.Globalization.CultureInfo Spanish =
+        System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+
+    [Theory]
+    [InlineData(0, "0 elementos")]
+    [InlineData(1, "1 elemento")]
+    [InlineData(12, "12 elementos")]
+    [InlineData(12345, "12.345 elementos")]
+    public void Recycle_bin_items_agree_in_number(long items, string expected) =>
+        Assert.Equal(expected, CoreText.RecycleItems(items, Spanish));
+
+    [Theory]
+    [InlineData(0, "VACÍA")]
+    [InlineData(1, "1 ELEM.")]
+    [InlineData(999, "999 ELEM.")]
+    [InlineData(1234, "1.234 EL.")]
+    public void Recycle_bin_caption_says_empty_or_counts_items(long items, string expected) =>
+        Assert.Equal(expected, CoreText.RecycleCaption(items, Spanish));
+
+    [Theory]
+    [InlineData(0, 0, "Papelera vacía")]
+    [InlineData(1, 512, "Papelera, 1 elemento, 512 B")]
+    [InlineData(12, 3565158, "Papelera, 12 elementos, 3,4 MB")]
+    public void Recycle_bin_description_names_count_and_size(
+        long items,
+        long bytes,
+        string expected
+    ) => Assert.Equal(expected, CoreText.RecycleDescription(items, bytes, Spanish));
 
     [Fact]
     public void Other_pages_keep_the_title_they_were_given() =>
         Assert.Equal("Custom", CoreText.PageTitle(PageIds.Settings, "Custom"));
 
     [Theory]
-    [InlineData("", "Sin titulo")]
-    [InlineData(" \r\n\t\n", "Sin titulo")]
+    [InlineData("", "Sin título")]
+    [InlineData(" \r\n\t\n", "Sin título")]
     [InlineData("\r\nFirst line\rSecond line", "First line")]
     public void Note_titles_keep_the_original_fallback(string text, string expected) =>
         Assert.Equal(expected, CoreText.NoteTitle(text));

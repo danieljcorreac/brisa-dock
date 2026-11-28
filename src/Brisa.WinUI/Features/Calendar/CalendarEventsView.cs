@@ -8,137 +8,175 @@ internal sealed partial class CalendarFeature
 {
     DateTimeOffset lastCalendarReminderCheck;
 
-    void AddCalendarEvents(StackPanel body)
+    void AddCalendarTools(StackPanel body)
     {
-        var items = CalendarSchedule.Between(
-            settings.Events,
-            new DateTimeOffset(selectedCalendarDate.Date),
-            new DateTimeOffset(selectedCalendarDate.Date.AddDays(1))
-        );
-        body.Children.Add(Ui.Text("EVENTOS LOCALES", 11, Ui.MutedColor, true));
-        foreach (var occurrence in items.Take(100))
-        {
-            var item = occurrence.Series;
-            var card = Ui.Stack(5);
-            card.Children.Add(Ui.Text(occurrence.Title, 16, bold: true));
-            card.Children.Add(
-                Ui.Text(
-                    item.AllDay
-                        ? "Todo el día"
-                        : $"{occurrence.Start.LocalDateTime:HH:mm} – {occurrence.End.LocalDateTime:dd/MM HH:mm}",
-                    12,
-                    Ui.MutedColor
-                )
-            );
-            if (item.RecurrenceIcs != null)
-            {
-                card.Children.Add(Ui.Text("Evento recurrente", 11, Ui.MutedColor));
-                card.Children.Add(
-                    Ui.Button(
-                        "Editar sólo esta cita",
-                        "Editar sólo la cita del día seleccionado",
-                        () => ShowEventEditor(item.Id, occurrence)
-                    )
-                );
-                card.Children.Add(
-                    Ui.Button(
-                        "Omitir sólo esta cita",
-                        "Omitir esta cita y conservar el resto de la serie",
-                        () =>
-                            SaveOccurrenceChange(() =>
-                                CalendarSchedule.ChangeOccurrence(occurrence, null)
-                            )
-                    )
-                );
-                card.Children.Add(
-                    Ui.Button(
-                        "Cambios de la serie",
-                        "Revisar y recuperar citas modificadas u omitidas",
-                        () => ShowOccurrenceChanges(item.Id)
-                    )
-                );
-            }
-            if (item.Reminder)
-                card.Children.Add(
-                    Ui.Text(
-                        item.ReminderSent || settings.CalendarReminderKeys.Contains(occurrence.Key)
-                            ? "Recordatorio enviado"
-                            : "Aviso 15 minutos antes",
-                        11,
-                        Ui.MutedColor
-                    )
-                );
-            card.Children.Add(
+        var tools = Ui.Stack(8);
+        int archived = settings.Events.Count(e => e.Archived);
+        if (archived > 0)
+            tools.Children.Add(
                 Ui.Button(
-                    item.RecurrenceIcs == null ? "Editar" : "Editar serie completa",
-                    "Editar evento " + item.Title,
-                    () => ShowEventEditor(item.Id)
+                    $"Eventos archivados ({archived})",
+                    "Restaurar eventos archivados",
+                    ShowArchivedEvents
                 )
-            );
-            card.Children.Add(
-                Ui.Button(
-                    item.RecurrenceIcs == null ? "Archivar" : "Archivar serie completa",
-                    "Archivar evento " + item.Title,
-                    () =>
-                    {
-                        settings.Events[settings.Events.FindIndex(e => e.Id == item.Id)] = item with
-                        {
-                            Archived = true,
-                        };
-                        preferences.Save();
-                        ShowCalendar();
-                    }
-                )
-            );
-            body.Children.Add(Ui.Card(card, 12));
-        }
-        if (items.Count == 0)
-            body.Children.Add(Ui.Text("No tienes eventos locales este día.", 12, Ui.MutedColor));
-        if (items.Count > 100)
-            body.Children.Add(
-                Ui.Text("Se muestran los primeros 100 eventos del día.", 12, Ui.MutedColor)
-            );
-        body.Children.Add(
-            Ui.Button(
-                "+ Añadir evento",
-                "Añadir evento al calendario",
-                () => ShowEventEditor(null),
-                true
-            )
-        );
-        if (settings.Events.Any(e => e.Archived))
-            body.Children.Add(
-                Ui.Button("Eventos archivados", "Restaurar eventos archivados", ShowArchivedEvents)
             );
         if (settings.Events.Any(e => !e.Archived && e.RecurrenceIcs != null))
-            body.Children.Add(
+            tools.Children.Add(
                 Ui.Button(
                     "Gestionar series",
                     "Revisar cambios incluso si no quedan citas este día",
                     ShowCalendarSeries
                 )
             );
-        body.Children.Add(
+        var files = new Grid { ColumnSpacing = 8 };
+        files.ColumnDefinitions.Add(new());
+        files.ColumnDefinitions.Add(new());
+        files.Children.Add(
             Ui.ButtonAsync(
-                "Importar calendario (.ics)…",
+                "Importar .ics…",
                 "Importar eventos de un archivo iCalendar",
                 ImportCalendar
             )
         );
-        body.Children.Add(
-            Ui.ButtonAsync(
-                "Exportar calendario (.ics)…",
-                "Exportar eventos a iCalendar",
-                ExportCalendar
-            )
+        var export = Ui.ButtonAsync(
+            "Exportar .ics…",
+            "Exportar eventos a iCalendar",
+            ExportCalendar
         );
-        body.Children.Add(
+        Grid.SetColumn(export, 1);
+        files.Children.Add(export);
+        tools.Children.Add(files);
+        tools.Children.Add(
             Ui.Text(
                 "Estos eventos se guardan en tu equipo. Los avisos requieren Brisa abierta y la bandeja activa. No se sincronizan con cuentas externas.",
                 11,
                 Ui.MutedColor
             )
         );
+        body.Children.Add(tools);
+    }
+
+    string Clock(DateTimeOffset instant, TimeZoneInfo zone) =>
+        ClockFormat.Time(TimeZoneInfo.ConvertTime(instant, zone), settings.Clock12Hour, false);
+
+    /// <summary>"09:00 – 10:00", "23:00 – 29 nov 01:00", "Todo el día · hasta el 30 de noviembre".</summary>
+    string EventTime(CalendarOccurrence occurrence, TimeZoneInfo zone)
+    {
+        if (occurrence.Series.AllDay)
+        {
+            // All-day bounds are local midnights of the picked dates; the end is exclusive.
+            var last = occurrence.End.DateTime.Date.AddDays(-1);
+            return last > occurrence.Start.DateTime.Date
+                ? "Todo el día · hasta el " + last.ToString("d 'de' MMMM", Ui.Spanish)
+                : "Todo el día";
+        }
+        var start = TimeZoneInfo.ConvertTime(occurrence.Start, zone);
+        var end = TimeZoneInfo.ConvertTime(occurrence.End, zone);
+        string until = Clock(occurrence.End, zone);
+        if (end.Date != start.Date)
+            until = end.ToString("d MMM", Ui.Spanish) + " " + until;
+        return Clock(occurrence.Start, zone) + " – " + until;
+    }
+
+    string ReminderState(CalendarOccurrence occurrence) =>
+        occurrence.Series.ReminderSent || settings.CalendarReminderKeys.Contains(occurrence.Key)
+            ? "Recordatorio enviado"
+        : occurrence.Series.AllDay ? "Aviso el mismo día a las " + AllDayReminderAt
+        : "Aviso 15 minutos antes";
+
+    /// <summary>
+    /// One event of the selected day: the card opens the editor (this occurrence for a
+    /// series) and "⋯" holds the other actions.
+    /// </summary>
+    FrameworkElement EventCard(
+        CalendarOccurrence occurrence,
+        DateTimeOffset now,
+        TimeZoneInfo zone,
+        Action<CalendarEvent> archive,
+        Action<CalendarOccurrence> skip
+    )
+    {
+        var item = occurrence.Series;
+        bool recurring = item.RecurrenceIcs != null;
+        // Timed events in progress read "ahora"; all-day events are simply today's.
+        bool underway = !item.AllDay && occurrence.Start <= now && now < occurrence.End;
+        var content = Ui.Stack(3);
+        content.Children.Add(Ui.Text(occurrence.Title, 15, bold: true));
+        string when = EventTime(occurrence, zone);
+        content.Children.Add(
+            Ui.Text(underway ? when + " · ahora" : when, 12, underway ? Ui.Accent : Ui.MutedColor)
+        );
+        var notes = new List<string>();
+        if (recurring)
+            notes.Add("Se repite");
+        if (item.Reminder)
+            notes.Add(ReminderState(occurrence));
+        if (notes.Count > 0)
+            content.Children.Add(Ui.Text(string.Join(" · ", notes), 11, Ui.MutedColor));
+        content.HorizontalAlignment = HorizontalAlignment.Stretch;
+        string name =
+            occurrence.Title
+            + ", "
+            + when
+            + (underway ? ", en curso" : "")
+            + (notes.Count > 0 ? ", " + string.Join(", ", notes).ToLower(Ui.Spanish) : "");
+        var card = Ui.Button(content, name, () =>
+        {
+            if (recurring)
+                ShowEventEditor(item.Id, occurrence);
+            else
+                ShowEventEditor(item.Id);
+        });
+        ToolTipService.SetToolTip(card, null);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(
+            card,
+            recurring ? "Editar sólo esta cita" : "Editar evento"
+        );
+        card.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        card.Padding = new Thickness(14, 10, 46, 10);
+        card.CornerRadius = new CornerRadius(14);
+
+        var menu = new MenuFlyout();
+        void Entry(string text, string glyph, Action action)
+        {
+            var entry = new MenuFlyoutItem { Text = text, Icon = Ui.Glyph(glyph, 14) };
+            entry.Click += (_, _) => ((App)Application.Current).RunUiAction(action);
+            menu.Items.Add(entry);
+        }
+        if (recurring)
+        {
+            Entry("Editar sólo esta cita", "", () => ShowEventEditor(item.Id, occurrence));
+            Entry("Omitir sólo esta cita", "", () => skip(occurrence));
+            Entry("Editar serie completa", "", () => ShowEventEditor(item.Id));
+            Entry("Cambios de la serie", "", () => ShowOccurrenceChanges(item.Id));
+            menu.Items.Add(new MenuFlyoutSeparator());
+            Entry("Archivar serie completa", "", () => archive(item));
+        }
+        else
+        {
+            Entry("Editar", "", () => ShowEventEditor(item.Id));
+            menu.Items.Add(new MenuFlyoutSeparator());
+            Entry("Archivar", "", () => archive(item));
+        }
+        card.ContextFlyout = menu;
+        var more = Ui.Button(
+            Ui.Glyph("", 14, Ui.MutedColor),
+            "Más acciones para " + occurrence.Title,
+            () => { }
+        );
+        more.Flyout = menu;
+        more.Width = 36;
+        more.Height = 36;
+        more.Padding = new Thickness(0);
+        more.Margin = new Thickness(0, 4, 4, 0);
+        more.HorizontalAlignment = HorizontalAlignment.Right;
+        more.VerticalAlignment = VerticalAlignment.Top;
+        more.Background = Ui.Brush(DockColors.Transparent);
+        more.BorderBrush = Ui.Brush(DockColors.Transparent);
+        var host = new Grid();
+        host.Children.Add(card);
+        host.Children.Add(more);
+        return host;
     }
 
     public void ShowEventEditor(string? id, CalendarOccurrence? occurrence = null)
@@ -167,11 +205,26 @@ internal sealed partial class CalendarFeature
             MaxLength = 120,
         };
         body.Children.Add(title);
+        // The editor works in local wall-clock time: all-day bounds are stored as local
+        // midnights of the picked dates, timed ones are shown in the current time zone.
+        var zone = time.LocalTimeZone;
+        DateTime Wall(DateTimeOffset instant, bool wholeDay) =>
+            wholeDay ? instant.DateTime : TimeZoneInfo.ConvertTime(instant, zone).DateTime;
+        var startWall =
+            existing == null
+                ? selectedCalendarDate.Date.AddHours(9)
+                : Wall(existing.Start, existing.AllDay);
+        var endWall =
+            existing == null ? startWall.AddHours(1) : Wall(existing.End, existing.AllDay);
+        var noon = startWall.Date.AddHours(12);
         var date = new CalendarDatePicker
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Header = "Fecha",
-            Date = existing?.Start ?? new DateTimeOffset(selectedCalendarDate),
+            Date = new DateTimeOffset(noon, zone.GetUtcOffset(noon)),
+            DateFormat = "{day.integer} {month.abbreviated} {year.full}",
+            Language = Ui.Spanish.Name,
+            FirstDayOfWeek = Windows.Globalization.DayOfWeek.Monday,
         };
         body.Children.Add(date);
         var allDay = new ToggleSwitch
@@ -181,18 +234,19 @@ internal sealed partial class CalendarFeature
             IsEnabled = occurrence == null,
         };
         body.Children.Add(allDay);
-        var time = new TimePicker
+        var hour = new TimePicker
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Header = "Hora",
-            Time = existing?.Start.LocalDateTime.TimeOfDay ?? TimeSpan.FromHours(9),
-            ClockIdentifier = "24HourClock",
+            Time = existing?.AllDay == true ? TimeSpan.FromHours(9) : startWall.TimeOfDay,
+            ClockIdentifier = settings.Clock12Hour ? "12HourClock" : "24HourClock",
+            MinuteIncrement = 1,
         };
-        body.Children.Add(time);
+        body.Children.Add(hour);
         var duration = new NumberBox
         {
             Header = "Duración (minutos)",
-            Value = existing == null ? 60 : (existing.End - existing.Start).TotalMinutes,
+            Value = existing == null || existing.AllDay ? 60 : (endWall - startWall).TotalMinutes,
             Minimum = 5,
             Maximum = 10080,
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
@@ -200,9 +254,9 @@ internal sealed partial class CalendarFeature
         body.Children.Add(duration);
         void Update()
         {
-            time.IsEnabled = !allDay.IsOn;
+            hour.IsEnabled = !allDay.IsOn;
             duration.IsEnabled = !allDay.IsOn;
-            time.Visibility = duration.Visibility = allDay.IsOn
+            hour.Visibility = duration.Visibility = allDay.IsOn
                 ? Visibility.Collapsed
                 : Visibility.Visible;
         }
@@ -210,10 +264,12 @@ internal sealed partial class CalendarFeature
         Update();
         var reminder = new ToggleSwitch
         {
-            Header = "Recordar 15 minutos antes",
             IsOn = existing?.Reminder ?? false,
             IsEnabled = occurrence == null,
         };
+        void UpdateReminder() => reminder.Header = ReminderRule(allDay.IsOn);
+        allDay.Toggled += (_, _) => UpdateReminder();
+        UpdateReminder();
         body.Children.Add(reminder);
         var repeat = new ComboBox
         {
@@ -283,32 +339,36 @@ internal sealed partial class CalendarFeature
                         return;
                     }
                     var startDate =
-                        date.Date.Value.Date + (allDay.IsOn ? TimeSpan.Zero : time.Time);
-                    if (TimeZoneInfo.Local.IsInvalidTime(startDate))
+                        date.Date.Value.Date + (allDay.IsOn ? TimeSpan.Zero : hour.Time);
+                    if (
+                        !LocalTimeInput.TryCombine(
+                            startDate.Date,
+                            startDate.TimeOfDay,
+                            zone,
+                            out var start
+                        )
+                    )
                     {
                         error.Text = "Esa hora no existe por el cambio de horario. Elige otra.";
                         return;
                     }
                     try
                     {
-                        var start = new DateTimeOffset(
-                            startDate,
-                            TimeZoneInfo.Local.GetUtcOffset(startDate)
-                        );
                         var endDate = allDay.IsOn
                             ? startDate.AddDays(
                                 existing?.AllDay == true
-                                    ? Math.Max(
-                                        1,
-                                        (
-                                            existing.End.LocalDateTime.Date
-                                            - existing.Start.LocalDateTime.Date
-                                        ).Days
-                                    )
+                                    ? Math.Max(1, (endWall.Date - startWall.Date).Days)
                                     : 1
                             )
                             : startDate.AddMinutes(Math.Clamp(duration.Value, 5, 10080));
-                        if (TimeZoneInfo.Local.IsInvalidTime(endDate))
+                        if (
+                            !LocalTimeInput.TryCombine(
+                                endDate.Date,
+                                endDate.TimeOfDay,
+                                zone,
+                                out var end
+                            )
+                        )
                         {
                             error.Text =
                                 "La hora final coincide con un cambio de horario. Ajusta la duración.";
@@ -318,7 +378,7 @@ internal sealed partial class CalendarFeature
                             existing?.Id ?? Guid.NewGuid().ToString("N"),
                             title.Text.Trim(),
                             start,
-                            new(endDate, TimeZoneInfo.Local.GetUtcOffset(endDate)),
+                            end,
                             allDay.IsOn,
                             Reminder: reminder.IsOn,
                             ExternalUid: existing?.ExternalUid
@@ -374,7 +434,7 @@ internal sealed partial class CalendarFeature
                         else
                             settings.Events[at] = item;
                         selectedCalendarDate = startDate.Date;
-                        calendarMonth = new(startDate.Year, startDate.Month, 1);
+                        calendarMonth = CalendarGrid.MonthOf(startDate);
                         lastCalendarReminderCheck = DateTimeOffset.MinValue;
                         preferences.Save();
                         ShowCalendar();
@@ -405,22 +465,25 @@ internal sealed partial class CalendarFeature
                 : existing == null ? "Nuevo evento"
                 : "Editar evento",
             "CALENDARIO LOCAL",
-            body
+            body,
+            initialFocus: title
         );
     }
 
-    void SaveOccurrenceChange(Func<CalendarEvent> change)
+    bool SaveOccurrenceChange(Func<CalendarEvent> change, bool show = true)
     {
         try
         {
             var updated = change();
             int at = settings.Events.FindIndex(e => e.Id == updated.Id);
             if (at < 0)
-                return;
+                return false;
             settings.Events[at] = updated;
             lastCalendarReminderCheck = DateTimeOffset.MinValue;
             preferences.Save();
-            ShowCalendar();
+            if (show)
+                ShowCalendar();
+            return true;
         }
         catch (Exception e)
             when (e
@@ -434,6 +497,7 @@ internal sealed partial class CalendarFeature
                 "Calendario",
                 "No se pudo aplicar el cambio a la serie. Los datos anteriores se conservan."
             );
+            return false;
         }
     }
 
@@ -554,12 +618,13 @@ internal sealed partial class CalendarFeature
             var occurrence in ReminderRules.DueCalendarOccurrences(
                 settings.Events,
                 settings.CalendarReminderKeys,
-                now
+                now,
+                time.LocalTimeZone
             )
         )
         {
             var item = occurrence.Series;
-            if (!notifications.Notify("Evento próximo", occurrence.Title))
+            if (!notifications.Notify("Evento próximo", ReminderMessage(occurrence, now)))
                 continue;
             settings.CalendarReminderKeys.Add(occurrence.Key);
             if (item.RecurrenceIcs == null)
@@ -576,5 +641,30 @@ internal sealed partial class CalendarFeature
             );
         if (changed)
             preferences.Save();
+    }
+
+    string AllDayReminderAt =>
+        ClockFormat.Time(
+            new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero)
+                + ReminderRules.AllDayReminderTime,
+            settings.Clock12Hour,
+            seconds: false
+        );
+
+    string ReminderRule(bool allDay) =>
+        allDay ? "Recordar el mismo día a las " + AllDayReminderAt : "Recordar 15 minutos antes";
+
+    /// <summary>"Reunión · en 15 min (14:30)", "Reunión · ahora (14:30)" or "Viaje · hoy, todo el día".</summary>
+    string ReminderMessage(CalendarOccurrence occurrence, DateTimeOffset now)
+    {
+        if (occurrence.Series.AllDay)
+            return occurrence.Title + " · hoy, todo el día";
+        int minutes = ReminderRules.MinutesUntil(occurrence.Start, now);
+        string at = ClockFormat.Time(
+            occurrence.Start.ToOffset(now.Offset),
+            settings.Clock12Hour,
+            seconds: false
+        );
+        return occurrence.Title + (minutes == 0 ? " · ahora" : $" · en {minutes} min") + $" ({at})";
     }
 }

@@ -1,26 +1,20 @@
 using System.IO;
-using System.Text.Json;
 using Brisa.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace Brisa.WinUI;
 
 internal sealed partial class UsageService
 {
     internal static string UsageInk(string id, double percent) =>
-        Ui.HighContrast ? Ui.Accent
-        : percent >= 85 ? Ui.Palette.QuotaWarning
-        : id == WidgetIds.Claude ? Ui.Palette.ClaudeQuota
-        : Ui.Palette.CodexQuota;
+        ProviderPresentation.Ink(id, percent, previous: false);
 
-    static string QuotaShortLabel(QuotaWindow window) =>
-        window.DurationMinutes == 300 ? QuotaWindows.ShortSession
-        : QuotaWindows.DisplayKind(window) == QuotaWindowKind.Week ? QuotaWindows.Week
-        : window.Label;
+    /// <summary>Whether the provider has a source the user connected (or did not turn off).</summary>
+    bool Enabled(string id) =>
+        id == WidgetIds.Chatgpt ? settings.CodexEnabled : settings.ClaudeSource != ClaudeSource.Off;
 
     internal static Border UsageLogo(string id)
     {
@@ -83,93 +77,21 @@ internal sealed partial class UsageService
 
     public (FrameworkElement, Action?) BuildUsageTile(string id, Action open)
     {
-        string accent =
-            id == WidgetIds.Claude ? DockColors.ClaudeTileAccent : DockColors.CodexTileAccent;
         var layout = Ui.Stack(9, true);
         layout.VerticalAlignment = VerticalAlignment.Center;
         layout.Children.Add(UsageLogo(id));
         var info = Ui.Stack(2);
         info.Width = 164;
-        var title = Ui.Text(id == WidgetIds.Claude ? "Claude" : "ChatGPT · Codex", 11, bold: true);
+        var (title, marker) = QuotaTitle.Create(UsageText.ProviderName(id), 11);
         title.Height = 15;
         info.Children.Add(title);
-        title.TextWrapping = TextWrapping.NoWrap;
-        title.TextTrimming = TextTrimming.CharacterEllipsis;
-        var line = Ui.Text("Conectar mi plan", 10, Ui.MutedColor);
+        var line = Ui.Text("", 10, Ui.MutedColor);
+        line.TextWrapping = TextWrapping.NoWrap;
+        line.TextTrimming = TextTrimming.CharacterEllipsis;
         info.Children.Add(line);
-        var bars = Ui.Stack(1);
-        info.Children.Add(bars);
+        var rows = new QuotaRowList(QuotaRowSize.Tile);
+        info.Children.Add(rows.Host);
         layout.Children.Add(info);
-        var meters = new List<(TextBlock Label, QuotaMeter Meter, TextBlock Number)>();
-        ConnectionState? displayedState = null;
-        QuotaWindow[] displayedWindows = [];
-        IReadOnlyList<QuotaWindow>? lastWindowsReference = null;
-        void Update()
-        {
-            var snapshot = data[id].WithFreshness(time.GetLocalNow());
-            if (
-                displayedState == snapshot.State
-                && ReferenceEquals(lastWindowsReference, snapshot.Windows)
-            )
-                return;
-            lastWindowsReference = snapshot.Windows;
-            var windows = snapshot.Windows.Take(id == WidgetIds.Claude ? 3 : 2).ToArray();
-            if (displayedState == snapshot.State && displayedWindows.SequenceEqual(windows))
-                return;
-            displayedState = snapshot.State;
-            displayedWindows = windows;
-            line.Visibility =
-                snapshot.Windows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            title.Text =
-                (id == WidgetIds.Claude ? "Claude" : "ChatGPT · Codex")
-                + (snapshot.IsPreviousReading ? " · anterior" : "");
-            while (meters.Count > windows.Length)
-            {
-                bars.Children.RemoveAt(bars.Children.Count - 1);
-                meters.RemoveAt(meters.Count - 1);
-            }
-            if (snapshot.Windows.Count == 0)
-            {
-                line.Text =
-                    snapshot.State == ConnectionState.Loading ? "Consultando…"
-                    : snapshot.State == ConnectionState.Error ? "Revisar conexión"
-                    : snapshot.State == ConnectionState.Unavailable ? "Cuota no disponible"
-                    : "Conectar mi plan  ↗";
-                return;
-            }
-            for (int i = 0; i < windows.Length; i++)
-            {
-                var w = windows[i];
-                string color = snapshot.IsPreviousReading
-                    ? Ui.MutedColor
-                    : UsageInk(id, w.UsedPercent);
-                if (i < meters.Count)
-                {
-                    var existing = meters[i];
-                    existing.Label.Text = QuotaShortLabel(w);
-                    existing.Meter.Set(w.UsedPercent, color);
-                    existing.Number.Text = $"{w.UsedPercent:0}%";
-                    continue;
-                }
-                var barRow = new Grid { Height = 13, ColumnSpacing = 5 };
-                barRow.ColumnDefinitions.Add(new() { Width = new GridLength(43) });
-                barRow.ColumnDefinitions.Add(
-                    new() { Width = new GridLength(1, GridUnitType.Star) }
-                );
-                barRow.ColumnDefinitions.Add(new() { Width = new GridLength(32) });
-                var label = Ui.Text(QuotaShortLabel(w), 10, Ui.MutedColor);
-                barRow.Children.Add(label);
-                var progress = new QuotaMeter(w.UsedPercent, 4, color);
-                Grid.SetColumn(progress, 1);
-                barRow.Children.Add(progress);
-                var number = Ui.Text($"{w.UsedPercent:0}%", 10, bold: true);
-                number.HorizontalAlignment = HorizontalAlignment.Right;
-                Grid.SetColumn(number, 2);
-                barRow.Children.Add(number);
-                bars.Children.Add(barRow);
-                meters.Add((label, progress, number));
-            }
-        }
         var tile = tiles.Tile(
             layout,
             id == WidgetIds.Claude ? "Claude · uso del plan" : "ChatGPT · límites de Codex",
@@ -177,68 +99,127 @@ internal sealed partial class UsageService
             226
         );
         tile.Padding = new Thickness(6, 2, 6, 2);
+        var description = new TileDescription(tile);
+        int limit = id == WidgetIds.Claude ? 3 : 2;
+        UsageSnapshot? shown = null;
+        bool shownEnabled = false;
+        DateTimeOffset redrawAt = default;
+        void Update()
+        {
+            var now = time.GetLocalNow();
+            var snapshot = data[id];
+            bool enabled = Enabled(id);
+            // Ticks run every second; redraw only for a new snapshot, a setting change or when
+            // an age, countdown or freshness boundary is reached.
+            if (ReferenceEquals(shown, snapshot) && shownEnabled == enabled && now < redrawAt)
+                return;
+            shown = snapshot;
+            shownEnabled = enabled;
+            redrawAt = QuotaDisplay.NextChange(snapshot, now);
+            var state = QuotaDisplay.StateOf(snapshot, now);
+            bool reading = state is QuotaDisplayState.Current or QuotaDisplayState.Previous;
+            bool previous = state == QuotaDisplayState.Previous;
+            string mark = previous ? UsageText.PreviousMarker(snapshot, now) : "";
+            if (marker.Text != mark)
+                marker.Text = mark;
+            SetUsageText(
+                line,
+                reading ? "" : UsageText.TileLine(id, state, enabled, snapshot.Notice)
+            );
+            line.Visibility = reading ? Visibility.Collapsed : Visibility.Visible;
+            rows.Update(id, reading ? snapshot.Windows.Take(limit).ToArray() : [], previous, now);
+            description.Set(UsageText.TileDescription(id, snapshot, enabled, now));
+        }
         return (tile, Update);
     }
 
     public void ShowUsage(string id)
     {
-        var snapshot = data[id].WithFreshness(time.GetLocalNow());
+        var now = time.GetLocalNow();
+        var snapshot = data[id];
+        var initialState = QuotaDisplay.StateOf(snapshot, now);
         var body = Ui.Stack(12);
-        string accent =
-            id == WidgetIds.Claude ? DockColors.ClaudeTileAccent : DockColors.CodexTileAccent;
-        static string Status(ConnectionState state) =>
-            state switch
-            {
-                ConnectionState.Connected => "Conectado",
-                ConnectionState.Loading => "Consultando tu cuota…",
-                ConnectionState.Stale => "Lectura anterior",
-                ConnectionState.Error => "Revisar conexión",
-                ConnectionState.Unavailable => "Cuota no disponible",
-                _ => "Conecta tu plan",
-            };
         var identity = Ui.Stack(10, true);
         identity.Children.Add(UsageLogo(id));
         var identityText = Ui.Stack(3);
-        identityText.Children.Add(
-            Ui.Text(id == WidgetIds.Claude ? "Claude" : "ChatGPT · Codex", 18, bold: true)
-        );
-        var stateLabel = Ui.Text(Status(snapshot.State), 12, Ui.Accent);
-        identityText.Children.Add(stateLabel);
+        identityText.Children.Add(Ui.Text(UsageText.ProviderName(id), 18, bold: true));
+        var stateLabel = new QuotaStateLabel();
+        identityText.Children.Add(stateLabel.Root);
         identity.Children.Add(identityText);
         body.Children.Add(identity);
         var message = Ui.Text("", 12, Ui.MutedColor);
         body.Children.Add(message);
-        var quotas = Ui.Stack(18);
-        var quotaCard = Ui.Card(quotas);
+        var inlineHost = new Grid();
+        body.Children.Add(inlineHost);
+        var rows = new QuotaRowList(QuotaRowSize.Panel);
+        var quotaCard = Ui.Card(rows.Host);
         body.Children.Add(quotaCard);
         var reading = Ui.Text("", 11, Ui.MutedColor);
         body.Children.Add(reading);
-        var rows =
-            new List<(TextBlock Title, TextBlock Number, QuotaMeter Meter, TextBlock Reset)>();
-        void AddQuotaRow(QuotaWindow window, bool previousReading)
-        {
-            var card = Ui.Stack(8);
-            var numbers = new Grid { ColumnSpacing = 12 };
-            numbers.ColumnDefinitions.Add(new());
-            numbers.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-            var title = Ui.Text("", 14, bold: true);
-            numbers.Children.Add(title);
-            var number = Ui.Text("", 23, bold: true);
-            Grid.SetColumn(number, 1);
-            numbers.Children.Add(number);
-            card.Children.Add(numbers);
-            var meter = new QuotaMeter(
-                window.UsedPercent,
-                6,
-                previousReading ? Ui.MutedColor : UsageInk(id, window.UsedPercent)
-            );
-            card.Children.Add(meter);
-            var reset = Ui.Text("", 11, Ui.MutedColor);
-            card.Children.Add(reset);
-            quotas.Children.Add(card);
-            rows.Add((title, number, meter, reset));
-        }
         var options = Ui.Stack(12);
+        TextBlock? codexPath = null;
+        var actionsHost = new Grid();
+        body.Children.Add(actionsHost);
+        var expander = new Expander
+        {
+            Header = "Conexión y opciones",
+            Content = options,
+            IsExpanded =
+                initialState is not (QuotaDisplayState.Current or QuotaDisplayState.Previous),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        };
+        // Expand once when the connection needs attention, unless the user chose otherwise.
+        bool settingExpander = false;
+        bool userToggled = false;
+        bool autoExpanded = expander.IsExpanded;
+        expander.Expanding += (_, _) => userToggled |= !settingExpander;
+        expander.Collapsed += (_, _) => userToggled |= !settingExpander;
+        body.Children.Add(expander);
+
+        void SelectSource(ClaudeSource source)
+        {
+            // Choosing the source already in use keeps its reading and only checks it again.
+            if (settings.ClaudeSource == source)
+            {
+                _ = RefreshUsageAsync(true, WidgetIds.Claude);
+                return;
+            }
+            UseSource(source);
+        }
+
+        void UseSource(ClaudeSource source)
+        {
+            settings.ClaudeSource = source;
+            data[id] = UsageSnapshot.Empty(
+                id,
+                source == ClaudeSource.Off
+                    ? "Lectura de Claude desactivada."
+                    : "Comprobando la fuente elegida…"
+            );
+            data.ResetPoll();
+            preferences.Save();
+            work.Refresh();
+            Update();
+            _ = RefreshUsageAsync(true, WidgetIds.Claude);
+        }
+
+        Button SourceButton(ClaudeSource source, string selectedText, string text, string name)
+        {
+            bool selected = settings.ClaudeSource == source;
+            var button = Ui.Button(
+                selected ? selectedText : text,
+                name + (selected ? ", seleccionado" : ""),
+                () => SelectSource(source)
+            );
+            if (selected)
+            {
+                button.BorderThickness = new Thickness(2);
+                button.BorderBrush = Ui.TextBrush(Ui.Palette.EditingAccent);
+            }
+            return button;
+        }
+
         void BuildOptions()
         {
             options.Children.Clear();
@@ -286,13 +267,16 @@ internal sealed partial class UsageService
                         Ui.Button("Desconectar de Brisa", "Desconectar cuota de Codex", () =>
                         {
                             settings.CodexEnabled = false;
-                            data[id] = UsageSnapshot.Empty(id, "Conecta tu plan");
+                            data[id] = UsageSnapshot.Empty(id, "");
                             preferences.Save();
                             work.Refresh();
                             Update();
                         })
                     );
                 }
+                codexPath = Ui.Text("", 11, Ui.MutedColor);
+                codexPath.IsTextSelectionEnabled = true;
+                options.Children.Add(codexPath);
                 options.Children.Add(
                     Ui.ButtonAsync(
                         "Elegir codex.exe…",
@@ -316,39 +300,20 @@ internal sealed partial class UsageService
             else
             {
                 options.Children.Add(Ui.Text("ELIGE CÓMO LEER TU CUOTA", 11, Ui.MutedColor, true));
-                void SelectSource(ClaudeSource source)
-                {
-                    settings.ClaudeSource = source;
-                    data[id] = UsageSnapshot.Empty(
-                        id,
-                        source == ClaudeSource.Off
-                            ? "Lectura de Claude desactivada."
-                            : "Comprobando la fuente elegida…"
-                    );
-                    data.ResetPoll();
-                    preferences.Save();
-                    work.Refresh();
-                    Update();
-                    _ = RefreshUsageAsync(true, WidgetIds.Claude);
-                }
                 options.Children.Add(
-                    Ui.Button(
-                        settings.ClaudeSource == ClaudeSource.Desktop
-                            ? "✓ Usando Claude Desktop"
-                            : "Conectar con Claude Desktop",
-                        "Leer cuotas del historial local de Claude Desktop",
-                        () => SelectSource(ClaudeSource.Desktop),
-                        settings.ClaudeSource == ClaudeSource.Desktop
+                    SourceButton(
+                        ClaudeSource.Desktop,
+                        "✓ Usando Claude Desktop",
+                        "Conectar con Claude Desktop",
+                        "Leer cuotas del historial local de Claude Desktop"
                     )
                 );
                 options.Children.Add(
-                    Ui.Button(
-                        settings.ClaudeSource == ClaudeSource.Code
-                            ? "✓ Usando Claude Code"
-                            : "Usar Claude Code",
-                        "Leer cuotas del puente de Claude Code",
-                        () => SelectSource(ClaudeSource.Code),
-                        settings.ClaudeSource == ClaudeSource.Code
+                    SourceButton(
+                        ClaudeSource.Code,
+                        "✓ Usando Claude Code",
+                        "Usar Claude Code",
+                        "Leer cuotas del puente de Claude Code"
                     )
                 );
                 if (settings.ClaudeSource == ClaudeSource.Desktop)
@@ -376,7 +341,7 @@ internal sealed partial class UsageService
                                 () =>
                                 {
                                     settings.ClaudeDesktopDirect = false;
-                                    SelectSource(ClaudeSource.Desktop);
+                                    UseSource(ClaudeSource.Desktop);
                                 }
                             )
                         );
@@ -394,8 +359,7 @@ internal sealed partial class UsageService
                             Ui.Button(
                                 "Activar consulta directa…",
                                 "Revisar y autorizar la consulta de cuotas mediante la sesión de Desktop",
-                                ShowClaudeDirectConsent,
-                                true
+                                ShowClaudeDirectConsent
                             )
                         );
                     }
@@ -420,8 +384,7 @@ internal sealed partial class UsageService
                         Ui.Button(
                             "Configurar puente de Claude Code",
                             "Configurar puente de Claude Code",
-                            ShowClaudeSetup,
-                            true
+                            ShowClaudeSetup
                         )
                     );
                 }
@@ -430,7 +393,7 @@ internal sealed partial class UsageService
                         Ui.Button(
                             "Desconectar de Brisa",
                             "Desactivar la lectura de cuotas de Claude",
-                            () => SelectSource(ClaudeSource.Off)
+                            () => UseSource(ClaudeSource.Off)
                         )
                     );
                 options.Children.Add(
@@ -440,18 +403,51 @@ internal sealed partial class UsageService
                 );
             }
         }
-        var actionsHost = new Grid();
-        body.Children.Add(actionsHost);
-        (bool Enabled, ClaudeSource Source, bool Direct)? renderedOptions = null;
+
+        // The next required step, shown once as the only accent button of the page.
+        UsageNotice? inlineNotice = null;
+        void BuildInline(UsageNotice notice)
+        {
+            if (inlineNotice == notice)
+                return;
+            inlineNotice = notice;
+            inlineHost.Children.Clear();
+            Button? step = notice switch
+            {
+                UsageNotice.CodeBridgeMissing
+                    when id == WidgetIds.Claude && settings.ClaudeSource == ClaudeSource.Code =>
+                    Ui.Button(
+                        "Configurar puente",
+                        "Configurar puente de Claude Code",
+                        ShowClaudeSetup,
+                        true
+                    ),
+                UsageNotice.CodexExecutableMissing when id == WidgetIds.Chatgpt => Ui.ButtonAsync(
+                    "Elegir codex.exe…",
+                    "Elegir ejecutable de Codex",
+                    SelectCodexAsync,
+                    true
+                ),
+                _ => null,
+            };
+            if (step != null)
+                inlineHost.Children.Add(step);
+            inlineHost.Visibility = step == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         Button? refresh = null;
+        RefreshAction? refreshAction = null;
         Button? history = null;
+        bool refreshing = false;
+
         void BuildActions(bool enabled)
         {
             var actions = new List<FrameworkElement>();
             refresh = null;
+            refreshAction = null;
             if (enabled)
             {
-                refresh = Ui.Button(
+                var action = new RefreshAction(
                     id == WidgetIds.Claude
                     && !(
                         settings.ClaudeSource == ClaudeSource.Desktop
@@ -460,8 +456,16 @@ internal sealed partial class UsageService
                         ? "Comprobar lectura"
                         : "Actualizar cuotas",
                     "Actualizar lectura de " + (id == WidgetIds.Claude ? "Claude" : "Codex"),
-                    () => _ = RefreshUsageAsync(true, id)
+                    () => RefreshUsageAsync(true, id),
+                    () =>
+                    {
+                        refreshing = refreshAction?.Running == true;
+                        Update();
+                    },
+                    false
                 );
+                refreshAction = action;
+                refresh = action.Button;
                 actions.Add(refresh);
             }
             history = Ui.Button("Historial y avisos", "Historial y avisos de cuota", () =>
@@ -471,38 +475,36 @@ internal sealed partial class UsageService
             actionsHost.Children.Clear();
             actionsHost.Children.Add(ChoiceUi.Group(actions.Count, actions));
         }
-        body.Children.Add(
-            new Expander
-            {
-                Header = "Conexión y opciones",
-                Content = options,
-                IsExpanded = snapshot.Windows.Count == 0,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            }
+
+        (bool Enabled, ClaudeSource Source, bool Direct, string? Executable)? renderedOptions =
+            null;
+        UsageSnapshot? shown = null;
+        DateTimeOffset redrawAt = default;
+        QuotaDisplayState? shownState = initialState;
+        bool shownRefreshing = false;
+
+        var page = new LiveDockPage(
+            id,
+            id == WidgetIds.Claude ? "Tu plan de Claude" : "Tu plan de ChatGPT",
+            id == WidgetIds.Claude ? "CLAUDE · LÍMITES DEL PLAN" : "CHATGPT · CODEX",
+            body,
+            Update
         );
-        panels.ShowLivePage(
-            new(
-                id,
-                id == WidgetIds.Claude ? "Tu plan de Claude" : "Tu plan de ChatGPT",
-                id == WidgetIds.Claude ? "CLAUDE · LÍMITES DEL PLAN" : "CHATGPT · CODEX",
-                body,
-                Update
-            )
-        );
+        // Opening the options or gaining a row grows the panel instead of hiding content.
+        LivePageLayout.FollowHeight(panels, page, body);
+        panels.ShowLivePage(page);
 
         void Update()
         {
-            bool currentlyEnabled =
-                id == WidgetIds.Chatgpt
-                    ? settings.CodexEnabled
-                    : settings.ClaudeSource != ClaudeSource.Off;
+            bool currentlyEnabled = Enabled(id);
             var mode = (
                 currentlyEnabled,
                 id == WidgetIds.Claude ? settings.ClaudeSource : ClaudeSource.Off,
-                id == WidgetIds.Claude && settings.ClaudeDesktopDirect
+                id == WidgetIds.Claude && settings.ClaudeDesktopDirect,
+                id == WidgetIds.Chatgpt ? settings.CodexExecutable : null
             );
-            if (renderedOptions != mode)
+            bool rebuilt = renderedOptions != mode;
+            if (rebuilt)
             {
                 var previousFocus = body.XamlRoot is { } root
                     ? FocusManager.GetFocusedElement(root) as Button
@@ -519,64 +521,87 @@ internal sealed partial class UsageService
                 BuildActions(currentlyEnabled);
                 if (focusInOptions)
                 {
-                    var buttons = options.Children.OfType<Button>();
+                    var buttons = options.Children.OfType<Button>().ToList();
+                    // A source button changes its name when selected: match the name stem.
                     var next = buttons.FirstOrDefault(b =>
                         AutomationProperties.GetName(b) == focusName
-                    ) ?? buttons.FirstOrDefault();
-                    (next ?? history)?.Focus(FocusState.Programmatic);
+                    )
+                        ?? buttons.FirstOrDefault(b =>
+                            focusName != null
+                            && AutomationProperties
+                                .GetName(b)
+                                .StartsWith(
+                                    focusName.Replace(", seleccionado", ""),
+                                    StringComparison.Ordinal
+                                )
+                        )
+                        ?? buttons.FirstOrDefault();
+                    if (next != null || history != null)
+                        Ui.FocusSoon((next ?? history)!);
                 }
-                else if (focusInActions)
-                    history?.Focus(FocusState.Programmatic);
+                else if (focusInActions && history != null)
+                    Ui.FocusSoon(history);
             }
             var now = time.GetLocalNow();
-            var current = data[id].WithFreshness(now);
-            SetUsageText(stateLabel, Status(current.State));
-            SetUsageText(message, UsageNoticeText.Describe(current));
-            message.Visibility =
-                current.State == ConnectionState.Connected
-                    ? Visibility.Collapsed
-                    : Visibility.Visible;
-            while (rows.Count < current.Windows.Count)
-                AddQuotaRow(current.Windows[rows.Count], current.IsPreviousReading);
-            while (rows.Count > current.Windows.Count)
-            {
-                quotas.Children.RemoveAt(rows.Count - 1);
-                rows.RemoveAt(rows.Count - 1);
-            }
-            quotaCard.Visibility = rows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-            for (int i = 0; i < rows.Count; i++)
-            {
-                var (title, number, meter, reset) = rows[i];
-                var window = current.Windows[i];
-                SetUsageText(title, QuotaShortLabel(window));
-                SetUsageText(number, $"{window.UsedPercent:0}%");
-                meter.Set(
-                    window.UsedPercent,
-                    current.IsPreviousReading ? Ui.MutedColor : UsageInk(id, window.UsedPercent)
-                );
+            var current = data[id];
+            if (
+                !rebuilt
+                && ReferenceEquals(shown, current)
+                && shownRefreshing == refreshing
+                && now < redrawAt
+            )
+                return;
+            shown = current;
+            shownRefreshing = refreshing;
+            redrawAt = QuotaDisplay.NextChange(current, now);
+            var state = QuotaDisplay.StateOf(current, now);
+            bool previous = state == QuotaDisplayState.Previous;
+            stateLabel.Set(state, UsageText.Status(id, state, currentlyEnabled, current.Notice));
+            string text = UsageText.Message(current, currentlyEnabled, now);
+            SetUsageText(message, text);
+            message.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            BuildInline(current.Notice);
+            if (codexPath != null)
                 SetUsageText(
-                    reset,
-                    window.ResetsAt.HasValue
-                        ? window.Expired(now)
-                            ? "Esta ventana ya venció. Actualiza para conocer la cuota."
-                            : "Se restablece "
-                                + window.DisplayReset!.Value.LocalDateTime.ToString(
-                                    "ddd d MMM, HH:mm",
-                                    System.Globalization.CultureInfo.GetCultureInfo("es-ES")
-                                )
-                        : "Reinicio no facilitado por el proveedor"
+                    codexPath,
+                    "codex.exe: "
+                        + (
+                            !string.IsNullOrWhiteSpace(settings.CodexExecutable)
+                                ? settings.CodexExecutable
+                            : current.Notice == UsageNotice.CodexExecutableMissing ? "no encontrado"
+                            : "detectado automáticamente"
+                        )
                 );
-            }
+            bool hasReading = state is QuotaDisplayState.Current or QuotaDisplayState.Previous;
+            rows.Update(id, hasReading ? current.Windows : [], previous, now);
+            quotaCard.Visibility = rows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             reading.Visibility = current.UpdatedAt.HasValue
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             if (current.UpdatedAt is { } updated)
                 SetUsageText(
                     reading,
-                    $"{current.Source}\nÚltima lectura: {updated.LocalDateTime:dd/MM HH:mm:ss}"
+                    current.Source + "\nÚltima lectura " + UsageText.Reading(updated, now)
                 );
             if (refresh != null)
-                refresh.IsEnabled = current.State != ConnectionState.Loading;
+                refresh.IsEnabled = !refreshing && current.State != ConnectionState.Loading;
+            if (
+                shownState != state
+                && state
+                    is QuotaDisplayState.Error
+                        or QuotaDisplayState.Unavailable
+                        or QuotaDisplayState.Disconnected
+                && !autoExpanded
+                && !userToggled
+                && !expander.IsExpanded
+            )
+            {
+                autoExpanded = true;
+                settingExpander = true;
+                expander.IsExpanded = true;
+                settingExpander = false;
+            }
+            shownState = state;
         }
     }
 
@@ -584,62 +609,6 @@ internal sealed partial class UsageService
     {
         if (label.Text != value)
             label.Text = value;
-    }
-
-    public void ShowClaudeDirectConsent()
-    {
-        var body = Ui.Stack(12);
-        body.Children.Add(
-            Ui.Text(
-                "Para obtener cuotas actuales, Fable y reinicios, Brisa necesita usar la sesión de Claude Desktop.",
-                16,
-                bold: true
-            )
-        );
-        body.Children.Add(
-            Ui.Text(
-                "Sólo se descifra en memoria la sesión de la cuenta local. El token se envía exclusivamente a https://api.anthropic.com/api/oauth/usage, mediante una consulta de lectura sin conversaciones. No se guarda en Brisa, no se renueva ni se copia a otros destinos. Se conserva únicamente el historial de porcentajes y reinicios.",
-                13
-            )
-        );
-        body.Children.Add(
-            Ui.Text(
-                "Puedes desactivarlo desde Usar sólo historial local o Desconectar de Brisa. No se cambia tu inicio de sesión en Claude.",
-                12,
-                Ui.MutedColor
-            )
-        );
-        body.Children.Add(
-            Ui.Button(
-                "Autorizar consulta directa",
-                "Autorizar el uso de la sesión de Desktop sólo para consultar cuotas",
-                () =>
-                {
-                    settings.ClaudeSource = ClaudeSource.Desktop;
-                    settings.ClaudeDesktopDirect = true;
-                    data[WidgetIds.Claude] = UsageSnapshot.Empty(
-                        WidgetIds.Claude,
-                        "Consultando cuotas…"
-                    );
-                    preferences.Save();
-                    data.ResetPoll();
-                    _ = RefreshUsageAsync(true, WidgetIds.Claude);
-                    ShowUsage(WidgetIds.Claude);
-                },
-                true
-            )
-        );
-        body.Children.Add(
-            Ui.Button("Volver", "Volver sin activar consulta directa", () =>
-                ShowUsage(WidgetIds.Claude)
-            )
-        );
-        panels.ShowPage(
-            PageIds.ClaudeDirectConsent,
-            "Consulta directa de Claude",
-            "SESIÓN LOCAL · SÓLO CUOTAS",
-            body
-        );
     }
 
     async Task SelectCodexAsync()
@@ -678,80 +647,5 @@ internal sealed partial class UsageService
                 "Inténtalo de nuevo desde el widget de ChatGPT."
             );
         }
-    }
-
-    public void ShowClaudeSetup()
-    {
-        string bridge = System
-            .IO.Path.Combine(AppContext.BaseDirectory, "bridge", "BrisaBridge.exe")
-            .Replace('\\', '/');
-        string directory = directoryPath.Replace('\\', '/');
-        string command = $"\"{bridge}\" --data-dir \"{directory}\"";
-        string snippet = JsonSerializer.Serialize(
-            new { statusLine = new { type = "command", command } },
-            SharedJsonOptions.Indented
-        );
-        var body = Ui.Stack(12);
-        body.Children.Add(
-            Ui.Text(
-                "1. Ten Claude Code instalado e inicia sesión en él.\n2. Añade la propiedad statusLine de abajo a tu archivo .claude/settings.json. Conserva las demás propiedades.\n3. Usa Claude Code y vuelve al dock: la cuota llegará al puente local.",
-                13
-            )
-        );
-        body.Children.Add(
-            Ui.Text(
-                "Si ya tienes una statusLine personalizada, tendrás que combinar ambas. Brisa no sustituye tu configuración automáticamente.",
-                12,
-                Ui.MutedColor
-            )
-        );
-        var code = Ui.Text(snippet, 11);
-        code.IsTextSelectionEnabled = true;
-        code.FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas");
-        var codeView = new ScrollViewer
-        {
-            Content = code,
-            MinHeight = 120,
-            MaxHeight = 210,
-            HorizontalScrollMode = ScrollMode.Disabled,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
-            codeView,
-            "Configuración del puente de Claude Code"
-        );
-        body.Children.Add(Ui.Card(codeView, 12));
-        body.Children.Add(
-            Ui.Button(
-                "Copiar configuración",
-                "Copiar configuración del puente",
-                () =>
-                {
-                    var data = new DataPackage();
-                    data.SetText(snippet);
-                    Clipboard.SetContent(data);
-                },
-                true
-            )
-        );
-        body.Children.Add(
-            Ui.Button("Abrir documentación de Claude", "Abrir documentación de statusLine", () =>
-                windowServices.Launch("https://code.claude.com/docs/en/statusline")
-            )
-        );
-        body.Children.Add(
-            Ui.Text(
-                "El puente guarda sólo porcentajes y reinicios en este PC. No recibe claves ni guarda el resto de los datos de la sesión.",
-                12,
-                Ui.MutedColor
-            )
-        );
-        panels.ShowPage(
-            PageIds.ClaudeSetup,
-            "Conectar Claude",
-            "PUENTE LOCAL · CONFIGURACIÓN VOLUNTARIA",
-            body
-        );
     }
 }

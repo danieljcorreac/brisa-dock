@@ -98,6 +98,14 @@ internal static partial class DesktopWindows
     {
         List<AppWindowInfo> windows = [];
         Dictionary<uint, string> paths = [];
+        // One package identity per process within a read: browsers and Explorer own many windows.
+        Dictionary<uint, string?> packages = [];
+        string? PackageId(uint pid)
+        {
+            if (!packages.TryGetValue(pid, out string? id))
+                packages[pid] = id = ProcessAppId(pid);
+            return id;
+        }
         EnumWindows(
             (hwnd, _) =>
             {
@@ -123,7 +131,7 @@ internal static partial class DesktopWindows
                     return true;
                 string name = System.IO.Path.GetFileNameWithoutExtension(path);
                 string? host = null;
-                string? packageId = ProcessAppId(pid);
+                string? packageId = PackageId(pid);
                 string? appId = packageId ?? WindowAppId(hwnd, pid);
                 if (name.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
                 {
@@ -136,7 +144,7 @@ internal static partial class DesktopWindows
                             GetWindowThreadProcessId(child, out uint childPid);
                             if (ProcessPath(childPid) == path)
                             {
-                                packageId = ProcessAppId(childPid);
+                                packageId = PackageId(childPid);
                                 appId = packageId ?? appId;
                             }
                             return appId == null;

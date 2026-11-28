@@ -7,7 +7,7 @@ Read `AGENTS.md` and `docs/ARCHITECTURE.md` from the repository root. The applic
 
 Use `scripts/Build-Brisa.ps1` for an isolated build. Do not publish over a running installation. Windows is needed for WinUI and native verification; Core checks can be run separately.
 
-Put pure state and geometry in Brisa.Core when that makes behavior independently verifiable. Reuse Ui, QuotaMeter and PanelAnchor for presentation. Keep panel position through internal navigation, keep identical quota values still, and respect the current accessibility policy.
+Put pure state and geometry in Brisa.Core when that makes behavior independently verifiable. Reuse Ui, QuotaMeter, MeterRing, TileDescription and PanelAnchor for presentation, and the shared helpers listed in `docs/WIDGETS.md` (ByteFormat, ClockFormat, TileTextFit, RefreshWidget, initial focus). Keep panel position through internal navigation, keep identical quota values still, and respect the current accessibility policy.
 
 Read `docs/WIDGETS.md` for the registry's widget lifecycle, guarded panel callback and the descriptor, module and resource steps for a widget. Core takes a `TimeProvider` and returns failure codes; the WinUI layer resolves Spanish text.
 

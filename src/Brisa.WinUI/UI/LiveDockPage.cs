@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace Brisa.WinUI;
 
@@ -9,5 +10,6 @@ internal sealed record LiveDockPage(
     UIElement Body,
     Action Refresh,
     bool Wide = false,
-    Action? Release = null
+    Action? Release = null,
+    Control? InitialFocus = null
 );

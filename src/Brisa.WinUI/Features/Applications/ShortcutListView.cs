@@ -147,12 +147,7 @@ public sealed partial class MainWindow
                     if (shortcut)
                         appLibrary.UnpinShortcut(key[4..], true);
                     else
-                    {
-                        settings.AppGroups.RemoveAll(g => g.Id == key[6..]);
-                        Save();
-                        BuildDock();
-                        ShowAppsManager();
-                    }
+                        UngroupApps(key[6..]);
                 }
             );
             remove.Padding = new Thickness(10, 8, 10, 8);
@@ -517,6 +512,9 @@ public sealed partial class MainWindow
                             rows.Move(from, destination);
                             list.SelectedItem = row;
                             Commit();
+                            // Moving the item re-creates its container: keep focus on the
+                            // dropped row's handle instead of the next control on the page.
+                            Ui.FocusSoon(row.Handle);
                         }
                         Trace("drop", apply ? $"{from}->{destination}" : "cancelled");
                     }

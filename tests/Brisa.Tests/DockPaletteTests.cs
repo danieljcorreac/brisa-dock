@@ -178,6 +178,10 @@ public sealed class DockPaletteTests
             { false, false, nameof(DockPalette.SampleCard), "#354A5C" },
             { true, false, nameof(DockPalette.FolderGlyph), "#9A6835" },
             { false, false, nameof(DockPalette.FolderGlyph), "#E5BE85" },
+            { true, false, nameof(DockPalette.ShortcutGlyph), "#3C6A9E" },
+            { false, false, nameof(DockPalette.ShortcutGlyph), "#9DC6FF" },
+            { true, false, nameof(DockPalette.FilesShortcutGlyph), "#9A6835" },
+            { false, false, nameof(DockPalette.FilesShortcutGlyph), "#F5C565" },
             { true, false, nameof(DockPalette.SelectedDayText), "#FFFFFF" },
             { false, false, nameof(DockPalette.SelectedDayText), "#142B24" },
             { true, false, nameof(DockPalette.BatteryLow), "#A53E32" },
@@ -186,6 +190,16 @@ public sealed class DockPaletteTests
             { false, false, nameof(DockPalette.SwatchInk), "#B9E9D6" },
             { true, false, nameof(DockPalette.EditingAccent), "#376F66" },
             { false, false, nameof(DockPalette.EditingAccent), "#B9E9D6" },
+            { true, false, nameof(DockPalette.MetricWarning), "#9A5A14" },
+            { false, false, nameof(DockPalette.MetricWarning), "#F0B46E" },
+            { true, false, nameof(DockPalette.WeatherNight), "#4F5E8A" },
+            { false, false, nameof(DockPalette.WeatherNight), "#C7CFF2" },
+            { true, false, nameof(DockPalette.WeatherCloud), "#5B6A80" },
+            { false, false, nameof(DockPalette.WeatherCloud), "#D5DCE8" },
+            { true, false, nameof(DockPalette.WeatherRain), "#2E6A96" },
+            { false, false, nameof(DockPalette.WeatherRain), "#A3CFF0" },
+            { true, false, nameof(DockPalette.FocusBreakRing), "#3F6A9A" },
+            { false, false, nameof(DockPalette.FocusBreakRing), "#A9C8F0" },
         };
 
     [Theory]

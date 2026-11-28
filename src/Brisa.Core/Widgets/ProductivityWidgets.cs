@@ -14,7 +14,7 @@ public static class ProductivityWidgets
         90,
         "YourDay",
         "\uE70B",
-        66
+        158
     );
     public static readonly WidgetDescriptor Focus = new(
         WidgetIds.Focus,

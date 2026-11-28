@@ -72,6 +72,11 @@ public sealed partial class MainWindow
             windowsIntegration.TrayStateChanged += SyncTaskbarVisibility;
             windowsIntegration.PowerSuspensionChanged += ticks.SetPowerSuspended;
             windowsIntegration.SessionLockChanged += ticks.SetSessionLocked;
+            windowsIntegration.SessionLockChanged += locked =>
+            {
+                if (!locked)
+                    weather?.RetryAfterFailure();
+            };
             windowsIntegration.QuickMenuRequested += anchor =>
                 DispatcherQueue.TryEnqueue(() =>
                 {
@@ -135,7 +140,7 @@ public sealed partial class MainWindow
             ("", "", null),
             ("Tareas", "\uE73E", () => Open(tasksFeature.ShowTasks)),
             ("Ajustes", "\uE713", () => Open(ShowSettings)),
-            ("Calendario", "\uE787", () => Open(calendarFeature.ShowCalendar)),
+            ("Calendario", "\uE787", () => Open(calendarFeature.OpenCalendar)),
             ("", "", null),
             ("Salir de Brisa", "\uE8BB", Close),
         ]);
@@ -274,7 +279,7 @@ public sealed partial class MainWindow
         );
         body.Children.Add(
             Ui.Button("Aplicaciones de inicio de Windows", "Abrir aplicaciones de inicio", () =>
-                Launch("ms-settings:startupapps")
+                Launch("ms-settings:startupapps", shortcut: false)
             )
         );
         var shortcuts = new ToggleSwitch

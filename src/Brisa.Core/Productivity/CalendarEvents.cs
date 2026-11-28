@@ -15,25 +15,18 @@ public record CalendarEvent(
 
 public static class CalendarEvents
 {
-    public static bool OccursOn(CalendarEvent item, DateTime date) =>
-        item.RecurrenceIcs == null
-            ? !item.Archived
-                && item.Start.LocalDateTime.Date <= date.Date
-                && item.End.LocalDateTime > date.Date
-            : CalendarSchedule
-                .Between(
-                    [item],
-                    new DateTimeOffset(date.Date),
-                    new DateTimeOffset(date.Date.AddDays(1))
-                )
-                .Count > 0;
-
-    public static bool ReminderDue(CalendarEvent item, DateTimeOffset now) =>
-        !item.Archived
-        && item.Reminder
-        && !item.ReminderSent
-        && now >= item.Start.AddMinutes(-15)
-        && now < item.End;
+    /// <summary>
+    /// Archives or restores event <paramref name="id"/> in place. Returns false when it does not
+    /// exist or already has that state.
+    /// </summary>
+    public static bool SetArchived(List<CalendarEvent> events, string id, bool archived)
+    {
+        int at = events.FindIndex(e => e.Id == id);
+        if (at < 0 || events[at].Archived == archived)
+            return false;
+        events[at] = events[at] with { Archived = archived };
+        return true;
+    }
 
     public static List<CalendarEvent> Normalize(IEnumerable<CalendarEvent>? items) =>
         (items ?? [])

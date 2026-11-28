@@ -18,6 +18,22 @@ public sealed class WidgetOptionsTests
     }
 
     [Fact]
+    public void Timer_options_round_trip_and_default_to_tap_to_select()
+    {
+        using var temp = new TemporaryDirectory();
+        var store = new SettingsStore(temp.Path);
+        var settings = new DockSettings();
+        Assert.False(settings.GetWidgetOptions(WidgetIds.Timer, new TimerOptions()).PresetStarts);
+
+        settings.SetWidgetOptions(WidgetIds.Timer, new TimerOptions(PresetStarts: true));
+        store.Save(settings);
+
+        Assert.True(
+            store.Load().GetWidgetOptions(WidgetIds.Timer, new TimerOptions()).PresetStarts
+        );
+    }
+
+    [Fact]
     public void Editing_a_widget_entry_preserves_other_entries()
     {
         using var temp = new TemporaryDirectory();

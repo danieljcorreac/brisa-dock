@@ -81,23 +81,44 @@ public sealed partial class MainWindow
         frame.Children.Add(preview);
         var indicator = new Border
         {
-            Height = 3,
+            Height = 4,
             Width = 5,
             CornerRadius = new CornerRadius(2),
-            Background = Ui.Brush(GroupColor(group.Accent)),
+            Background = Ui.MeterInk(GroupColor(group.Accent)),
             VerticalAlignment = VerticalAlignment.Bottom,
             HorizontalAlignment = HorizontalAlignment.Center,
+            Visibility = Visibility.Collapsed,
         };
         frame.Children.Add(indicator);
+        // The members' windows are worked out once per running set, not every second.
+        IReadOnlyList<RunningApp>? observed = null;
+        HashSet<long> windows = [];
+        double shownWidth = 5;
         appIndicators.Add(foreground =>
         {
-            var windows = runningApps
-                .Where(a => identities.Any(target => RunningApps.Matches(target, a)))
-                .SelectMany(a => a.Windows)
-                .ToArray();
-            indicator.Visibility = windows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-            indicator.Width = windows.Any(w => w.Handle == foreground.ToInt64()) ? 16 : 5;
+            if (!ReferenceEquals(observed, runningApps))
+            {
+                observed = runningApps;
+                windows = runningApps
+                    .Where(a => identities.Any(target => RunningApps.Matches(target, a)))
+                    .SelectMany(a => a.Windows)
+                    .Select(w => w.Handle)
+                    .ToHashSet();
+                var visibility = windows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+                if (indicator.Visibility != visibility)
+                    indicator.Visibility = visibility;
+            }
+            double width = windows.Contains(foreground.ToInt64()) ? 16 : 5;
+            if (width == shownWidth)
+                return;
+            shownWidth = width;
+            if (indicator.IsLoaded)
+                Ui.Animate(indicator, "Width", width, 120);
+            else
+                indicator.Width = width;
         });
+        // Show the running state with the new tile rather than on the next tick.
+        appIndicators[^1](DesktopWindows.Foreground);
         var tile = Tile(
             frame,
             $"Grupo {group.Name} \u00b7 {members.Length} accesos",
@@ -224,16 +245,28 @@ public sealed partial class MainWindow
         );
     }
 
+    /// <summary>
+    /// Removes a group and keeps its shortcuts on the dock; the manager offers "Deshacer".
+    /// </summary>
+    void UngroupApps(string id)
+    {
+        var group = settings.AppGroups.FirstOrDefault(g => g.Id == id);
+        if (group == null)
+            return;
+        appLibrary.RememberShortcutState();
+        settings.AppGroups.RemoveAll(g => g.Id == id);
+        appLibrary.ReportShortcutChange(
+            "Se ha deshecho el grupo " + group.Name + ". Sus accesos siguen en el dock.",
+            undoable: true
+        );
+        Save();
+        BuildDock();
+        ShowAppsManager();
+    }
+
     void ShowAppsManager()
     {
         var body = Ui.Stack(12);
-        body.Children.Add(
-            Ui.Text(
-                "Tus accesos abren aplicaciones, archivos o carpetas desde la sección Aplicaciones del dock.",
-                13,
-                Ui.MutedColor
-            )
-        );
         var locations = new List<TextBlock>();
         var visibility = new ToggleSwitch
         {
@@ -245,7 +278,12 @@ public sealed partial class MainWindow
         {
             string count = Ui.Count(settings.Apps.Count, "acceso guardado", "accesos guardados");
             visibilityStatus.Text =
-                count + (visibility.IsOn ? " · Visibles en el dock" : " · Sección oculta");
+                count
+                + (
+                    visibility.IsOn
+                        ? " · Se abren desde la sección Aplicaciones del dock."
+                        : " · La sección está oculta; se conservan."
+                );
             foreach (var location in locations)
                 location.Text = visibility.IsOn
                     ? "En el dock · Editar"
@@ -266,10 +304,91 @@ public sealed partial class MainWindow
         visibilityCard.Children.Add(visibility);
         visibilityCard.Children.Add(visibilityStatus);
         body.Children.Add(Ui.Card(visibilityCard, 12));
+        // What just changed, with "Deshacer" after an unpin or ungroup (no confirmation first).
         if (!string.IsNullOrWhiteSpace(appLibrary.ShortcutFeedback))
-            body.Children.Add(Ui.Text(appLibrary.ShortcutFeedback, 12, Ui.Accent));
-        var quick = Ui.Stack(8);
-        quick.Children.Add(Ui.Text("ACCESOS RÁPIDOS", 11, Ui.MutedColor, true));
+        {
+            var feedback = new Grid { ColumnSpacing = 10 };
+            feedback.ColumnDefinitions.Add(new());
+            feedback.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+            var message = Ui.Text(appLibrary.ShortcutFeedback, 12, Ui.Accent);
+            message.VerticalAlignment = VerticalAlignment.Center;
+            feedback.Children.Add(message);
+            if (appLibrary.CanUndoShortcutChange)
+            {
+                var undo = Ui.Button(
+                    "Deshacer",
+                    "Deshacer el último cambio de accesos",
+                    appLibrary.UndoShortcutChange
+                );
+                undo.Padding = new Thickness(12, 6, 12, 6);
+                undo.HorizontalAlignment = HorizontalAlignment.Right;
+                Grid.SetColumn(undo, 1);
+                feedback.Children.Add(undo);
+                // Right after unpinning or ungrouping, focus waits on "Deshacer".
+                if (appLibrary.TakeFreshFeedback())
+                    Ui.FocusSoon(undo);
+            }
+            body.Children.Add(feedback);
+        }
+        // Section header with the group action beside it.
+        var header = new Grid { ColumnSpacing = 10 };
+        header.ColumnDefinitions.Add(new());
+        header.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        var heading = Ui.Text($"MIS ACCESOS · {settings.Apps.Count}/20", 11, Ui.MutedColor, true);
+        heading.VerticalAlignment = VerticalAlignment.Center;
+        header.Children.Add(heading);
+        var create = Ui.Button("+ Crear grupo", "Crear grupo de accesos", () =>
+            ShowGroupEditor(null)
+        );
+        create.Padding = new Thickness(12, 6, 12, 6);
+        create.HorizontalAlignment = HorizontalAlignment.Right;
+        create.IsEnabled = settings.AppGroups.Count < 12;
+        Grid.SetColumn(create, 1);
+        header.Children.Add(create);
+        body.Children.Add(header);
+        if (settings.Apps.Count == 0 && settings.AppGroups.Count == 0)
+            body.Children.Add(
+                Ui.Text(
+                    "Aún no has fijado accesos. Explora las aplicaciones o añade una carpeta.",
+                    13,
+                    Ui.MutedColor
+                )
+            );
+        else
+        {
+            body.Children.Add(
+                Ui.Text(
+                    "Arrastra desde los puntos para ordenar y pulsa un nombre para editarlo. Un grupo reúne varios accesos en un icono; al desagruparlo, sus accesos vuelven a la barra.",
+                    12,
+                    Ui.MutedColor
+                )
+            );
+            body.Children.Add(BuildShortcutList(visibility, locations));
+        }
+        body.Children.Add(
+            Ui.Button(
+                "Explorar aplicaciones",
+                "Buscar aplicaciones instaladas",
+                appLibrary.ShowInstalledApps,
+                true
+            )
+        );
+        // Less frequent ways to add a shortcut.
+        var more = Ui.Stack(8);
+        more.Children.Add(
+            Ui.ButtonAsync(
+                "Elegir archivo o acceso…",
+                "Añadir aplicación o archivo al dock",
+                AddAppAsync
+            )
+        );
+        more.Children.Add(
+            Ui.ButtonAsync(
+                "Añadir carpeta…",
+                "Añadir carpeta con vista rápida",
+                appLibrary.AddFolderShortcutAsync
+            )
+        );
         void Quick(string label, string target)
         {
             bool pinned = appLibrary.IsPinned(target);
@@ -283,67 +402,22 @@ public sealed partial class MainWindow
                 }
             );
             button.IsEnabled = !pinned && settings.Apps.Count < 20;
-            quick.Children.Add(button);
+            more.Children.Add(button);
         }
         Quick("Explorador de archivos", "explorer.exe");
         Quick("Calculadora", "calc.exe");
-        quick.Children.Add(
+        more.Children.Add(
             Ui.Button(
                 "Buscar Google Chrome",
                 "Buscar Chrome entre las aplicaciones instaladas",
-                () =>
-                {
-                    appLibrary.SearchInstalledApps("Chrome");
-                }
-            )
-        );
-        body.Children.Add(
-            Ui.Text($"MIS ACCESOS · {settings.Apps.Count}/20", 11, Ui.MutedColor, true)
-        );
-        body.Children.Add(
-            Ui.Text(
-                "Arrastra desde los puntos para ordenar. Pulsa el nombre para editar o Desfijar para retirarlo.",
-                12,
-                Ui.MutedColor
-            )
-        );
-        if (settings.Apps.Count == 0 && settings.AppGroups.Count == 0)
-            body.Children.Add(
-                Ui.Text(
-                    "Aún no has fijado accesos. Explora las aplicaciones o elige uno de los accesos habituales.",
-                    13,
-                    Ui.MutedColor
-                )
-            );
-        if (settings.Apps.Count > 0 || settings.AppGroups.Count > 0)
-            body.Children.Add(BuildShortcutList(visibility, locations));
-        body.Children.Add(
-            Ui.Button(
-                "Explorar aplicaciones",
-                "Buscar aplicaciones instaladas",
-                appLibrary.ShowInstalledApps,
-                true
-            )
-        );
-        body.Children.Add(
-            Ui.ButtonAsync(
-                "Elegir archivo o acceso…",
-                "Añadir aplicación o archivo al dock",
-                AddAppAsync
-            )
-        );
-        body.Children.Add(
-            Ui.ButtonAsync(
-                "Añadir carpeta…",
-                "Añadir carpeta con vista rápida",
-                appLibrary.AddFolderShortcutAsync
+                () => appLibrary.SearchInstalledApps("Chrome")
             )
         );
         body.Children.Add(
             new Expander
             {
-                Header = "Añadir accesos habituales",
-                Content = quick,
+                Header = "Más formas de añadir",
+                Content = more,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
             }
@@ -362,18 +436,6 @@ public sealed partial class MainWindow
             BuildDock();
         };
         appearance.Children.Add(cards);
-        var appearanceExpander = new Expander
-        {
-            Header = "Tamaño y aspecto de los iconos",
-            Content = appearance,
-            IsExpanded = appAppearanceExpanded,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-        };
-        appearanceExpander.RegisterPropertyChangedCallback(Expander.IsExpandedProperty, (_, _) =>
-            appAppearanceExpanded = appearanceExpander.IsExpanded
-        );
-        body.Children.Add(appearanceExpander);
         var running = new ToggleSwitch
         {
             Header = "Mostrar también aplicaciones abiertas",
@@ -385,31 +447,26 @@ public sealed partial class MainWindow
             Save();
             BuildDock();
         };
-        body.Children.Add(running);
-        body.Children.Add(
+        appearance.Children.Add(running);
+        appearance.Children.Add(
             Ui.Text(
-                "Los accesos fijados permanecen en el dock. Las aplicaciones abiertas aparecen mientras tengan ventanas.",
-                12,
-                Ui.MutedColor
-            )
-        );
-        body.Children.Add(
-            Ui.Text(
-                "Re\u00fane tus accesos en colecciones. Cada grupo aparece como un icono con una vista de sus aplicaciones.",
-                13,
-                Ui.MutedColor
-            )
-        );
-        var create = Ui.Button("+ Crear grupo", "Crear grupo", () => ShowGroupEditor(null), true);
-        create.IsEnabled = settings.AppGroups.Count < 12;
-        body.Children.Add(create);
-        body.Children.Add(
-            Ui.Text(
-                "Al deshacer un grupo, sus accesos vuelven a la barra. Puedes reunir hasta 20 accesos en un m\u00e1ximo de 12 grupos.",
+                "Las aplicaciones abiertas sin acceso aparecen mientras tengan ventanas. Puedes reunir hasta 20 accesos en un máximo de 12 grupos.",
                 11,
                 Ui.MutedColor
             )
         );
+        var appearanceExpander = new Expander
+        {
+            Header = "Iconos y aplicaciones abiertas",
+            Content = appearance,
+            IsExpanded = appAppearanceExpanded,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        };
+        appearanceExpander.RegisterPropertyChangedCallback(Expander.IsExpandedProperty, (_, _) =>
+            appAppearanceExpanded = appearanceExpander.IsExpanded
+        );
+        body.Children.Add(appearanceExpander);
         ShowPage(PageIds.AppsManager, "Aplicaciones y carpetas", "MIS ACCESOS · GRUPOS", body);
     }
 
@@ -526,20 +583,15 @@ public sealed partial class MainWindow
                 Ui.Button(
                     "Deshacer grupo y conservar accesos",
                     "Deshacer grupo y conservar accesos",
-                    () =>
-                    {
-                        settings.AppGroups.RemoveAll(g => g.Id == group.Id);
-                        Save();
-                        BuildDock();
-                        ShowAppsManager();
-                    }
+                    () => UngroupApps(group.Id)
                 )
             );
         ShowPage(
             PageIds.GroupEditor,
             group == null ? "Nuevo grupo" : "Editar grupo",
             "NOMBRE \u00b7 COLOR \u00b7 APLICACIONES",
-            body
+            body,
+            initialFocus: group == null ? name : null
         );
     }
 }

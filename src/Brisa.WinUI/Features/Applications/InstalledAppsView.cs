@@ -96,6 +96,7 @@ internal sealed partial class AppLibraryFeature
                 || !panels.IsPageVisible(PageIds.InstalledApps)
             )
                 return;
+            InstalledApplication? firstMatch = null;
             void Render()
             {
                 list.Children.Clear();
@@ -109,11 +110,16 @@ internal sealed partial class AppLibraryFeature
                         )
                     )
                     .ToArray();
+                firstMatch = matches.FirstOrDefault();
                 status.Text =
                     matches.Length == 0
                         ? "No hay resultados. También puedes elegir un archivo o acceso."
                         : (matches.Length == 1 ? "1 aplicación" : $"{matches.Length} aplicaciones")
-                            + (matches.Length > 60 ? " · Escribe para acotar la lista" : "");
+                            + (
+                                matches.Length > 60 ? " · Escribe para acotar la lista"
+                                : search.Text.Trim().Length > 0 ? " · Intro fija la primera"
+                                : ""
+                            );
                 var pinnedApps = settings
                     .Apps.GroupBy(a => ShortcutKey(a.Target), StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -189,6 +195,26 @@ internal sealed partial class AppLibraryFeature
                 results.ChangeView(null, 0, null, true);
                 Render();
             };
+            // Enter pins the first match of the current search.
+            search.KeyDown += (_, e) =>
+            {
+                if (e.Key != Windows.System.VirtualKey.Enter)
+                    return;
+                e.Handled = true;
+                if (debounce.IsEnabled)
+                {
+                    debounce.Stop();
+                    Render();
+                }
+                if (firstMatch is not { } first || search.Text.Trim().Length == 0)
+                    return;
+                if (IsPinned(first.Target))
+                    ReportShortcutChange(first.Name + " ya está en el dock.", undoable: false);
+                else if (!PinApplication(first.Name, first.Target))
+                    ReportShortcutChange("Puedes fijar hasta 20 accesos.", undoable: false);
+                feedback.Text = shortcutFeedback;
+                Render();
+            };
             Render();
         }
         catch (Exception e)
@@ -219,6 +245,7 @@ internal sealed partial class AppLibraryFeature
         var shortcut = settings.Apps.FirstOrDefault(a => a.Id == id);
         if (shortcut == null)
             return;
+        RememberShortcutState();
         AppGroups.RemoveShortcut(settings, id);
         shortcutFeedback = "Se ha retirado el acceso a " + shortcut.Name + " del dock.";
         if (
@@ -242,8 +269,10 @@ internal sealed partial class AppLibraryFeature
         var added = new AppShortcut(Guid.NewGuid().ToString("N"), name, target, Folder: folder);
         settings.Apps.Add(added);
         PinnedLayout.EnsureVisible(settings);
-        shortcutFeedback =
-            name + " se ha añadido al dock, en Aplicaciones. Puedes organizarlo en Mis accesos.";
+        ReportShortcutChange(
+            name + " se ha añadido al dock, en Aplicaciones. Puedes organizarlo en Mis accesos.",
+            undoable: false
+        );
         preferences.Save();
         work.RebuildDock();
         bringIntoView("app:" + added.Id);
@@ -361,7 +390,12 @@ internal sealed partial class AppLibraryFeature
             return;
         try
         {
-            var apps = await Task.Run(DesktopWindows.Read);
+            // The dock already keeps the running set while the applications tile is shown;
+            // enumerate the windows only when it is not.
+            var apps = work.IsWidgetActive(WidgetIds.Apps)
+                ? getRunningApps()
+                : await Task.Run(DesktopWindows.Read);
+            string resolved = await ShellWorker.Run(() => ShortcutIdentity.Resolve(app.Target));
             if (
                 work.Closing
                 || request != shortcutRequest
@@ -369,7 +403,7 @@ internal sealed partial class AppLibraryFeature
                 || !panels.IsPageVisible(PageIds.ShortcutEditor)
             )
                 return;
-            available = RunningApps.ForTarget(ShortcutIdentity.Resolve(app.Target), apps);
+            available = RunningApps.ForTarget(resolved, apps);
             windowStatus.Text =
                 available == null
                     ? "Sin ventanas abiertas"
