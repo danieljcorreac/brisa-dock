@@ -127,6 +127,7 @@ internal sealed partial class CalendarFeature(
         var text = Ui.TextBrush(Ui.TextColor);
         var marker = Ui.MeterInk(Ui.MetricAccent);
         var ring = Ui.MeterInk(Ui.MetricAccent);
+        var grayText = Ui.MeterTrack();
         var cells = new DayCell[CalendarGrid.Days];
         Action<DayCell>? choose = null;
         Action<DayCell, KeyRoutedEventArgs>? key = null;
@@ -303,8 +304,14 @@ internal sealed partial class CalendarFeature(
                 cell.Number.FontWeight = isToday
                     ? Microsoft.UI.Text.FontWeights.Bold
                     : Microsoft.UI.Text.FontWeights.Normal;
-                cell.Number.Foreground = selected ? highlightText : text;
-                cell.Content.Opacity = inMonth || selected ? 1 : .42;
+                // Other months are dimmed; high contrast uses the system gray text instead, which
+                // stays legible where reduced opacity would not.
+                bool dimmed = !inMonth && !selected;
+                cell.Number.Foreground =
+                    selected ? highlightText
+                    : dimmed && Ui.HighContrast ? grayText
+                    : text;
+                cell.Content.Opacity = dimmed && !Ui.HighContrast ? .42 : 1;
                 cell.Button.Background = selected ? highlight : transparent;
                 // Today keeps its ring when selected, drawn in the text colour of the fill.
                 cell.Button.BorderBrush =
