@@ -9,6 +9,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - World time names the place as the Windows zone list spells it ("TOKIO", "PARÍS"), falling back to the zone's own city name when the list does not include it.
 - "Buscar o abrir" checks a typed local path after a pause in typing and its hint says "No se encuentra esa carpeta o archivo." before Intro is pressed; network paths are still checked only when opened.
 - "Añadir accesos" opens with its search box focused, also while the application list is still loading, instead of leaving focus on the panel.
+- "Añadir accesos" shows the installed applications when it is the first panel opened after Brisa starts, instead of staying on "Buscando aplicaciones en este equipo…" when the list was already read in the background. "Editar acceso" no longer waits forever on "Buscando ventanas…" for the same reason.
 
 ## [0.19.0] - 2026-11-28
 
