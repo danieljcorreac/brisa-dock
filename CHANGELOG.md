@@ -5,25 +5,24 @@ Changes describe their effect for users and contributors. Tagged versions come f
 ## [Unreleased]
 
 ### Changed
-- Ship the Claude Code quota bridge as a smaller self-contained executable without changing its cache format.
-- Pause tile refreshes while the dock is hidden or the session is locked, without pausing reminders or timers.
-- Refresh the running-app list on Windows events, with a periodic check as a fallback.
-- Update open quota, weather and health panels in place during routine refreshes.
-- Keep task rows in place when tasks are added, completed, archived, filtered or searched, so keyboard focus stays on the same task; returning from the task editor restores the list position and focuses the edited task.
-- Update the media tile and panel from the current session's property and playback events, keeping a 10-second check for new sessions instead of polling every 2 seconds.
-- Read time through an injected clock in Core, Windows access and WinUI features so time-dependent rules can be tested with a fixed clock.
-- Store replaceable weather and quota history caches separately while keeping user settings compatible with rollback.
-- Merge quota history and the weather reading written by an older version after a rollback instead of replacing them with the separate cache file.
-- Record test results and coverage in Windows CI and attach provenance attestations when the release workflow runs.
-- Isolate tile build and refresh failures so a failing widget does not interrupt the other tiles.
+- Shrink the isolated package from about 251 MiB to about 186 MiB (659 to 468 files) by publishing the Claude Code quota bridge as one trimmed self-contained executable of about 13 MiB, without changing its cache format.
+- Do less work while the dock is hidden, the session is locked or the computer is suspended: tile refreshes pause, while reminders and timers keep running. No quota refresh task is queued when no quota tile is active.
+- Keep keyboard focus and list position in the task panel when tasks are added, completed, archived, filtered or searched, and when returning from the task editor. The media tile keeps its artwork in place between updates, and quota, weather and health panels update in place during routine refreshes.
+- Update media from the current session's property and playback events, keeping a 10-second check for new sessions instead of polling every 2 seconds. The sound panel still reads volumes every 2 seconds, only while it is visible.
+- Refresh the running-application list from Windows window events, with a periodic check as a fallback.
+- Preserve quota history and the weather reading after rolling back to an older version and updating again: the two caches are merged instead of the older cache file replacing the newer data.
 - Keep running after a recoverable unhandled UI exception, sharing the existing failure limit with UI actions; when the limit is reached, save pending settings before exiting.
-- Include per-widget refresh timings in local health diagnostics and split deployment checks into independent scenarios.
-- Register dock tiles through a single composition point, with per-widget refresh cadence and in-place updates for the applications tile.
-- Declare widget descriptors in one Core file per domain and bind their factories in one WinUI module per domain, without conditional compilation.
-- Skip the idle quota refresh task when no quota tile is active.
-- Refresh tiles immediately after explicit actions, and move feature state out of the dock window.
-- Coalesce settings writes while preserving the existing file format and synchronous recovery checkpoints.
-- Pin C# formatting and run independent Core scenarios with xUnit through `dotnet test`.
+- Isolate tile build and refresh failures so a failing widget does not interrupt the other tiles.
+- Coalesce settings writes while preserving the existing file format and synchronous recovery checkpoints; keep replaceable weather and quota history in a separate cache file that stays compatible with rollback.
+- Include per-widget refresh timings in local health diagnostics.
+
+### Maintenance
+- Declare widget descriptors in one Core file per domain and bind their factories in one WinUI module per domain behind narrow dock capability interfaces, with one composition point and no conditional compilation. Adding a widget touches a descriptor, a class, one registration line and its text resources.
+- Mark features that must outlive tiles as resident and create all others on first use.
+- Read time through an injected `TimeProvider` in Core, Windows access and WinUI features, so time-dependent rules can be tested with a fixed clock.
+- Report Core failures as codes and typed values, with Spanish text resolved in the UI layer, and take the remaining hard-coded colors from the dock palette tokens. User-visible text and colors are unchanged.
+- Split the large test classes into one case per test grouped by topic, run them with xUnit through `dotnet test`, and pin the shipped widget order. Split deployment checks into independent scenarios.
+- Pin C# formatting, record test results and coverage in Windows CI, and attach provenance attestations when the release workflow runs.
 
 ## [0.17.7] - 2026-11-19
 
