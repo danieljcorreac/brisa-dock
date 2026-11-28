@@ -4,7 +4,8 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
-No additional changes recorded.
+### Changed
+- The notes panel is now a list with an editor instead of a picker and one text box. The list shows each note's title, a one-line preview and when it was last changed, with a prominent "Nueva nota" button, a "Notas / Archivadas" switch and, past eight notes, an accent-insensitive search. Choosing a note opens it in an editor with a back button ("Notas", also Escape) that saves and returns to the list on that note; each row's "…" menu archives it (with "Deshacer") or, in the archived view, restores it or deletes it after a confirmation. With no notes, the panel opens straight in a new note. Saving, the 100-note and 10,000-character limits and the stored format are unchanged.
 
 ## [0.19.2] - 2026-11-28
 
