@@ -332,10 +332,11 @@ internal sealed class SystemMetricsFeature(
             Definition(WidgetIds.Cpu),
             open,
             MetricShape.Ring,
-            (value, caption, progress, graph, ring, bin) =>
+            (value, caption, progress, graph, ring, bin, description) =>
             {
                 ring!.Set(stats.Cpu);
                 SetText(value, ring.Value.ToString(CultureInfo.InvariantCulture));
+                description.Set($"CPU {ring.Value} %");
             }
         );
 
@@ -345,10 +346,19 @@ internal sealed class SystemMetricsFeature(
             Definition(WidgetIds.Ram),
             open,
             MetricShape.Ring,
-            (value, caption, progress, graph, ring, bin) =>
+            (value, caption, progress, graph, ring, bin, description) =>
             {
                 ring!.Set(stats.MemoryPercent);
                 SetText(value, ring.Value.ToString(CultureInfo.InvariantCulture));
+                description.Set(
+                    string.Format(
+                        Ui.Spanish,
+                        "RAM {0} %, {1:0.0} de {2:0.0} GB",
+                        ring.Value,
+                        stats.UsedGb,
+                        stats.TotalGb
+                    )
+                );
             }
         );
 
@@ -358,7 +368,7 @@ internal sealed class SystemMetricsFeature(
             Definition(WidgetIds.Battery),
             open,
             MetricShape.Battery,
-            (value, caption, progress, graph, ring, bin) =>
+            (value, caption, progress, graph, ring, bin, description) =>
             {
                 value.Text = stats.Battery is byte b ? $"{b}%" : "—";
                 caption.Text =
@@ -381,7 +391,7 @@ internal sealed class SystemMetricsFeature(
             Definition(WidgetIds.Storage),
             open,
             MetricShape.Storage,
-            (value, caption, progress, graph, ring, bin) =>
+            (value, caption, progress, graph, ring, bin, description) =>
             {
                 var drive = ReadStorage();
                 value.Text =
@@ -406,7 +416,7 @@ internal sealed class SystemMetricsFeature(
             Definition(WidgetIds.Network),
             open,
             MetricShape.Network,
-            (value, caption, progress, graph, ring, bin) =>
+            (value, caption, progress, graph, ring, bin, description) =>
             {
                 value.Text = "↓ " + ByteFormat.Rate(localMetrics.Download, Ui.Spanish);
                 value.FontSize = 12;
@@ -434,7 +444,7 @@ internal sealed class SystemMetricsFeature(
             Definition(WidgetIds.RecycleBin),
             open,
             MetricShape.RecycleBin,
-            (value, caption, progress, graph, ring, bin) =>
+            (value, caption, progress, graph, ring, bin, description) =>
             {
                 caption.Text = bin.HasValue ? bin.Value.ToString("N0", Ui.Spanish) : "PAPELERA";
             }

@@ -549,7 +549,7 @@ internal sealed class SessionFeature(
             Definition(WidgetIds.Timer),
             open,
             MetricShape.Plain,
-            (value, caption, _, _, _, _) =>
+            (value, caption, _, _, _, _, _) =>
             {
                 value.Text = timerFinished
                     ? "Listo ✓"
@@ -564,7 +564,7 @@ internal sealed class SessionFeature(
             Definition(WidgetIds.Stopwatch),
             open,
             MetricShape.Plain,
-            (value, caption, _, _, _, _) =>
+            (value, caption, _, _, _, _, _) =>
             {
                 value.Text = DurationText(chronometer.Elapsed);
                 caption.Text = chronometer.IsRunning ? "CRONOMETRANDO" : "CRONÓMETRO";
@@ -577,7 +577,7 @@ internal sealed class SessionFeature(
             Definition(WidgetIds.Focus),
             open,
             MetricShape.CaptionSpacing,
-            (value, caption, _, _, _, _) =>
+            (value, caption, _, _, _, _, _) =>
             {
                 value.Text = FormatFocus();
                 caption.Text = focusSession.Phase == FocusPhase.Work ? "FOCO" : "DESCANSO";

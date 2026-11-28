@@ -306,6 +306,7 @@ public sealed partial class MainWindow : Window
         Ui.Light = Ui.HighContrast ? ContrastColors.Light : settings.Theme == Theme.Light;
         Ui.Midnight = settings.Theme == Theme.Midnight;
         Ui.TintStrength = settings.TintStrength;
+        Ui.HoverNames = settings.HoverNames;
         Ui.RefreshContrast();
         if (Ui.ReducedMotion)
             StopEditorTransitions();
@@ -385,6 +386,7 @@ public sealed partial class MainWindow : Window
         pinnedTargets.Clear();
         appMotionTargets.Clear();
         row.Children.Clear();
+        Ui.HoverNames = settings.HoverNames;
         widgets.BeginRebuild();
         appIndicators.Clear();
         editTargets.Clear();
@@ -575,7 +577,7 @@ public sealed partial class MainWindow : Window
         button.Background = Ui.Brush(width > 50 ? Ui.TileSurface : DockColors.Transparent);
         button.BorderThickness = new Thickness(0);
         button.CornerRadius = new(14);
-        if (!settings.HoverNames)
+        if (!Ui.HoverNames)
             ToolTipService.SetToolTip(button, null);
         var transform = new CompositeTransform();
         button.RenderTransform = transform;

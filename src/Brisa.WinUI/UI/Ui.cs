@@ -105,6 +105,9 @@ internal static partial class Ui
     public static string BaseColor => HighContrast ? ContrastColors.Background : Palette.Background;
     public static bool ReducedMotion { get; set; }
 
+    /// <summary>Whether dock tiles show tooltips (the "Nombres al pasar el puntero" setting).</summary>
+    public static bool HoverNames { get; set; } = true;
+
     public static Color Color(string hex)
     {
         hex = hex.TrimStart('#');

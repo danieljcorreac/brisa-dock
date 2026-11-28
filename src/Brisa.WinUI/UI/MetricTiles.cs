@@ -41,7 +41,15 @@ internal static class MetricTiles
         WidgetDefinition d,
         Action action,
         MetricShape shape,
-        Action<TextBlock, TextBlock, QuotaMeter?, Polyline?, MeterRing?, long?>? update
+        Action<
+            TextBlock,
+            TextBlock,
+            QuotaMeter?,
+            Polyline?,
+            MeterRing?,
+            long?,
+            TileDescription
+        >? update
     )
     {
         var content = new CaptionedTile(
@@ -91,11 +99,14 @@ internal static class MetricTiles
             progress = content.AddProgress(d.Width - 26, Ui.Accent);
         var bin = shape == MetricShape.RecycleBin ? DesktopUtilities.RecycleBin()?.Items : null;
         var tile = tiles.Tile(content.Body, d.Name, action, d.Width);
+        var description = new TileDescription(tile);
         if (shape == MetricShape.Ring)
             tile.Padding = new Thickness(3);
         return (
             tile,
-            update == null ? null : () => update(value, caption, progress, graph, ring, bin)
+            update == null
+                ? null
+                : () => update(value, caption, progress, graph, ring, bin, description)
         );
     }
 }
