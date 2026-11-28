@@ -8,8 +8,11 @@ public partial class App : Application
 {
     MainWindow? window;
     Mutex? singleton;
+
+    // One budget for UI actions and the global handler, so a failure is counted once.
     readonly UiFailureBudget uiFailures = new(TimeProvider.System);
     bool exiting;
+    FailureProbe? failureProbe;
 
     internal void RunUiAction(Action action)
     {
@@ -42,8 +45,12 @@ public partial class App : Application
     void HandleUiActionFailure(Exception error)
     {
         BackgroundDiagnostics.Record("ui-button", error);
-        if (exiting || !uiFailures.Record())
-            return;
+        if (!exiting && uiFailures.Handle(error) == UiFailureResponse.Exit)
+            ExitAfterUiFailures();
+    }
+
+    void ExitAfterUiFailures()
+    {
         exiting = true;
         try
         {
@@ -51,28 +58,45 @@ public partial class App : Application
         }
         finally
         {
+            failureProbe?.Report();
             Exit();
         }
+    }
+
+    void HandleUnhandledException(Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    {
+        try
+        {
+            DiagnosticFiles.Append(
+                "brisa-error.log",
+                DateTime.Now + " " + e.Exception + Environment.NewLine
+            );
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // A failed log write must not mask the original unhandled exception.
+            System.Diagnostics.Debug.WriteLine(error.GetType().FullName);
+        }
+        if (e.Exception is not { } failure)
+            return;
+        failureProbe?.CountUnhandled(failure);
+        // Corrupting failures stay unhandled and end the process, as before.
+        var response = exiting
+            ? UiFailureBudget.IsRecoverable(failure)
+                ? UiFailureResponse.Continue
+                : UiFailureResponse.Terminate
+            : uiFailures.Handle(failure);
+        if (response == UiFailureResponse.Terminate)
+            return;
+        e.Handled = true;
+        if (response == UiFailureResponse.Exit)
+            ExitAfterUiFailures();
     }
 
     public App()
     {
         InitializeComponent();
-        UnhandledException += (_, e) =>
-        {
-            try
-            {
-                DiagnosticFiles.Append(
-                    "brisa-error.log",
-                    DateTime.Now + " " + e.Exception + Environment.NewLine
-                );
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                // A failed log write must not mask the original unhandled exception.
-                System.Diagnostics.Debug.WriteLine(error.GetType().FullName);
-            }
-        };
+        UnhandledException += (_, e) => HandleUnhandledException(e);
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -83,8 +107,9 @@ public partial class App : Application
         if (options.CheckVisual)
         {
             string dataDirectory = Path.Combine(AppContext.BaseDirectory, "qa-data");
-            bool failureProbe = options.ReviewFixtures && options.Has("--check-ui-failure-budget");
-            if (failureProbe)
+            bool runFailureProbe =
+                options.ReviewFixtures && options.Has("--check-ui-failure-budget");
+            if (runFailureProbe)
                 dataDirectory = Path.Combine(
                     dataDirectory,
                     "failure-probe",
@@ -93,10 +118,11 @@ public partial class App : Application
             window = new MainWindow(dataDirectory);
             window.Title = "Brisa · Prueba visual";
             window.Activate();
-            if (failureProbe)
+            if (runFailureProbe)
             {
-                var probe = window;
-                probe.DispatcherQueue.TryEnqueue(() => RunFailureProbe(probe, dataDirectory));
+                var probe = new FailureProbe(this, window, dataDirectory);
+                failureProbe = probe;
+                window.DispatcherQueue.TryEnqueue(probe.Start);
             }
             return;
         }
@@ -111,28 +137,78 @@ public partial class App : Application
         window.Activate();
     }
 
-    void RunFailureProbe(MainWindow probe, string directory)
+    // Injects two failures through RunUiAction and two that reach the global handler from a
+    // timer tick. The fourth failure must exhaust the shared budget and flush the queued note.
+    sealed class FailureProbe(App app, MainWindow window, string directory)
     {
-        probe.QueueFailureProbeSettings();
-        for (int attempt = 0; attempt < 4; attempt++)
+        const int ActionFailures = 2;
+        const int MaxAttempts = 8;
+        const string UnhandledMessage = "Fixture unhandled failure.";
+        int attempts;
+        int unhandled;
+        bool reported;
+
+        public void Start()
         {
-            RunUiAction(() => throw new InvalidOperationException("Fixture action failure."));
-            if (exiting)
+            window.QueueFailureProbeSettings();
+            for (int i = 0; i < ActionFailures && !app.exiting; i++)
             {
-                var saved = new SettingsStore(directory).Load();
-                DiagnosticFiles.Append(
-                    "brisa-ui-failure-check.jsonl",
-                    System.Text.Json.JsonSerializer.Serialize(
-                        new
-                        {
-                            Attempts = attempt + 1,
-                            Persisted = saved.Note == MainWindow.FailureProbeNote,
-                        }
-                    ) + Environment.NewLine
+                attempts++;
+                app.RunUiAction(() =>
+                    throw new InvalidOperationException("Fixture action failure.")
                 );
-                return;
             }
+            ScheduleUnhandledFailure();
         }
-        Exit();
+
+        // A timer that throws from Tick does not tick again, so each injection uses its own.
+        void ScheduleUnhandledFailure()
+        {
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                if (app.exiting)
+                    return;
+                if (attempts >= MaxAttempts)
+                {
+                    // The global handler did not exit in time; report and stop the fixture.
+                    Report();
+                    app.Exit();
+                    return;
+                }
+                attempts++;
+                ScheduleUnhandledFailure();
+                throw new InvalidOperationException(UnhandledMessage);
+            };
+            timer.Start();
+        }
+
+        // The exception may cross the WinRT boundary as a new object, so match its message.
+        public void CountUnhandled(Exception failure)
+        {
+            if (failure.Message.Contains(UnhandledMessage, StringComparison.Ordinal))
+                unhandled++;
+        }
+
+        public void Report()
+        {
+            if (reported)
+                return;
+            reported = true;
+            var saved = new SettingsStore(directory).Load();
+            DiagnosticFiles.Append(
+                "brisa-ui-failure-check.jsonl",
+                System.Text.Json.JsonSerializer.Serialize(
+                    new
+                    {
+                        Attempts = attempts,
+                        Persisted = saved.Note == MainWindow.FailureProbeNote,
+                        Unhandled = unhandled,
+                        Exited = app.exiting,
+                    }
+                ) + Environment.NewLine
+            );
+        }
     }
 }

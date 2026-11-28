@@ -27,6 +27,40 @@ public sealed class UiFailureBudgetTests
         Assert.False(budget.Record());
     }
 
+    [Fact]
+    public void The_fourth_distinct_failure_asks_to_exit()
+    {
+        var budget = new UiFailureBudget(new TestClock());
+        for (int i = 0; i < 3; i++)
+            Assert.Equal(
+                UiFailureResponse.Continue,
+                budget.Handle(new InvalidOperationException())
+            );
+        Assert.Equal(UiFailureResponse.Exit, budget.Handle(new InvalidOperationException()));
+    }
+
+    [Fact]
+    public void A_failure_seen_by_the_action_wrapper_and_the_global_handler_counts_once()
+    {
+        var budget = new UiFailureBudget(new TestClock());
+        var shared = new InvalidOperationException();
+        budget.Handle(shared);
+        budget.Handle(shared);
+        budget.Handle(new InvalidOperationException());
+        Assert.Equal(UiFailureResponse.Continue, budget.Handle(new InvalidOperationException()));
+    }
+
+    [Theory]
+    [InlineData(typeof(OutOfMemoryException))]
+    [InlineData(typeof(StackOverflowException))]
+    [InlineData(typeof(AccessViolationException))]
+    public void Corrupting_failures_are_never_continued(Type type)
+    {
+        var budget = new UiFailureBudget(new TestClock());
+        var error = (Exception)Activator.CreateInstance(type)!;
+        Assert.Equal(UiFailureResponse.Terminate, budget.Handle(error));
+    }
+
     sealed class TestClock : TimeProvider
     {
         public long Timestamp { get; set; }

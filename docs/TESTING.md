@@ -43,7 +43,7 @@ Endurance samples and exported health JSON include `WidgetTicks`: each active wi
 
 The application writes error, background, window and endurance diagnostics to `data/logs` (or `qa-data/logs` in review mode). Append-only logs rotate at 256 KiB; the window diagnostic is a single replaced snapshot.
 
-Run the isolated build with `--check-visual --review-fixtures --check-ui-failure-budget` to exercise the UI action failure limit without touching normal settings. The process should exit after the fourth injected failure and report `{"Attempts":4,"Persisted":true}` in `qa-data/logs/brisa-ui-failure-check.jsonl`.
+Run the isolated build with `--check-visual --review-fixtures --check-ui-failure-budget` to exercise the shared UI failure limit without touching normal settings. The fixture injects two failures through the UI action wrapper and two from a timer tick that reach the global unhandled-exception handler. The process should exit after the fourth failure, flush the queued settings and report `{"Attempts":4,"Persisted":true,"Unhandled":2,"Exited":true}` in `qa-data/logs/brisa-ui-failure-check.jsonl`; the two timer failures are also written to `brisa-error.log`.
 
 Run the isolated build with `--check-visual --review-fixtures --check-window-events` to check delivery of native show, hide, title-change, and destruction events for a fixture window. The result is `qa-data/logs/brisa-window-event-check.jsonl`. This probe does not switch the foreground application.
 

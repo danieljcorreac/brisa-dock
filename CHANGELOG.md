@@ -13,6 +13,7 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - Merge quota history and the weather reading written by an older version after a rollback instead of replacing them with the separate cache file.
 - Record test results and coverage in Windows CI and attach provenance attestations when the release workflow runs.
 - Isolate tile build and refresh failures so a failing widget does not interrupt the other tiles.
+- Keep running after a recoverable unhandled UI exception, sharing the existing failure limit with UI actions; when the limit is reached, save pending settings before exiting.
 - Include per-widget refresh timings in local health diagnostics and split deployment checks into independent scenarios.
 - Register dock tiles through a single composition point, with per-widget refresh cadence and in-place updates for the applications tile.
 - Declare widget descriptors in one Core file per domain and bind their factories in one WinUI module per domain, without conditional compilation.
