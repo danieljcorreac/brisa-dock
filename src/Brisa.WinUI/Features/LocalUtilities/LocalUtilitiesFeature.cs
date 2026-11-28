@@ -15,13 +15,24 @@ internal sealed class LocalUtilitiesFeature(
     IDockSettings preferences,
     IDockPanels panels,
     IDockWindow windowServices,
+    IDockWork work,
     TimeProvider timeSource
 )
 {
     DockSettings settings => preferences.Settings;
 
+    static void SetText(TextBlock block, string text)
+    {
+        if (block.Text != text)
+            block.Text = text;
+    }
+
     public void ShowProgress(string id)
     {
+        var period =
+            id == WidgetIds.DayProgress ? ProgressPeriod.Day
+            : id == WidgetIds.MonthProgress ? ProgressPeriod.Month
+            : ProgressPeriod.Year;
         var body = Ui.Stack(16);
         var content = Ui.Stack(10);
         var value = Ui.Text("", 48, bold: true);
@@ -29,6 +40,9 @@ internal sealed class LocalUtilitiesFeature(
         content.Children.Add(value);
         var meter = new QuotaMeter(0, 7, Ui.MetricAccent);
         content.Children.Add(meter);
+        var left = Ui.Text("", 14);
+        left.TextAlignment = TextAlignment.Center;
+        content.Children.Add(left);
         var detail = Ui.Text("", 12, Ui.MutedColor);
         detail.TextAlignment = TextAlignment.Center;
         content.Children.Add(detail);
@@ -43,66 +57,73 @@ internal sealed class LocalUtilitiesFeature(
         void Update()
         {
             var now = timeSource.GetLocalNow().DateTime;
-            double percent =
-                id == WidgetIds.DayProgress ? CalendarProgress.Day(now)
-                : id == WidgetIds.MonthProgress ? CalendarProgress.Month(now)
-                : CalendarProgress.Year(now);
-            value.Text = $"{percent:0.00}%";
+            double percent = Math.Clamp(CalendarProgress.Percent(period, now), 0, 100);
+            SetText(value, percent.ToString("0.00", Ui.Spanish) + " %");
             // A per-second reading: show it without motion.
             meter.Set(percent, Ui.MetricAccent, animate: false);
-            detail.Text =
-                id == WidgetIds.DayProgress ? now.ToString("dddd d MMMM · HH:mm", Ui.Spanish)
-                : id == WidgetIds.MonthProgress
-                    ? $"Día {now.Day} de {DateTime.DaysInMonth(now.Year, now.Month)} · {now:MMMM yyyy}"
-                : $"Día {now.DayOfYear} de {(DateTime.IsLeapYear(now.Year) ? 366 : 365)} · {now.Year}";
+            SetText(
+                left,
+                "Faltan " + SimpleWidget.RemainingText(CalendarProgress.Remaining(period, now))
+            );
+            SetText(
+                detail,
+                period switch
+                {
+                    ProgressPeriod.Day => now.ToString("dddd d 'de' MMMM · HH:mm", Ui.Spanish),
+                    ProgressPeriod.Month =>
+                        $"Día {now.Day} de {DateTime.DaysInMonth(now.Year, now.Month)} · {now.ToString("MMMM yyyy", Ui.Spanish)}",
+                    _ =>
+                        $"Día {now.DayOfYear} de {(DateTime.IsLeapYear(now.Year) ? 366 : 365)} · {now.Year}",
+                }
+            );
         }
         Update();
         panels.ShowPage(
             id,
-            id == WidgetIds.DayProgress ? "Tu día"
-                : id == WidgetIds.MonthProgress ? "Tu mes"
-                : "Tu año",
+            period switch
+            {
+                ProgressPeriod.Day => "Tu día",
+                ProgressPeriod.Month => "Tu mes",
+                _ => "Tu año",
+            },
             "PROGRESO · EN DIRECTO",
             body
         );
         panels.SetLivePanelUpdate(Update);
     }
 
-    public DateTimeOffset WorldNow()
+    // The chosen zone is looked up once per id; a zone missing on this system stays missing
+    // (shown as "Zona no disponible") instead of silently reading UTC.
+    (string Id, TimeZoneInfo? Zone)? worldZone;
+
+    TimeZoneInfo? WorldZone()
     {
-        try
-        {
-            return TimeZoneInfo.ConvertTime(
-                timeSource.GetLocalNow(),
-                TimeZoneInfo.FindSystemTimeZoneById(settings.WorldTimeZone)
-            );
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return timeSource.GetUtcNow();
-        }
+        string id = settings.WorldTimeZone;
+        if (worldZone is { } cached && cached.Id == id)
+            return cached.Zone;
+        TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone);
+        worldZone = (id, zone);
+        return zone;
     }
 
-    string TimeZoneLabel()
+    /// <summary>The time at the chosen place for <paramref name="now"/>, and its zone if known.</summary>
+    public (DateTimeOffset Time, TimeZoneInfo? Zone) WorldNow(DateTimeOffset now)
     {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById(settings.WorldTimeZone).StandardName;
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return "UTC";
-        }
+        var zone = WorldZone();
+        return (zone == null ? now.ToUniversalTime() : TimeZoneInfo.ConvertTime(now, zone), zone);
     }
 
     public void ShowWorldTime()
     {
         var body = Ui.Stack(12);
-        var clock = Ui.Stack(8);
+        var clock = Ui.Stack(6);
+        var place = Ui.Text("", 14, Ui.MutedColor, true);
+        place.TextAlignment = TextAlignment.Center;
         var time = Ui.Text("", 46, bold: true);
         time.TextAlignment = TextAlignment.Center;
         var date = Ui.Text("", 14, Ui.MutedColor);
         date.TextAlignment = TextAlignment.Center;
+        clock.Children.Add(place);
         clock.Children.Add(time);
         clock.Children.Add(date);
         body.Children.Add(Ui.Card(clock));
@@ -110,36 +131,135 @@ internal sealed class LocalUtilitiesFeature(
         body.Children.Add(offset);
         void Update()
         {
-            var world = WorldNow();
-            time.Text = ClockFormat.Time(world, settings.Clock12Hour, settings.ClockSeconds);
-            date.Text = world.ToString("dddd d MMMM", Ui.Spanish);
-            var difference = world.Offset - timeSource.GetLocalNow().Offset;
-            offset.Text =
-                $"UTC{(world.Offset < TimeSpan.Zero ? "−" : "+")}{world.Offset.Duration():hh\\:mm} · {(difference.TotalHours >= 0 ? "+" : "")}{difference.TotalHours:0.##} h respecto a tu hora";
+            var local = timeSource.GetLocalNow();
+            var (world, zone) = WorldNow(local);
+            if (zone == null)
+            {
+                SetText(place, "ZONA NO DISPONIBLE");
+                SetText(time, "—");
+                SetText(date, "Esta zona horaria no existe en este equipo. Elige otra.");
+                SetText(offset, "");
+                return;
+            }
+            SetText(place, SimpleWidget.PlaceName(zone).ToUpper(Ui.Spanish));
+            SetText(time, ClockFormat.Time(world, settings.Clock12Hour, settings.ClockSeconds));
+            int days = WorldClock.DayOffset(world, local);
+            string text = world.ToString("dddd d 'de' MMMM", Ui.Spanish);
+            SetText(
+                date,
+                char.ToUpper(text[0], Ui.Spanish)
+                    + text[1..]
+                    + days switch
+                    {
+                        1 => " · mañana",
+                        -1 => " · ayer",
+                        _ => "",
+                    }
+            );
+            SetText(
+                offset,
+                WorldClock.OffsetLabel(world.Offset)
+                    + " · "
+                    + SimpleWidget.Difference(world.Offset - local.Offset)
+            );
         }
         Update();
+
+        // Zone picker: shortcuts, a search box and the matching zones.
         var zones = TimeZoneInfo.GetSystemTimeZones();
-        var select = new ComboBox
+        var list = new ListView
         {
-            Header = "Zona horaria",
-            ItemsSource = zones,
+            SelectionMode = ListViewSelectionMode.Single,
+            MaxHeight = 260,
             DisplayMemberPath = "DisplayName",
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            MaxDropDownHeight = 280,
         };
-        select.SelectedItem = zones.FirstOrDefault(t => t.Id == settings.WorldTimeZone);
-        select.SelectionChanged += (_, _) =>
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(list, "Zonas horarias");
+        var search = new TextBox { PlaceholderText = "Buscar ciudad o zona", MaxLength = 60 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(search, "Buscar zona horaria");
+        bool filling = false;
+        void Fill()
         {
-            if (select.SelectedItem is TimeZoneInfo zone)
+            string query = search.Text.Trim();
+            var matches = zones
+                .Where(zone =>
+                    query.Length == 0
+                    || zone.DisplayName.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                    || zone.Id.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || SimpleWidget
+                        .PlaceName(zone)
+                        .Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                )
+                .ToList();
+            filling = true;
+            try
             {
-                settings.WorldTimeZone = zone.Id;
-                preferences.Save();
-                Update();
+                list.ItemsSource = matches;
+                list.SelectedItem = matches.FirstOrDefault(z => z.Id == settings.WorldTimeZone);
             }
+            finally
+            {
+                filling = false;
+            }
+        }
+        void Choose(string id)
+        {
+            if (settings.WorldTimeZone == id)
+                return;
+            settings.WorldTimeZone = id;
+            preferences.Save();
+            Update();
+            work.RefreshWidget(WidgetIds.WorldTime);
+            filling = true;
+            try
+            {
+                list.SelectedItem = (list.ItemsSource as List<TimeZoneInfo>)?.FirstOrDefault(z =>
+                    z.Id == id
+                );
+            }
+            finally
+            {
+                filling = false;
+            }
+        }
+        list.SelectionChanged += (_, _) =>
+        {
+            if (!filling && list.SelectedItem is TimeZoneInfo zone)
+                Choose(zone.Id);
         };
-        body.Children.Add(select);
-        panels.ShowPage(PageIds.WorldTime, "En otra parte", "HORA MUNDIAL · EN DIRECTO", body);
-        panels.SetLivePanelUpdate(Update);
+        search.TextChanged += (_, _) => Fill();
+        var shortcuts = new Grid { ColumnSpacing = 8 };
+        shortcuts.ColumnDefinitions.Add(new());
+        shortcuts.ColumnDefinitions.Add(new());
+        shortcuts.Children.Add(
+            Ui.Button("Mi zona horaria", "Usar mi zona horaria", () =>
+                Choose(timeSource.LocalTimeZone.Id)
+            )
+        );
+        var utc = Ui.Button("UTC", "Usar UTC", () => Choose(TimeZoneInfo.Utc.Id));
+        Grid.SetColumn(utc, 1);
+        shortcuts.Children.Add(utc);
+        body.Children.Add(Ui.Text("ZONA HORARIA", 11, Ui.MutedColor, true));
+        body.Children.Add(shortcuts);
+        body.Children.Add(search);
+        body.Children.Add(list);
+        Fill();
+        var page = new LiveDockPage(
+            PageIds.WorldTime,
+            "En otra parte",
+            "HORA MUNDIAL · EN DIRECTO",
+            body,
+            Update,
+            InitialFocus: search
+        );
+        // Searching shortens or lengthens the zone list; the panel height follows it.
+        LivePageLayout.FollowHeight(panels, page, body);
+        panels.ShowLivePage(page);
+        // Bring the chosen zone into view once the list is laid out.
+        list.Loaded += (_, _) =>
+        {
+            if (list.SelectedItem != null)
+                list.ScrollIntoView(list.SelectedItem);
+        };
     }
 
     public void ShowSearch()

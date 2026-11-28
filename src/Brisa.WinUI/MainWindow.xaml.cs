@@ -40,7 +40,7 @@ public sealed partial class MainWindow : Window
     readonly CalendarFeature calendarFeature;
     readonly UsageService usageFeature;
     LocalUtilitiesFeature? utilities;
-    LocalUtilitiesFeature localUtilities => utilities ??= new(this, this, this, clock);
+    LocalUtilitiesFeature localUtilities => utilities ??= new(this, this, this, this, clock);
     AppLibraryFeature? library;
     AppLibraryFeature appLibrary =>
         library ??= new(
