@@ -1,5 +1,6 @@
 using System.Net;
 using Brisa.Core;
+using Brisa.WinUI;
 using Xunit;
 using static Brisa.Tests.ReleaseTestFixture;
 
@@ -243,7 +244,8 @@ public sealed class DeploymentTests
         catch (IOException error)
         {
             Assert.True(
-                !error.Message.Contains("CLI", StringComparison.Ordinal),
+                Failure.CodeOf(error) == FailureCode.UpdateNotPublished
+                    && !FailureText.Describe(error).Contains("CLI", StringComparison.Ordinal),
                 "An unavailable public release never asks for CLI authentication"
             );
         }
@@ -272,7 +274,10 @@ public sealed class DeploymentTests
         catch (IOException error)
         {
             Assert.True(
-                error.Message.Contains("temporalmente", StringComparison.Ordinal),
+                Failure.CodeOf(error) == FailureCode.UpdateRateLimited
+                    && FailureText
+                        .Describe(error)
+                        .Contains("temporalmente", StringComparison.Ordinal),
                 "Public API rate limits produce a retry-later message instead of an authentication flow"
             );
         }

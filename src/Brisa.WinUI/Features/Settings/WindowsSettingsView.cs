@@ -259,7 +259,7 @@ public sealed partial class MainWindow
                 startupChanging = false;
                 ShowMessage(
                     "Inicio de Windows",
-                    "No se pudo cambiar el inicio autom\u00e1tico: " + e.Message
+                    "No se pudo cambiar el inicio autom\u00e1tico: " + FailureText.Describe(e)
                 );
             }
         };

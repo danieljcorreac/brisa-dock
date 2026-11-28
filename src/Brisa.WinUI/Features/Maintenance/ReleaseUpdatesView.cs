@@ -124,7 +124,9 @@ public sealed partial class MainWindow
                         )
                     {
                         if (!closing)
-                            status.Text = "No se pudo preparar la actualización. " + error.Message;
+                            status.Text =
+                                "No se pudo preparar la actualización. "
+                                + FailureText.Describe(error);
                     }
                     finally
                     {
@@ -194,7 +196,7 @@ public sealed partial class MainWindow
             )
         {
             if (!closing && status != null)
-                status.Text = "No se pudo buscar una versión. " + error.Message;
+                status.Text = "No se pudo buscar una versión. " + FailureText.Describe(error);
         }
         finally
         {

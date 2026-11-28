@@ -156,7 +156,7 @@ public static class CalendarSchedule
         if (!preserve)
             master.RecurrenceRule = new RecurrencePattern(rule!);
         if (!Supported(calendar))
-            throw new InvalidDataException("La regla de repetición no es compatible.");
+            throw Failure.InvalidData(FailureCode.CalendarRecurrenceUnsupported);
         return item with { RecurrenceIcs = new CalendarSerializer(calendar).SerializeToString() };
     }
 
@@ -220,9 +220,7 @@ public static class CalendarSchedule
                 || string.IsNullOrWhiteSpace(replacement.Title)
             )
         )
-            throw new ArgumentException(
-                "La cita debe conservar el tipo y tener título y duración válidos."
-            );
+            throw Failure.Argument(FailureCode.CalendarEventInvalid);
         calendar = WithoutException(calendar, original);
         calendar.Events.Add(
             new LibEvent
@@ -245,9 +243,7 @@ public static class CalendarSchedule
         string raw = new CalendarSerializer(calendar).SerializeToString()
             ?? throw new InvalidDataException();
         if (raw.Length > 131072)
-            throw new InvalidDataException(
-                "La serie ha alcanzado el límite de cambios individuales."
-            );
+            throw Failure.InvalidData(FailureCode.CalendarSeriesChangeLimit);
         return series with { RecurrenceIcs = raw };
     }
 
@@ -331,7 +327,7 @@ public static class CalendarSchedule
                     {
                         string tz = key[(tzAt + 5)..].Split(';')[0].Trim('"');
                         if (!TimeZoneInfo.TryFindSystemTimeZoneById(tz, out _))
-                            throw new FormatException("Zona horaria no reconocida.");
+                            throw Failure.Format(FailureCode.CalendarTimeZoneUnrecognized);
                         if (TimeZoneInfo.TryConvertWindowsIdToIanaId(tz, out string? mapped))
                             key = key.Replace(tz, mapped, StringComparison.Ordinal);
                     }

@@ -174,7 +174,7 @@ public sealed partial class MainWindow
                                 or ArgumentException
                     )
                 {
-                    status.Text = "No se pudo comprobar ese paquete. " + e.Message;
+                    status.Text = "No se pudo comprobar ese paquete. " + FailureText.Describe(e);
                 }
                 finally
                 {
@@ -357,7 +357,7 @@ public sealed partial class MainWindow
                         or InvalidOperationException
             )
         {
-            status.Text = "No se pudo iniciar el cambio. " + e.Message;
+            status.Text = "No se pudo iniciar el cambio. " + FailureText.Describe(e);
         }
         finally
         {

@@ -59,7 +59,7 @@ internal sealed partial class CalendarFeature
                     }
                     catch (InvalidDataException e)
                     {
-                        panels.ShowMessage("No se pudo importar", e.Message);
+                        panels.ShowMessage("No se pudo importar", FailureText.Describe(e));
                     }
                 },
                 true

@@ -34,7 +34,7 @@ public static partial class ReleaseArchive
     static string Name(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
-            throw new InvalidDataException("El paquete contiene una ruta vacía.");
+            throw Failure.InvalidData(FailureCode.PackagePathEmpty);
         string path = value.Replace('\\', '/');
         var parts = path.Split('/');
         if (
@@ -48,7 +48,7 @@ public static partial class ReleaseArchive
                 || ReservedDevicePattern().IsMatch(p)
             )
         )
-            throw new InvalidDataException("El paquete contiene una ruta no válida.");
+            throw Failure.InvalidData(FailureCode.PackagePathInvalid);
         if (
             parts[0].Equals("data", StringComparison.OrdinalIgnoreCase)
             || parts[0].Equals("recovery", StringComparison.OrdinalIgnoreCase)
@@ -71,9 +71,7 @@ public static partial class ReleaseArchive
                 "claude-usage.json",
             }.Contains(parts[^1], StringComparer.OrdinalIgnoreCase)
         )
-            throw new InvalidDataException(
-                "El paquete contiene datos o archivos no distribuibles."
-            );
+            throw Failure.InvalidData(FailureCode.PackageForbiddenFiles);
         return path;
     }
 
@@ -85,7 +83,7 @@ public static partial class ReleaseArchive
             foreach (var item in value.EnumerateObject())
             {
                 if (!names.Add(item.Name))
-                    throw new InvalidDataException("El manifiesto contiene campos repetidos.");
+                    throw Failure.InvalidData(FailureCode.ManifestDuplicateFields);
                 UniqueJson(item.Value);
             }
         }
@@ -105,11 +103,11 @@ public static partial class ReleaseArchive
         {
             total += read;
             if (total > entry.Length || total > MaxEntryBytes)
-                throw new InvalidDataException("Un archivo supera el tamaño declarado.");
+                throw Failure.InvalidData(FailureCode.PackageFileTooLarge);
             hash.AppendData(buffer, 0, read);
         }
         if (total != entry.Length)
-            throw new InvalidDataException("El paquete está incompleto.");
+            throw Failure.InvalidData(FailureCode.PackageIncomplete);
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 
@@ -117,7 +115,7 @@ public static partial class ReleaseArchive
     {
         using var archive = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
         if (archive.Entries.Count is 0 or > 5001)
-            throw new InvalidDataException("El paquete contiene demasiados archivos o está vacío.");
+            throw Failure.InvalidData(FailureCode.PackageFileCount);
         var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
         long expanded = 0;
         foreach (var entry in archive.Entries)
@@ -126,7 +124,7 @@ public static partial class ReleaseArchive
                 ((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000
                 || (entry.ExternalAttributes & 0x400) != 0
             )
-                throw new InvalidDataException("El paquete contiene enlaces.");
+                throw Failure.InvalidData(FailureCode.PackageLinks);
             string name = Name(entry.FullName);
             expanded += entry.Length;
             if (
@@ -134,13 +132,13 @@ public static partial class ReleaseArchive
                 || expanded > MaxExpandedBytes
                 || !entries.TryAdd(name, entry)
             )
-                throw new InvalidDataException("El paquete supera sus límites o repite rutas.");
+                throw Failure.InvalidData(FailureCode.PackageLimits);
         }
         if (
             !entries.TryGetValue("brisa-package.json", out var metadata)
             || metadata.Length > 4194304
         )
-            throw new InvalidDataException("No se encontró un manifiesto válido.");
+            throw Failure.InvalidData(FailureCode.ManifestMissing);
         using var manifestStream = metadata.Open();
         using var manifestBytes = new MemoryStream();
         byte[] metadataBuffer = new byte[81920];
@@ -151,15 +149,15 @@ public static partial class ReleaseArchive
                 manifestBytes.Length + metadataRead > metadata.Length
                 || manifestBytes.Length + metadataRead > 4194304
             )
-                throw new InvalidDataException("El manifiesto supera su tamaño declarado.");
+                throw Failure.InvalidData(FailureCode.ManifestTooLarge);
             manifestBytes.Write(metadataBuffer, 0, metadataRead);
         }
         if (manifestBytes.Length != metadata.Length)
-            throw new InvalidDataException("El manifiesto está incompleto.");
+            throw Failure.InvalidData(FailureCode.ManifestIncomplete);
         using var document = JsonDocument.Parse(manifestBytes.ToArray());
         UniqueJson(document.RootElement);
         var manifest = document.RootElement.Deserialize<Manifest>(SharedJsonOptions.CaseInsensitive)
-            ?? throw new InvalidDataException("No se reconoce el manifiesto.");
+            ?? throw Failure.InvalidData(FailureCode.ManifestUnrecognized);
         if (
             manifest.Product != "Brisa Dock"
             || manifest.Format != 1
@@ -168,7 +166,7 @@ public static partial class ReleaseArchive
             || manifest.Files is not { Count: > 0 and <= 5000 }
             || manifest.Hashes == null
         )
-            throw new InvalidDataException("El paquete no es compatible.");
+            throw Failure.InvalidData(FailureCode.PackageIncompatible);
         var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string file in manifest.Files)
         {
@@ -182,7 +180,7 @@ public static partial class ReleaseArchive
                 || !ManifestHashPattern().IsMatch(hash)
                 || !Hash(entry).Equals(hash, StringComparison.OrdinalIgnoreCase)
             )
-                throw new InvalidDataException("Los archivos no coinciden con el manifiesto.");
+                throw Failure.InvalidData(FailureCode.PackageFilesMismatch);
         }
         if (
             !expected.Contains("BrisaDock.exe")
@@ -198,15 +196,12 @@ public static partial class ReleaseArchive
     public static ReleaseArchiveInfo Extract(Stream input, string destination)
     {
         if (!input.CanSeek)
-            throw new ArgumentException(
-                "La extracción requiere un flujo reposicionable.",
-                nameof(input)
-            );
+            throw Failure.Argument(FailureCode.ExtractionNeedsSeekableStream, nameof(input));
         input.Position = 0;
         var result = Verify(input);
         string root = Path.GetFullPath(destination);
         if (Directory.Exists(root) || File.Exists(root))
-            throw new IOException("La carpeta de extracción debe ser nueva.");
+            throw Failure.IO(FailureCode.ExtractionFolderNotNew);
         for (
             string? parent = Path.GetDirectoryName(root);
             parent != null;
@@ -216,7 +211,7 @@ public static partial class ReleaseArchive
                 Directory.Exists(parent)
                 && (File.GetAttributes(parent) & FileAttributes.ReparsePoint) != 0
             )
-                throw new IOException("La ruta de extracción contiene un enlace.");
+                throw Failure.IO(FailureCode.ExtractionLink);
         Directory.CreateDirectory(root);
         root = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         input.Position = 0;
@@ -227,7 +222,7 @@ public static partial class ReleaseArchive
                 Path.Combine(root, Name(entry.FullName).Replace('/', Path.DirectorySeparatorChar))
             );
             if (!output.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Ruta fuera de la carpeta temporal.");
+                throw Failure.InvalidData(FailureCode.ExtractionOutsideTemporaryFolder);
             Directory.CreateDirectory(Path.GetDirectoryName(output)!);
             using var target = new FileStream(
                 output,

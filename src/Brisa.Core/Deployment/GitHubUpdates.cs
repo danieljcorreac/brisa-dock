@@ -38,10 +38,7 @@ public sealed partial record GitHubUpdate(
                         or OverflowException
             )
         {
-            throw new InvalidDataException(
-                "La publicación de GitHub no tiene un formato válido.",
-                error
-            );
+            throw Failure.InvalidData(FailureCode.UpdateMetadataInvalid, error);
         }
     }
 
@@ -55,7 +52,7 @@ public sealed partial record GitHubUpdate(
         if (
             !ReleaseTagPattern().IsMatch(tag) || !System.Version.TryParse(tag[1..], out var version)
         )
-            throw new InvalidDataException("La versión publicada no es válida.");
+            throw Failure.InvalidData(FailureCode.UpdateVersionInvalid);
         if (version <= new Version(current.Major, current.Minor, Math.Max(0, current.Build)))
             return null;
         string name = $"Brisa-{tag[1..]}-win-x64.zip";
@@ -64,9 +61,7 @@ public sealed partial record GitHubUpdate(
             .Where(a => a.GetProperty("name").GetString() == name)
             .ToArray();
         if (assets.Length != 1)
-            throw new InvalidDataException(
-                "La versión no tiene un paquete único para Windows x64."
-            );
+            throw Failure.InvalidData(FailureCode.UpdateAssetMissing);
         var asset = assets[0];
         long id = asset.GetProperty("id").GetInt64(),
             size = asset.GetProperty("size").GetInt64();
@@ -77,9 +72,7 @@ public sealed partial record GitHubUpdate(
             || !DigestPattern().IsMatch(digest)
             || asset.GetProperty("state").GetString() != "uploaded"
         )
-            throw new InvalidDataException(
-                "El paquete no tiene un tamaño o una huella verificable."
-            );
+            throw Failure.InvalidData(FailureCode.UpdateAssetUnverifiable);
         string notes = root.TryGetProperty("body", out var body) ? body.GetString() ?? "" : "";
         return new(tag[1..], id, size, digest[7..], notes.Length > 12000 ? notes[..12000] : notes);
     }
@@ -87,19 +80,17 @@ public sealed partial record GitHubUpdate(
     public void Verify(Stream archive)
     {
         if (!archive.CanSeek || archive.Length != Size)
-            throw new InvalidDataException("La descarga está incompleta.");
+            throw Failure.InvalidData(FailureCode.DownloadIncomplete);
         archive.Position = 0;
         if (
             !Convert
                 .ToHexString(SHA256.HashData(archive))
                 .Equals(Sha256, StringComparison.OrdinalIgnoreCase)
         )
-            throw new InvalidDataException("La huella de la descarga no coincide con GitHub.");
+            throw Failure.InvalidData(FailureCode.DownloadDigestMismatch);
         archive.Position = 0;
         if (ReleaseArchive.Verify(archive).Version != Version)
-            throw new InvalidDataException(
-                "La versión del paquete no coincide con la publicación."
-            );
+            throw Failure.InvalidData(FailureCode.UpdateVersionMismatch);
         archive.Position = 0;
     }
 }
@@ -137,9 +128,7 @@ public sealed class GitHubUpdates : IDisposable
         }
         catch (HttpRequestException error) when (error.StatusCode == HttpStatusCode.NotFound)
         {
-            throw new IOException(
-                "No hay una versión pública disponible. Puedes volver a intentarlo más tarde."
-            );
+            throw Failure.IO(FailureCode.UpdateNotPublished);
         }
         return GitHubUpdate.Parse(System.Text.Encoding.UTF8.GetString(output.ToArray()), current);
     }
@@ -233,12 +222,10 @@ public sealed class GitHubUpdates : IDisposable
                 && response.Headers.TryGetValues("X-RateLimit-Remaining", out var remaining)
                 && remaining.Contains("0")
         )
-            throw new IOException(
-                "GitHub ha limitado temporalmente las consultas. Espera un poco antes de volver a intentarlo."
-            );
+            throw Failure.IO(FailureCode.UpdateRateLimited);
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength > maximum)
-            throw new InvalidDataException("La descarga supera su tamaño permitido.");
+            throw Failure.InvalidData(FailureCode.DownloadTooLarge);
         using var input = await response.Content.ReadAsStreamAsync(token);
         await CopyBounded(input, output, maximum, token);
     }
@@ -257,7 +244,7 @@ public sealed class GitHubUpdates : IDisposable
         {
             size += count;
             if (size > maximum)
-                throw new InvalidDataException("La descarga supera su tamaño permitido.");
+                throw Failure.InvalidData(FailureCode.DownloadTooLarge);
             await output.WriteAsync(buffer.AsMemory(0, count), token);
         }
     }

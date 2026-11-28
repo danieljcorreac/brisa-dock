@@ -9,16 +9,10 @@ public static class StartupCommand
             || !executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
             || executable.IndexOfAny(['"', '\r', '\n']) >= 0
         )
-            throw new ArgumentException(
-                "El ejecutable de inicio no es valido.",
-                nameof(executable)
-            );
+            throw Failure.Argument(FailureCode.StartupExecutableInvalid, nameof(executable));
         string command = "\"" + executable + "\"";
         if (command.Length > 260)
-            throw new ArgumentException(
-                "La ruta supera el limite admitido para el inicio de Windows.",
-                nameof(executable)
-            );
+            throw Failure.Argument(FailureCode.StartupPathTooLong, nameof(executable));
         return command;
     }
 }

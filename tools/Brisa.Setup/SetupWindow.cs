@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Brisa.Core;
+using Brisa.WinUI;
 
 namespace Brisa.Setup;
 
@@ -661,7 +662,7 @@ internal sealed class SetupWindow : Form
             SetStatus(
                 installed
                     ? "Brisa está instalada, pero no se pudo abrir automáticamente. Puedes abrirla desde su carpeta."
-                    : e.Message,
+                    : FailureText.Describe(e),
                 true
             );
         }

@@ -11,9 +11,9 @@ public static class TaskEditing
     {
         text = text.Trim();
         if (text.Length is 0 or > 300)
-            throw new ArgumentException("Escribe una tarea de entre 1 y 300 caracteres.");
+            throw Failure.Argument(FailureCode.TaskTextLength);
         if (reminder != item.RemindAt && reminder <= now)
-            throw new ArgumentException("El nuevo recordatorio debe ser futuro.");
+            throw Failure.Argument(FailureCode.TaskReminderNotFuture);
         return item with
         {
             Text = text,

@@ -85,9 +85,9 @@ public static class ICalendar
             parameters.TryGetValue("TZID", out string? tz)
             && !TimeZoneInfo.TryFindSystemTimeZoneById(tz, out zone)
         )
-            throw new FormatException("Zona horaria no compatible.");
+            throw Failure.Format(FailureCode.CalendarTimeZoneUnsupported);
         if (zone.IsInvalidTime(date))
-            throw new FormatException("Hora inexistente.");
+            throw Failure.Format(FailureCode.CalendarTimeNonexistent);
         var offset = zone.IsAmbiguousTime(date)
             ? zone.GetAmbiguousTimeOffsets(date).Max()
             : zone.GetUtcOffset(date);
@@ -97,7 +97,7 @@ public static class ICalendar
     public static CalendarImport Parse(string text)
     {
         if (Encoding.UTF8.GetByteCount(text) > MaxBytes)
-            throw new InvalidDataException("El calendario supera 5 MB.");
+            throw Failure.InvalidData(FailureCode.CalendarTooLarge);
         var unfolded = new List<string>();
         StringBuilder? folded = null;
         foreach (string line in text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
@@ -118,7 +118,7 @@ public static class ICalendar
                 l.TrimStart('\uFEFF').Equals("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase)
             ) || !unfolded.Any(l => l.Equals("END:VCALENDAR", StringComparison.OrdinalIgnoreCase))
         )
-            throw new InvalidDataException("No es un archivo iCalendar completo.");
+            throw Failure.InvalidData(FailureCode.CalendarIncomplete);
         var recurring = CalendarSchedule.ReadSeries(unfolded);
         var result = recurring.Events.ToList();
         var properties = new Dictionary<string, (string Key, string Value)>(
@@ -195,7 +195,7 @@ public static class ICalendar
                         end = new(date, TimeZoneInfo.Local.GetUtcOffset(date));
                     }
                     else
-                        throw new FormatException("El evento necesita fecha final.");
+                        throw Failure.Format(FailureCode.CalendarEndMissing);
                     string title = properties.TryGetValue("SUMMARY", out var summary)
                         ? Unescape(summary.Value).Trim()
                         : "Evento sin título";
@@ -317,7 +317,7 @@ public static class ICalendar
     {
         var events = CalendarEvents.Normalize(incoming);
         if (current.Count + events.Count(e => current.All(c => c.Id != e.Id)) > 1000)
-            throw new InvalidDataException("El calendario superaría el límite de 1000 eventos.");
+            throw Failure.InvalidData(FailureCode.CalendarEventLimit);
         int added = 0,
             updated = 0;
         foreach (var item in events)

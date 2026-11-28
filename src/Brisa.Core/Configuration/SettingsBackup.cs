@@ -24,18 +24,18 @@ public static class SettingsBackup
     public static BackupDocument Read(string json)
     {
         if (Encoding.UTF8.GetByteCount(json) > MaxBytes)
-            throw new InvalidDataException("La copia supera el límite de 5 MB.");
+            throw Failure.InvalidData(FailureCode.BackupTooLarge);
         using var parsed = JsonDocument.Parse(json);
         RejectDuplicates(parsed.RootElement);
         var document = parsed.RootElement.Deserialize<BackupDocument>()
-            ?? throw new InvalidDataException("La copia está vacía.");
+            ?? throw Failure.InvalidData(FailureCode.BackupEmpty);
         if (
             document.Format != "BrisaDock.Backup"
             || document.Version != 1
             || document.Settings == null
             || document.Settings.Version > 2
         )
-            throw new InvalidDataException("No es una copia compatible de Brisa.");
+            throw Failure.InvalidData(FailureCode.BackupIncompatible);
         document.Settings.Normalize();
         return document;
     }
@@ -48,9 +48,7 @@ public static class SettingsBackup
             foreach (var property in element.EnumerateObject())
             {
                 if (!names.Add(property.Name))
-                    throw new InvalidDataException(
-                        "La copia contiene campos repetidos y no se puede interpretar con seguridad."
-                    );
+                    throw Failure.InvalidData(FailureCode.BackupDuplicateFields);
                 RejectDuplicates(property.Value);
             }
         }

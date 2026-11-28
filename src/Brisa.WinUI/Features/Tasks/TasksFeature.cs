@@ -558,7 +558,7 @@ internal sealed class TasksFeature(
                     }
                     catch (ArgumentException e)
                     {
-                        error.Text = e.Message;
+                        error.Text = FailureText.Describe(e);
                     }
                 },
                 true
