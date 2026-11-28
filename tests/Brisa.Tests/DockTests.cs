@@ -530,7 +530,7 @@ public sealed class DockTests
     }
 
     [Fact]
-    public void Restores_windows_preferences_and_reorders_shortcuts()
+    public void Windows_preferences_keep_opt_in_reservation_and_accessibility_defaults()
     {
         var windowsPrefs = System.Text.Json.JsonSerializer.Deserialize<DockSettings>(
             "{\"ReserveSpace\":true,\"FollowSystemAccessibility\":false}"
@@ -542,11 +542,11 @@ public sealed class DockTests
                 && new DockSettings().FollowSystemAccessibility,
             "Windows preferences preserve opt-in space and system accessibility defaults"
         );
-        var hiddenShortcuts = new DockSettings
-        {
-            Widgets = ["claude", "ram"],
-            Apps = [new("saved", "Saved", "calc.exe")],
-        };
+    }
+
+    [Fact]
+    public void Shortcut_drag_preserves_hidden_members_and_rejects_invalid_order()
+    {
         var dragOrder = new DockSettings
         {
             Apps =
@@ -598,6 +598,11 @@ public sealed class DockTests
                     .SequenceEqual(new[] { "app:a", "group:g", "app:c", "app:d" }),
             "Dragging groups and shortcuts back restores the chosen visible order"
         );
+    }
+
+    [Fact]
+    public void System_shortcuts_match_canonical_paths_but_not_unrelated_executables()
+    {
         Assert.True(
             AppTargets.ShortcutKey("calc.exe", "C:\\Windows")
                 == AppTargets.ShortcutKey(
@@ -623,6 +628,16 @@ public sealed class DockTests
                     != AppTargets.ShortcutKey("explorer.exe", "C:\\Windows"),
             "Unrelated executable names never impersonate system quick accesses"
         );
+    }
+
+    [Fact]
+    public void Revealing_pinned_shortcuts_preserves_the_other_widgets()
+    {
+        var hiddenShortcuts = new DockSettings
+        {
+            Widgets = ["claude", "ram"],
+            Apps = [new("saved", "Saved", "calc.exe")],
+        };
         Assert.True(
             PinnedLayout.EnsureVisible(hiddenShortcuts)
                 && hiddenShortcuts.Widgets.SequenceEqual(new[] { "apps", "claude", "ram" }),
@@ -639,6 +654,11 @@ public sealed class DockTests
             !PinnedLayout.EnsureVisible(hiddenShortcuts) && hiddenShortcuts.Widgets[1] == "apps",
             "Already visible shortcuts keep their chosen widget position"
         );
+    }
+
+    [Fact]
+    public void Options_have_cycle_free_navigation_to_preferences()
+    {
         foreach (
             string page in new[]
             {
@@ -677,6 +697,11 @@ public sealed class DockTests
                 "Options have a cycle-free return to preferences: " + page
             );
         }
+    }
+
+    [Fact]
+    public void Roots_and_editors_have_the_expected_back_destinations()
+    {
         Assert.True(
             PanelNavigation.Parent("settings") == null && PanelNavigation.Parent("claude") == null,
             "Root pages do not create misleading back destinations"
@@ -687,22 +712,26 @@ public sealed class DockTests
                 && PanelNavigation.Parent("claude-direct-consent") == "claude",
             "Editors and setup return to their relevant widget"
         );
-        Assert.True(
-            ShortcutDragLayout.Destination(19, 0, 20) == 0
-                && ShortcutDragLayout.Destination(0, 20, 20) == 19,
-            "Long lists insert in both directions at their ends"
-        );
-        Assert.True(
-            ShortcutDragLayout.Destination(7, 7, 20) == 7
-                && ShortcutDragLayout.Destination(7, 8, 20) == 7,
-            "Adjacent insertion slots around the source do not move it"
-        );
-        Assert.True(
-            ShortcutDragLayout.Destination(-1, 0, 20) == -1
-                && ShortcutDragLayout.Destination(0, 0, 0) == -1
-                && ShortcutDragLayout.Destination(0, 21, 20) == -1,
-            "Stale source or invalid slot cannot reorder a list"
-        );
+    }
+
+    [Theory]
+    [InlineData(19, 0, 20, 0)]
+    [InlineData(0, 20, 20, 19)]
+    [InlineData(7, 7, 20, 7)]
+    [InlineData(7, 8, 20, 7)]
+    [InlineData(-1, 0, 20, -1)]
+    [InlineData(0, 0, 0, -1)]
+    [InlineData(0, 21, 20, -1)]
+    public void Shortcut_drag_destination_respects_list_bounds(
+        int source,
+        int insertion,
+        int count,
+        int expected
+    ) => Assert.Equal(expected, ShortcutDragLayout.Destination(source, insertion, count));
+
+    [Fact]
+    public void Shortcut_drag_scroll_is_bounded_and_only_runs_at_viewport_edges()
+    {
         Assert.True(
             ShortcutDragLayout.ScrollStep(-1, 295, 360, 300) == 0
                 && ShortcutDragLayout.ScrollStep(100, 301, 360, 300) == 0,
