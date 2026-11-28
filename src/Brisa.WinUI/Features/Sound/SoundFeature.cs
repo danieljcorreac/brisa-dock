@@ -247,6 +247,9 @@ internal sealed class SoundFeature(
                 }
                 Sessions();
                 var lastPoll = DateTimeOffset.MinValue;
+                // Live page update: it runs only while this panel page is visible, so the
+                // 2-second read never happens with the panel closed. Endpoint volume callbacks
+                // were not adopted: proving their delivery needs a real endpoint volume change.
                 void Update()
                 {
                     if (time.GetLocalNow() - lastPoll < TimeSpan.FromSeconds(2))
