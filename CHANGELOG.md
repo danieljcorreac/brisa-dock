@@ -4,6 +4,10 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
+No additional changes recorded.
+
+## [0.19.1] - 2026-11-28
+
 ### Fixed
 - Widgets can be reordered by touch and pen while organizing the dock, and shortcuts by dragging their handle in the applications page; the dock and the list no longer pan instead. Panning from elsewhere still scrolls them.
 - World time names the place as the Windows zone list spells it ("TOKIO", "PARÍS"), falling back to the zone's own city name when the list does not include it.
