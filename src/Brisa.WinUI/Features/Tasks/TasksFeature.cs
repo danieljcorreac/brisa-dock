@@ -62,6 +62,10 @@ internal sealed class TasksFeature(
 
     public void ShowTasks()
     {
+        // The editor replaces the list page; coming back rebuilds it, so restore the saved
+        // scroll offset and focus the edited task by id.
+        var returning = panels.IsPageVisible(PageIds.TaskEditor) ? editorReturn : null;
+        editorReturn = null;
         var body = Ui.Stack(10);
         int count = settings.Tasks.Count(t => !t.Archived && !t.Done),
             total = settings.Tasks.Count(t => !t.Archived);
@@ -194,16 +198,14 @@ internal sealed class TasksFeature(
         var list = Ui.Stack(8);
         body.Children.Add(list);
         TodoItem[] displayed = [];
-        var rows =
-            new Dictionary<
-                (string? Id, int Occurrence),
-                (TodoItem Item, FrameworkElement Card, CheckBox Check)
-            >();
+        (string? Id, int Occurrence)[] shownKeys = [];
+        var rows = new Dictionary<(string? Id, int Occurrence), TaskRow>();
         TextBlock? empty = null;
         int displayedFilter = -1;
         TodoItem[]? lastRenderedTasks = null;
         int lastFilter = -1;
         string? lastSearch = null;
+        bool updatingChecks = false;
         resetForm = () =>
         {
             input.Text = "";
@@ -216,6 +218,105 @@ internal sealed class TasksFeature(
             search.Text = "";
             filter.SelectedIndex = 0;
         };
+        void FillContent(StackPanel content, TodoItem item)
+        {
+            content.Children.Clear();
+            var label = Ui.Text(item.Text, 13, item.Done ? Ui.MutedColor : Ui.TextColor);
+            label.MaxWidth = 265;
+            content.Children.Add(label);
+            if (item.RemindAt.HasValue)
+                content.Children.Add(
+                    Ui.Text(
+                        item.RemindAt.Value.ToLocalTime().ToString("d MMM HH:mm")
+                            + (item.ReminderSent ? " · aviso enviado" : ""),
+                        10,
+                        Ui.MutedColor
+                    )
+                );
+        }
+        TaskRow CreateRow(TodoItem item)
+        {
+            var content = Ui.Stack(4);
+            FillContent(content, item);
+            var check = new CheckBox
+            {
+                Content = content,
+                IsChecked = item.Done,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+            };
+            check.IsEnabled = !item.Archived;
+            void Update()
+            {
+                if (updatingChecks)
+                    return;
+                int i = settings.Tasks.FindIndex(t => t.Id == item.Id);
+                if (i >= 0)
+                    settings.Tasks[i] = settings.Tasks[i] with { Done = check.IsChecked == true };
+                preferences.Save();
+                work.Refresh();
+            }
+            check.Checked += (_, _) => Update();
+            check.Unchecked += (_, _) => Update();
+            var menu = new MenuFlyout();
+            void Reminder(string label, Func<DateTimeOffset?> at)
+            {
+                var entry = new MenuFlyoutItem { Text = label };
+                entry.Click += (_, _) =>
+                {
+                    int i = settings.Tasks.FindIndex(t => t.Id == item.Id);
+                    if (i >= 0)
+                        settings.Tasks[i] = settings.Tasks[i] with
+                        {
+                            RemindAt = at(),
+                            ReminderSent = false,
+                        };
+                    preferences.Save();
+                    work.Refresh();
+                };
+                menu.Items.Add(entry);
+            }
+            Reminder("Recordar en 15 minutos", () => clock.GetLocalNow().AddMinutes(15));
+            Reminder("Recordar en una hora", () => clock.GetLocalNow().AddHours(1));
+            Reminder("Quitar recordatorio", () => null);
+            check.ContextFlyout = menu;
+            var card = Ui.Stack(6);
+            card.Children.Add(check);
+            Button action = item.Archived
+                ? Ui.Button("Restaurar tarea", "Restaurar " + item.Text, () =>
+                {
+                    int i = settings.Tasks.FindIndex(t => t.Id == item.Id);
+                    if (i >= 0)
+                        settings.Tasks[i] = settings.Tasks[i] with { Archived = false };
+                    preferences.Save();
+                    work.Refresh();
+                })
+                : Ui.Button("Editar tarea y recordatorio", "Editar " + item.Text, () =>
+                    OpenEditor(item.Id)
+                );
+            card.Children.Add(action);
+            return new(item, Ui.Card(card, 10), check, content, action);
+        }
+        void UpdateRow(TaskRow row, TodoItem item)
+        {
+            FillContent(row.Content, item);
+            if (row.Check.IsChecked != item.Done)
+            {
+                updatingChecks = true;
+                try
+                {
+                    row.Check.IsChecked = item.Done;
+                }
+                finally
+                {
+                    updatingChecks = false;
+                }
+            }
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
+                row.Action,
+                (item.Archived ? "Restaurar " : "Editar ") + item.Text
+            );
+            row.Item = item;
+        }
         void RenderTasks()
         {
             taskSearch = search.Text;
@@ -247,9 +348,10 @@ internal sealed class TasksFeature(
             var root = body.XamlRoot;
             var focused =
                 root == null ? null : FocusManager.GetFocusedElement(root) as DependencyObject;
+            (string? Id, int Occurrence)? focusedKey = null;
+            bool focusedAction = false;
             int focusedIndex = -1;
-            CheckBox? restoreFocus = null;
-            foreach (var row in rows.Values)
+            foreach (var (rowKey, row) in rows)
                 for (
                     var element = focused;
                     element != null;
@@ -257,28 +359,51 @@ internal sealed class TasksFeature(
                 )
                     if (ReferenceEquals(element, row.Card))
                     {
-                        focusedIndex = list.Children.IndexOf(row.Card);
-                        restoreFocus = ReferenceEquals(focused, row.Check) ? row.Check : null;
+                        focusedKey = rowKey;
+                        focusedIndex = Array.IndexOf(shownKeys, rowKey);
+                        focusedAction = ReferenceEquals(focused, row.Action);
                         break;
                     }
+            var keys = TaskRows.Keys(visible);
+            // Rows whose content changes beyond text and check state are rebuilt: plan them as
+            // removed and inserted so the reconciliation keeps every other row mounted.
+            var rebuilt = new HashSet<(string? Id, int Occurrence)>();
+            for (int index = 0; index < visible.Length; index++)
+                if (
+                    rows.TryGetValue(keys[index], out var existing)
+                    && !TaskRows.UpdatesInPlace(existing.Item, visible[index])
+                )
+                    rebuilt.Add(keys[index]);
+            var plan = ListReconciliation.Plan(
+                shownKeys.Where(key => !rebuilt.Contains(key)).ToArray(),
+                keys.Where(key => !rebuilt.Contains(key)).ToArray()
+            );
             if (empty != null)
                 list.Children.Remove(empty);
-            var occurrences = new Dictionary<ValueTuple<string?>, int>();
-            var keys = visible
-                .Select(item =>
-                {
-                    var id = ValueTuple.Create(item.Id);
-                    int occurrence = occurrences.GetValueOrDefault(id);
-                    occurrences[id] = occurrence + 1;
-                    return (Id: (string?)item.Id, Occurrence: occurrence);
-                })
-                .ToArray();
-            var remaining = keys.ToHashSet();
-            foreach (var id in rows.Keys.Where(id => !remaining.Contains(id)).ToArray())
+            foreach (var key in plan.Removed.Concat(rebuilt))
             {
-                list.Children.Remove(rows[id].Card);
-                rows.Remove(id);
+                list.Children.Remove(rows[key].Card);
+                rows.Remove(key);
             }
+            var detached = plan.Moved.ToHashSet();
+            foreach (var key in detached)
+                list.Children.Remove(rows[key].Card);
+            for (int index = 0; index < visible.Length; index++)
+            {
+                var key = keys[index];
+                if (rows.TryGetValue(key, out var row))
+                {
+                    if (row.Item != visible[index])
+                        UpdateRow(row, visible[index]);
+                    if (detached.Contains(key))
+                        list.Children.Insert(index, row.Card);
+                    continue;
+                }
+                row = CreateRow(visible[index]);
+                rows[key] = row;
+                list.Children.Insert(index, row.Card);
+            }
+            shownKeys = keys;
             if (visible.Length == 0)
             {
                 empty ??= Ui.Text("", 12, Ui.MutedColor);
@@ -288,124 +413,32 @@ internal sealed class TasksFeature(
                         : "No hay tareas que coincidan con este filtro.";
                 list.Children.Add(empty);
             }
-            for (int index = 0; index < visible.Length; index++)
-            {
-                var item = visible[index];
-                var key = keys[index];
-                if (rows.TryGetValue(key, out var existing) && existing.Item == item)
-                {
-                    if (list.Children.IndexOf(existing.Card) != index)
-                    {
-                        list.Children.Remove(existing.Card);
-                        list.Children.Insert(index, existing.Card);
-                    }
-                    continue;
-                }
-                if (existing.Card != null)
-                    list.Children.Remove(existing.Card);
-                var content = Ui.Stack(4);
-                var label = Ui.Text(item.Text, 13, item.Done ? Ui.MutedColor : Ui.TextColor);
-                label.MaxWidth = 265;
-                content.Children.Add(label);
-                if (item.RemindAt.HasValue)
-                    content.Children.Add(
-                        Ui.Text(
-                            item.RemindAt.Value.ToLocalTime().ToString("d MMM HH:mm")
-                                + (item.ReminderSent ? " \u00b7 aviso enviado" : ""),
-                            10,
-                            Ui.MutedColor
-                        )
-                    );
-                var check = new CheckBox
-                {
-                    Content = content,
-                    IsChecked = item.Done,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                };
-                check.IsEnabled = !item.Archived;
-                void Update()
-                {
-                    int i = settings.Tasks.FindIndex(t => t.Id == item.Id);
-                    if (i >= 0)
-                        settings.Tasks[i] = settings.Tasks[i] with
-                        {
-                            Done = check.IsChecked == true,
-                        };
-                    preferences.Save();
-                    work.Refresh();
-                }
-                check.Checked += (_, _) => Update();
-                check.Unchecked += (_, _) => Update();
-                var menu = new MenuFlyout();
-                void Reminder(string label, Func<DateTimeOffset?> at)
-                {
-                    var entry = new MenuFlyoutItem { Text = label };
-                    entry.Click += (_, _) =>
-                    {
-                        int i = settings.Tasks.FindIndex(t => t.Id == item.Id);
-                        if (i >= 0)
-                            settings.Tasks[i] = settings.Tasks[i] with
-                            {
-                                RemindAt = at(),
-                                ReminderSent = false,
-                            };
-                        preferences.Save();
-                        work.Refresh();
-                    };
-                    menu.Items.Add(entry);
-                }
-                Reminder("Recordar en 15 minutos", () => clock.GetLocalNow().AddMinutes(15));
-                Reminder("Recordar en una hora", () => clock.GetLocalNow().AddHours(1));
-                Reminder("Quitar recordatorio", () => null);
-                check.ContextFlyout = menu;
-                var card = Ui.Stack(6);
-                card.Children.Add(check);
-                if (item.Archived)
-                    card.Children.Add(Ui.Button("Restaurar tarea", "Restaurar " + item.Text, () =>
-                        {
-                            int i = settings.Tasks.FindIndex(t => t.Id == item.Id);
-                            if (i >= 0)
-                                settings.Tasks[i] = settings.Tasks[i] with { Archived = false };
-                            preferences.Save();
-                            work.Refresh();
-                        }));
-                else
-                    card.Children.Add(
-                        Ui.Button("Editar tarea y recordatorio", "Editar " + item.Text, () =>
-                            ShowTaskEditor(item.Id)
-                        )
-                    );
-                var container = Ui.Card(card, 10);
-                list.Children.Insert(index, container);
-                rows[key] = (item, container, check);
-                if (restoreFocus == existing.Check && restoreFocus != null)
-                    restoreFocus = check;
-            }
             if (
-                focusedIndex >= 0
-                && !ReferenceEquals(FocusManager.GetFocusedElement(root!), focused)
+                focusedKey == null
+                || ReferenceEquals(FocusManager.GetFocusedElement(root!), focused)
             )
+                return;
+            Control target = filter;
+            if (
+                rows.TryGetValue(focusedKey.Value, out var kept)
+                && (focusedAction ? kept.Action : (Control)kept.Check) is { IsEnabled: true } same
+            )
+                target = same;
+            else if (
+                visible.Length > 0
+                && rows[keys[Math.Clamp(focusedIndex, 0, visible.Length - 1)]].Check
+                    is { IsEnabled: true } next
+            )
+                target = next;
+            // A re-attached row is not loaded yet; focus it once it is.
+            if (target.Focus(FocusState.Programmatic) || target.IsLoaded)
+                return;
+            void FocusLoaded(object sender, RoutedEventArgs e)
             {
-                if (
-                    focused is Control previous
-                    && previous.IsLoaded
-                    && previous.Focus(FocusState.Programmatic)
-                )
-                    return;
-                if (
-                    restoreFocus?.IsEnabled == true
-                    && rows.Values.Any(row => row.Check == restoreFocus)
-                )
-                    restoreFocus.Focus(FocusState.Programmatic);
-                else if (
-                    visible.Length > 0
-                    && rows[keys[Math.Min(focusedIndex, visible.Length - 1)]].Check
-                        is { IsEnabled: true } next
-                )
-                    next.Focus(FocusState.Programmatic);
-                else
-                    filter.Focus(FocusState.Programmatic);
+                target.Loaded -= FocusLoaded;
+                target.Focus(FocusState.Programmatic);
             }
+            target.Loaded += FocusLoaded;
         }
         search.TextChanged += (_, _) => RenderTasks();
         filter.SelectionChanged += (_, _) => RenderTasks();
@@ -437,6 +470,13 @@ internal sealed class TasksFeature(
                 UpdatePage
             )
         );
+        if (returning is { } back)
+            panels.RestorePageScroll(PageIds.Tasks, back.Offset, () =>
+            {
+                var row = rows.FirstOrDefault(pair => pair.Key.Id == back.TaskId).Value;
+                if (row?.Action.IsLoaded == true)
+                    row.Action.Focus(FocusState.Programmatic);
+            });
 
         void UpdatePage()
         {
@@ -456,6 +496,30 @@ internal sealed class TasksFeature(
 
     string taskSearch = "";
     int taskFilter;
+
+    // Set when the editor opens from the list, so returning restores the list position and focus.
+    (string TaskId, double Offset)? editorReturn;
+
+    sealed class TaskRow(
+        TodoItem item,
+        FrameworkElement card,
+        CheckBox check,
+        StackPanel content,
+        Button action
+    )
+    {
+        public TodoItem Item { get; set; } = item;
+        public FrameworkElement Card { get; } = card;
+        public CheckBox Check { get; } = check;
+        public StackPanel Content { get; } = content;
+        public Button Action { get; } = action;
+    }
+
+    void OpenEditor(string id)
+    {
+        editorReturn = (id, panels.PageScrollOffset ?? 0);
+        ShowTaskEditor(id);
+    }
 
     public void ShowTaskEditor(string id)
     {

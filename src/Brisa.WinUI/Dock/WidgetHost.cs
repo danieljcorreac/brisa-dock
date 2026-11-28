@@ -131,6 +131,12 @@ public sealed partial class MainWindow
 
     bool IDockPanels.IsPageVisible(string id) => panel?.PageId == id && panel.AppWindow.IsVisible;
 
+    double? IDockPanels.PageScrollOffset =>
+        panel?.AppWindow.IsVisible == true ? panel.PreviewViewport.VerticalOffset : null;
+
+    void IDockPanels.RestorePageScroll(string id, double offset, Action? settled) =>
+        panel?.RestoreScroll(id, offset, settled);
+
     bool IDockNotifications.Notify(string title, string message) =>
         windowsIntegration?.Notify(title, message) == true;
 }

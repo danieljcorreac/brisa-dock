@@ -45,6 +45,29 @@ internal sealed class PanelWindow : Window
     int lastDockHeight;
     readonly PanelAnchor navigationAnchor = new();
     internal ScrollViewer PreviewViewport => scroll;
+
+    /// <summary>
+    /// Queues a scroll restore behind the layout pass that <see cref="ShowPage"/> schedules, so the
+    /// offset is applied to the settled content height.
+    /// </summary>
+    internal void RestoreScroll(string id, double offset, Action? settled)
+    {
+        int revision = contentRevision;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (closed || PageId != id || !AppWindow.IsVisible)
+                return;
+            // ShowPage re-runs once at low priority for new content; wait for that pass.
+            if (revision != contentRevision)
+            {
+                RestoreScroll(id, offset, settled);
+                return;
+            }
+            scroll.ChangeView(null, offset, null, true);
+            settled?.Invoke();
+        });
+    }
+
     public string PageId { get; private set; } = "";
     public event Action<bool>? Dismissed;
 
