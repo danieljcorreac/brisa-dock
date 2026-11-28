@@ -49,9 +49,9 @@ internal static class ChoiceUi
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         button.Padding = new Thickness(7, 9, 7, 9);
         button.BorderThickness = new Thickness(2);
-        button.BorderBrush = Ui.Brush(
-            selected ? Ui.Palette.EditingAccent : Ui.Palette.ChoiceOutline
-        );
+        button.BorderBrush = selected
+            ? Ui.SelectedOutline(Ui.Palette.EditingAccent)
+            : Ui.Outline(Ui.Palette.ChoiceOutline);
         AutomationProperties.SetHelpText(button, description);
         ToolTipService.SetToolTip(button, null);
         return button;

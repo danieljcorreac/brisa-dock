@@ -381,6 +381,19 @@ internal static partial class Ui
         storyboard.Begin();
     }
 
+    /// <summary>
+    /// Outline of a selected choice: <paramref name="color"/> in the normal themes and the system
+    /// highlight color in high contrast.
+    /// </summary>
+    public static SolidColorBrush SelectedOutline(string color) =>
+        Adaptive(color, ContrastRole.Ink);
+
+    /// <summary>
+    /// Outline of an unselected choice or card: <paramref name="color"/> in the normal themes and
+    /// the system text color in high contrast.
+    /// </summary>
+    public static SolidColorBrush Outline(string color) => Adaptive(color, ContrastRole.Border);
+
     /// <summary>A text-role brush that follows high contrast, for foregrounds changed at runtime.</summary>
     public static SolidColorBrush TextBrush(string color) => Adaptive(color, ContrastRole.Text);
 
