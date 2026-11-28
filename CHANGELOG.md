@@ -9,6 +9,9 @@ Changes describe their effect for users and contributors. Tagged versions come f
 - Pause tile refreshes while the dock is hidden or the session is locked, without pausing reminders or timers.
 - Refresh the running-app list on Windows events, with a periodic check as a fallback.
 - Update open quota, weather and health panels in place during routine refreshes.
+- Keep task rows in place when tasks are added, completed, archived, filtered or searched, so keyboard focus stays on the same task; returning from the task editor restores the list position and focuses the edited task.
+- Update the media tile and panel from the current session's property and playback events, keeping a 10-second check for new sessions instead of polling every 2 seconds.
+- Read time through an injected clock in Core, Windows access and WinUI features so time-dependent rules can be tested with a fixed clock.
 - Store replaceable weather and quota history caches separately while keeping user settings compatible with rollback.
 - Merge quota history and the weather reading written by an older version after a rollback instead of replacing them with the separate cache file.
 - Record test results and coverage in Windows CI and attach provenance attestations when the release workflow runs.
