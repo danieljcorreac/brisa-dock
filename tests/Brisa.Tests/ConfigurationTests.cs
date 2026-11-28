@@ -480,13 +480,12 @@ public sealed class ConfigurationTests
         );
     }
 
-    [Fact]
-    public void Backup_restore_preserves_connections_and_can_be_undone()
+    static (SettingsStore Store, DockSettings Current, DockSettings Incoming) RestoreFixture(
+        string directory
+    )
     {
-        using var temp = new TemporaryDirectory();
-        var directory = temp.Path;
-        var transactionalStore = new SettingsStore(Path.Combine(directory, "restore-transaction"));
-        var transactionalCurrent = new DockSettings
+        var store = new SettingsStore(Path.Combine(directory, "restore-transaction"));
+        var current = new DockSettings
         {
             Note = "Original state",
             ClaudeSource = ClaudeSource.Desktop,
@@ -495,9 +494,9 @@ public sealed class ConfigurationTests
             MonitorId = "saved-screen",
             Tasks = [new("keep", "Original task")],
         };
-        transactionalCurrent.Normalize();
-        transactionalStore.Save(transactionalCurrent);
-        var transactionalIncoming = new DockSettings
+        current.Normalize();
+        store.Save(current);
+        var incoming = new DockSettings
         {
             Note = "Incoming state",
             ClaudeSource = ClaudeSource.Off,
@@ -505,67 +504,101 @@ public sealed class ConfigurationTests
             CodexEnabled = false,
             Tasks = [new("restored", "Restored task")],
         };
-        transactionalIncoming.Normalize();
-        if (OperatingSystem.IsWindows())
-        {
-            using (
-                var heldConfig = new FileStream(
-                    Path.Combine(transactionalStore.DirectoryPath, "dock.json"),
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.Read
-                )
-            )
-            {
-                try
-                {
-                    SettingsBackup.RestoreToStore(
-                        transactionalStore,
-                        transactionalCurrent,
-                        transactionalIncoming
-                    );
-                    Assert.Fail("Locked restore commit should fail");
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    Assert.True(
-                        transactionalCurrent.Note == "Original state"
-                            && transactionalCurrent.Tasks.Single().Id == "keep",
-                        "A failed backup commit cannot replace the live task and note collections"
-                    );
-                }
-            }
-            Assert.True(
-                transactionalStore.Load().Note == "Original state",
-                "A failed backup commit leaves the previous settings file intact"
-            );
-        }
-        string recoveryCopy = SettingsBackup.RestoreToStore(
-            transactionalStore,
-            transactionalCurrent,
-            transactionalIncoming
+        incoming.Normalize();
+        return (store, current, incoming);
+    }
+
+    [Fact]
+    public void A_locked_backup_commit_keeps_the_live_collections()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var temp = new TemporaryDirectory();
+        var (store, current, incoming) = RestoreFixture(temp.Path);
+        using var heldConfig = new FileStream(
+            Path.Combine(store.DirectoryPath, "dock.json"),
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read
         );
         Assert.True(
-            transactionalCurrent.Note == "Incoming state"
-                && transactionalStore.Load().Tasks.Single().Id == "restored"
-                && transactionalCurrent.ClaudeDesktopDirect
-                && transactionalCurrent.CodexEnabled,
+            Record.Exception(() => SettingsBackup.RestoreToStore(store, current, incoming))
+                is IOException
+                    or UnauthorizedAccessException,
+            "Locked restore commit should fail"
+        );
+        Assert.True(
+            current.Note == "Original state" && current.Tasks.Single().Id == "keep",
+            "A failed backup commit cannot replace the live task and note collections"
+        );
+    }
+
+    [Fact]
+    public void A_locked_backup_commit_leaves_the_previous_settings_file_intact()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var temp = new TemporaryDirectory();
+        var (store, current, incoming) = RestoreFixture(temp.Path);
+        using (
+            var heldConfig = new FileStream(
+                Path.Combine(store.DirectoryPath, "dock.json"),
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read
+            )
+        )
+            Assert.True(
+                Record.Exception(() => SettingsBackup.RestoreToStore(store, current, incoming))
+                    is IOException
+                        or UnauthorizedAccessException,
+                "Locked restore commit should fail"
+            );
+        Assert.True(
+            store.Load().Note == "Original state",
+            "A failed backup commit leaves the previous settings file intact"
+        );
+    }
+
+    [Fact]
+    public void Backup_commit_updates_disk_and_live_data_and_keeps_local_connections()
+    {
+        using var temp = new TemporaryDirectory();
+        var (store, current, incoming) = RestoreFixture(temp.Path);
+        SettingsBackup.RestoreToStore(store, current, incoming);
+        Assert.True(
+            current.Note == "Incoming state"
+                && store.Load().Tasks.Single().Id == "restored"
+                && current.ClaudeDesktopDirect
+                && current.CodexEnabled,
             "Backup commit updates disk and live data together while preserving local account connections"
         );
+    }
+
+    [Fact]
+    public void Restore_creates_a_readable_recovery_copy_before_replacing_settings()
+    {
+        using var temp = new TemporaryDirectory();
+        var (store, current, incoming) = RestoreFixture(temp.Path);
+        string recoveryCopy = SettingsBackup.RestoreToStore(store, current, incoming);
         var beforeRestore = SettingsBackup.Read(File.ReadAllText(recoveryCopy));
         Assert.True(
             beforeRestore.Settings.Note == "Original state"
                 && beforeRestore.Settings.Tasks.Single().Id == "keep",
             "Restore creates a readable recovery copy before replacing the settings file"
         );
-        SettingsBackup.RestoreToStore(
-            transactionalStore,
-            transactionalCurrent,
-            beforeRestore.Settings
-        );
+    }
+
+    [Fact]
+    public void The_pre_restore_copy_can_undo_a_restoration()
+    {
+        using var temp = new TemporaryDirectory();
+        var (store, current, incoming) = RestoreFixture(temp.Path);
+        string recoveryCopy = SettingsBackup.RestoreToStore(store, current, incoming);
+        var beforeRestore = SettingsBackup.Read(File.ReadAllText(recoveryCopy));
+        SettingsBackup.RestoreToStore(store, current, beforeRestore.Settings);
         Assert.True(
-            transactionalStore.Load().Note == "Original state"
-                && transactionalCurrent.Tasks.Single().Id == "keep",
+            store.Load().Note == "Original state" && current.Tasks.Single().Id == "keep",
             "The automatically saved pre-restore copy can undo a restoration"
         );
     }

@@ -344,115 +344,147 @@ public sealed class ProductivityTests
         );
     }
 
-    [Fact]
-    public void Edits_and_restores_occurrences_in_recurring_calendars()
+    sealed class RecurringEdit
     {
-        var weeklyImport = ICalendar.Parse(
-            MadridCalendarFixture.Replace(
-                "SUMMARY:Zone",
-                "RRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Zone"
-            )
-        );
-        var weeklyOccurrences = CalendarSchedule.Between(
-            weeklyImport.Events,
-            DateTimeOffset.Parse("2026-11-15T00:00:00Z"),
-            DateTimeOffset.Parse("2026-12-10T00:00:00Z")
-        );
-        var selectedOccurrence = weeklyOccurrences[1];
-        var singleReplacement = selectedOccurrence.Series with
+        public IReadOnlyList<CalendarOccurrence> Weekly { get; }
+        public CalendarOccurrence Selected { get; }
+        public CalendarEvent Replacement { get; }
+        public CalendarEvent EditedSeries { get; }
+        public IReadOnlyList<CalendarOccurrence> EditedOccurrences { get; }
+        public CalendarOccurrence Moved { get; }
+        public CalendarEvent EditedTwice { get; }
+        public CalendarEvent OmittedSeries { get; }
+
+        public RecurringEdit()
         {
-            Title = "Only this appointment",
-            Start = selectedOccurrence.Start.AddDays(2),
-            End = selectedOccurrence.End.AddDays(2),
-        };
-        var editedSeries = CalendarSchedule.ChangeOccurrence(selectedOccurrence, singleReplacement);
-        var editedOccurrences = CalendarSchedule.Between(
-            [editedSeries],
-            weeklyOccurrences[0].Start.AddDays(-1),
-            weeklyOccurrences[^1].End.AddDays(4)
-        );
+            var weeklyImport = ICalendar.Parse(
+                MadridCalendarFixture.Replace(
+                    "SUMMARY:Zone",
+                    "RRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Zone"
+                )
+            );
+            Weekly = CalendarSchedule.Between(
+                weeklyImport.Events,
+                DateTimeOffset.Parse("2026-11-15T00:00:00Z"),
+                DateTimeOffset.Parse("2026-12-10T00:00:00Z")
+            );
+            Selected = Weekly[1];
+            Replacement = Selected.Series with
+            {
+                Title = "Only this appointment",
+                Start = Selected.Start.AddDays(2),
+                End = Selected.End.AddDays(2),
+            };
+            EditedSeries = CalendarSchedule.ChangeOccurrence(Selected, Replacement);
+            EditedOccurrences = Within(EditedSeries);
+            Moved = EditedOccurrences.Single(o => o.Title == Replacement.Title);
+            EditedTwice = CalendarSchedule.ChangeOccurrence(
+                Moved,
+                Replacement with
+                {
+                    Start = Replacement.Start.AddHours(1),
+                    End = Replacement.End.AddHours(1),
+                }
+            );
+            OmittedSeries = CalendarSchedule.ChangeOccurrence(Moved, null);
+        }
+
+        public IReadOnlyList<CalendarOccurrence> Within(params CalendarEvent[] events) =>
+            CalendarSchedule.Between(
+                events,
+                Weekly[0].Start.AddDays(-1),
+                Weekly[^1].End.AddDays(4)
+            );
+    }
+
+    [Fact]
+    public void Editing_one_appointment_moves_only_that_occurrence()
+    {
+        var edit = new RecurringEdit();
         Assert.True(
-            editedOccurrences.Count == 3
-                && editedOccurrences.Count(o => o.Title == singleReplacement.Title) == 1
-                && editedOccurrences.Single(o => o.Title == singleReplacement.Title).Start
-                    == singleReplacement.Start
-                && editedOccurrences.Count(o => o.Title == "Zone") == 2,
+            edit.EditedOccurrences.Count == 3
+                && edit.EditedOccurrences.Count(o => o.Title == edit.Replacement.Title) == 1
+                && edit.Moved.Start == edit.Replacement.Start
+                && edit.EditedOccurrences.Count(o => o.Title == "Zone") == 2,
             "Editing one appointment moves only that occurrence and preserves the rest of the series"
         );
-        var movedOccurrence = editedOccurrences.Single(o => o.Title == singleReplacement.Title);
-        var editedTwice = CalendarSchedule.ChangeOccurrence(
-            movedOccurrence,
-            singleReplacement with
-            {
-                Start = singleReplacement.Start.AddHours(1),
-                End = singleReplacement.End.AddHours(1),
-            }
-        );
+    }
+
+    [Fact]
+    public void Repeated_edits_replace_the_same_original_recurrence_identity()
+    {
+        var edit = new RecurringEdit();
         Assert.True(
-            CalendarSchedule.Exceptions(editedTwice).Count == 1
-                && CalendarSchedule.Exceptions(editedTwice)[0].OriginalStart
-                    == selectedOccurrence.Start,
+            CalendarSchedule.Exceptions(edit.EditedTwice).Count == 1
+                && CalendarSchedule.Exceptions(edit.EditedTwice)[0].OriginalStart
+                    == edit.Selected.Start,
             "Repeated edits replace the same original recurrence identity instead of adding duplicates"
         );
-        var omittedSeries = CalendarSchedule.ChangeOccurrence(movedOccurrence, null);
+    }
+
+    [Fact]
+    public void Omitting_a_moved_appointment_cancels_its_original_occurrence()
+    {
+        var edit = new RecurringEdit();
         Assert.True(
-            CalendarSchedule
-                .Between(
-                    [omittedSeries],
-                    weeklyOccurrences[0].Start.AddDays(-1),
-                    weeklyOccurrences[^1].End.AddDays(4)
-                )
-                .Count == 2
-                && CalendarSchedule.Exceptions(omittedSeries).Single().Cancelled,
+            edit.Within(edit.OmittedSeries).Count == 2
+                && CalendarSchedule.Exceptions(edit.OmittedSeries).Single().Cancelled,
             "Omitting a moved appointment cancels its original occurrence without altering the series"
         );
+    }
+
+    [Fact]
+    public void Restoring_an_omitted_appointment_recovers_its_original_date()
+    {
+        var edit = new RecurringEdit();
         var restoredSeries = CalendarSchedule.RestoreOccurrence(
-            omittedSeries,
-            selectedOccurrence.Start
+            edit.OmittedSeries,
+            edit.Selected.Start
         );
         Assert.True(
             CalendarSchedule.Exceptions(restoredSeries).Count == 0
-                && CalendarSchedule
-                    .Between(
-                        [restoredSeries],
-                        weeklyOccurrences[0].Start.AddDays(-1),
-                        weeklyOccurrences[^1].End.AddDays(4)
-                    )
+                && edit.Within(restoredSeries)
                     .Select(o => o.Start)
-                    .SequenceEqual(weeklyOccurrences.Select(o => o.Start)),
+                    .SequenceEqual(edit.Weekly.Select(o => o.Start)),
             "Restoring an omitted appointment recovers its original date and removes the exception"
         );
-        var editedRoundtrip = ICalendar.Parse(ICalendar.Export([editedTwice]));
+    }
+
+    [Fact]
+    public void Individual_appointment_edits_survive_icalendar_roundtrip()
+    {
+        var edit = new RecurringEdit();
+        var editedRoundtrip = ICalendar.Parse(ICalendar.Export([edit.EditedTwice]));
         Assert.True(
             CalendarSchedule.Exceptions(editedRoundtrip.Events.Single()).Count == 1
                 && CalendarSchedule
                     .Between(
                         editedRoundtrip.Events,
-                        weeklyOccurrences[0].Start.AddDays(-1),
-                        weeklyOccurrences[^1].End.AddDays(4)
+                        edit.Weekly[0].Start.AddDays(-1),
+                        edit.Weekly[^1].End.AddDays(4)
                     )
                     .Count == 3,
             "Individual appointment edits survive iCalendar export and reimport"
         );
-        var otherOccurrence = editedOccurrences.First(o => o.Title == "Zone") with
+    }
+
+    [Fact]
+    public void Restoring_one_exception_preserves_the_master_rule_and_other_exceptions()
+    {
+        var edit = new RecurringEdit();
+        var otherOccurrence = edit.EditedOccurrences.First(o => o.Title == "Zone") with
         {
-            Series = editedSeries,
+            Series = edit.EditedSeries,
         };
         var twoExceptions = CalendarSchedule.ChangeOccurrence(otherOccurrence, null);
         var oneExceptionRestored = CalendarSchedule.RestoreOccurrence(
             twoExceptions,
-            selectedOccurrence.Start
+            edit.Selected.Start
         );
         Assert.True(
             CalendarSchedule.Exceptions(oneExceptionRestored).Count == 1
                 && CalendarSchedule.Exceptions(oneExceptionRestored).Single().Cancelled
-                && CalendarSchedule
-                    .Between(
-                        [oneExceptionRestored],
-                        weeklyOccurrences[0].Start.AddDays(-1),
-                        weeklyOccurrences[^1].End.AddDays(4)
-                    )
-                    .Count == 2,
+                && edit.Within(oneExceptionRestored).Count == 2,
             "Restoring one exception preserves the master rule and all other exceptions"
         );
     }
