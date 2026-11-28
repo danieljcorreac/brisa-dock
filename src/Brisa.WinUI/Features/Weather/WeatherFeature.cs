@@ -57,7 +57,16 @@ internal sealed class WeatherFeature : IDockWidget
     /// <summary>After an unlock: retries now only when the last fetch failed.</summary>
     public void RetryAfterFailure() => schedule.RetryAfterFailure();
 
-    public void SetFixture(WeatherReading reading) => weather = reading;
+    /// <summary>
+    /// Review fixtures only: shows <paramref name="reading"/>, or a first query under way when it
+    /// is null and <paramref name="pending"/> is set. Open-Meteo is never asked in review mode.
+    /// </summary>
+    public void SetFixture(WeatherReading? reading, bool pending = false)
+    {
+        weather = reading;
+        weatherError = null;
+        weatherBusy = reading == null && pending;
+    }
 
     public void Poll()
     {

@@ -4,6 +4,9 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
+### Changed
+- Review fixtures can show states that were hard to catch: `--review-usage-slow` makes a manual quota check take a visible moment, `--review-weather`, `--review-weather-stale` and `--review-weather-pending` show a chosen city with a fresh, stale or pending reading without asking Open-Meteo, and `--review-world-yesterday` shows world time on the previous day through a shifted review clock (see `docs/TESTING.md`).
+
 ### Fixed
 - The Claude Code bridge setup page shows the quotes inside the bridge command as `\"` instead of `"`, and keeps accented letters in the paths as written; the copied configuration is still valid JSON.
 - `tests/Brisa.MediaProbe` publishes its artist ("Prueba local") with the title, so the music tile shows "title · artist" for the probe session instead of an empty artist; the player's command manager no longer overwrites it.

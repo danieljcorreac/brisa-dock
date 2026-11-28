@@ -20,7 +20,7 @@ namespace Brisa.WinUI;
 public sealed partial class MainWindow : Window
 {
     // Composition point for the dock's time source; features receive it through their constructors.
-    readonly TimeProvider clock = TimeProvider.System;
+    readonly TimeProvider clock = CreateClock();
     readonly SettingsStore store;
     readonly SettingsSaveQueue saves;
     readonly BackgroundWork background = new(BackgroundDiagnostics.Record);
