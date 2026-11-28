@@ -140,7 +140,7 @@ public sealed partial class MainWindow
             ("", "", null),
             ("Tareas", "\uE73E", () => Open(tasksFeature.ShowTasks)),
             ("Ajustes", "\uE713", () => Open(ShowSettings)),
-            ("Calendario", "\uE787", () => Open(calendarFeature.ShowCalendar)),
+            ("Calendario", "\uE787", () => Open(calendarFeature.OpenCalendar)),
             ("", "", null),
             ("Salir de Brisa", "\uE8BB", Close),
         ]);

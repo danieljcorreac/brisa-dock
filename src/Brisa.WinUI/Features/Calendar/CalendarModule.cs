@@ -18,7 +18,7 @@ internal sealed class CalendarModule(
         registry.Add(CalendarWidgets.Clock, definition => new SimpleWidget(
             tiles,
             definition,
-            calendar.ShowCalendar,
+            calendar.OpenCalendar,
             now => SimpleWidget.Clock(preferences.Settings, now),
             clock: true
         ));
@@ -34,13 +34,13 @@ internal sealed class CalendarModule(
         registry.Add(CalendarWidgets.Date, definition => new SimpleWidget(
             tiles,
             definition,
-            calendar.ShowCalendar,
+            calendar.OpenCalendar,
             SimpleWidget.Date
         ));
         registry.Add(CalendarWidgets.DayNumber, definition => new SimpleWidget(
             tiles,
             definition,
-            calendar.ShowCalendar,
+            calendar.OpenCalendar,
             SimpleWidget.DayNumber
         ));
         registry.Add(CalendarWidgets.WorldTime, definition => new SimpleWidget(

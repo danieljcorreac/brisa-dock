@@ -355,6 +355,16 @@ internal static partial class Ui
     public static SolidColorBrush TextBrush(string color) => Adaptive(color, ContrastRole.Text);
 
     /// <summary>
+    /// Fill of a selected item (the accent button fill), the system highlight in high contrast.
+    /// </summary>
+    public static SolidColorBrush HighlightBrush() =>
+        Adaptive(Palette.HighlightFill, ContrastRole.Highlight);
+
+    /// <summary>Text and marks drawn on <see cref="HighlightBrush"/>, highlight text in high contrast.</summary>
+    public static SolidColorBrush HighlightTextBrush() =>
+        Adaptive(Palette.HighlightText, ContrastRole.HighlightText);
+
+    /// <summary>
     /// Gives <paramref name="target"/> programmatic focus now, or once it is loaded when it was
     /// just added to a rebuilt page, so focus is not lost after an action.
     /// </summary>
@@ -416,5 +426,45 @@ internal static partial class Ui
         element.RenderTransform = new TranslateTransform { Y = fromY };
         Animate(element, "Opacity", 1, 150);
         Animate((TranslateTransform)element.RenderTransform, "Y", 0, 190);
+    }
+
+    /// <summary>
+    /// Slides <paramref name="element"/> in from <paramref name="fromX"/>/<paramref name="fromY"/>
+    /// pixels while it fades in, starting after <paramref name="delayMs"/> (for a short stagger).
+    /// Nothing under reduced motion.
+    /// </summary>
+    public static void Slide(
+        FrameworkElement element,
+        double fromX,
+        double fromY,
+        int milliseconds = 150,
+        int delayMs = 0
+    )
+    {
+        if (ReducedMotion)
+            return;
+        var shift = new TranslateTransform { X = fromX, Y = fromY };
+        element.RenderTransform = shift;
+        element.Opacity = 0;
+        var storyboard = new Storyboard { BeginTime = TimeSpan.FromMilliseconds(delayMs) };
+        void Add(DependencyObject target, string property, double from, double to, int length)
+        {
+            var animation = new DoubleAnimation
+            {
+                From = from,
+                To = to,
+                Duration = new Duration(TimeSpan.FromMilliseconds(length)),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            };
+            Storyboard.SetTarget(animation, target);
+            Storyboard.SetTargetProperty(animation, property);
+            storyboard.Children.Add(animation);
+        }
+        Add(element, "Opacity", 0, 1, milliseconds);
+        if (fromX != 0)
+            Add(shift, "X", fromX, 0, milliseconds + 30);
+        if (fromY != 0)
+            Add(shift, "Y", fromY, 0, milliseconds + 30);
+        storyboard.Begin();
     }
 }
