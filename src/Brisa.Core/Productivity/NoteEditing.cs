@@ -98,16 +98,56 @@ public static class NoteEditing
         return true;
     }
 
-    /// <summary>Notes in the active or archived view, most recently edited first.</summary>
+    /// <summary>
+    /// The active empty note a new note would reuse, if any. A new note needs either this or
+    /// room in the collection (<see cref="CanCreate"/>).
+    /// </summary>
+    public static string? ReusableEmpty(IEnumerable<NoteItem> notes) =>
+        notes.FirstOrDefault(n => !n.Archived && IsEmpty(n))?.Id;
+
+    /// <summary>Whether <see cref="ReuseOrCreate"/> would succeed.</summary>
+    public static bool CanCreate(IReadOnlyCollection<NoteItem> notes) =>
+        ReusableEmpty(notes) != null || notes.Count < Capacity;
+
+    /// <summary>
+    /// Whether <paramref name="note"/> contains <paramref name="search"/>, ignoring case and
+    /// accents ("revision" finds "Revisión"). An empty or blank search matches every note.
+    /// </summary>
+    public static bool Matches(NoteItem note, string search)
+    {
+        string term = search.Trim();
+        return term.Length == 0
+            || System.Globalization.CultureInfo.InvariantCulture.CompareInfo.IndexOf(
+                note.Text,
+                term,
+                System.Globalization.CompareOptions.IgnoreCase
+                    | System.Globalization.CompareOptions.IgnoreNonSpace
+            ) >= 0;
+    }
+
+    /// <summary>
+    /// Notes in the active or archived view, most recently edited first; notes edited at the
+    /// same instant keep a stable order by identifier.
+    /// </summary>
     public static NoteItem[] View(IEnumerable<NoteItem> notes, bool archived, string search = "") =>
         notes
-            .Where(n =>
-                n.Archived == archived
-                && (
-                    search.Length == 0
-                    || n.Text.Contains(search, StringComparison.CurrentCultureIgnoreCase)
-                )
-            )
+            .Where(n => n.Archived == archived && Matches(n, search))
             .OrderByDescending(n => n.UpdatedAt)
+            .ThenBy(n => n.Id, StringComparer.Ordinal)
             .ToArray();
+
+    /// <summary>
+    /// The row that takes focus when <paramref name="id"/> leaves <paramref name="view"/>: the
+    /// next row, or the previous one when it was the last. Null when it was the only row or is
+    /// not in the view.
+    /// </summary>
+    public static string? Neighbor(IReadOnlyList<NoteItem> view, string id)
+    {
+        for (int i = 0; i < view.Count; i++)
+            if (view[i].Id == id)
+                return i + 1 < view.Count ? view[i + 1].Id
+                    : i > 0 ? view[i - 1].Id
+                    : null;
+        return null;
+    }
 }

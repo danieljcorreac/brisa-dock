@@ -23,20 +23,92 @@ public sealed class DockPaletteTests
     }
 
     [Theory]
-    [InlineData(true, "#966019", "#A35D3E", "#326E62")]
-    [InlineData(false, "#E9B16C", "#EAB494", "#A8DECE")]
-    public void Quota_tokens_preserve_the_existing_palette(
+    [InlineData(true, "#966019")]
+    [InlineData(false, "#E9B16C")]
+    public void Quota_warning_preserves_the_existing_palette(bool light, string warning) =>
+        Assert.Equal(
+            warning,
+            new DockPalette(light, Midnight: false, Translucent: !light).QuotaWarning
+        );
+
+    [Theory]
+    [InlineData(true, "#276B43", "#8A5A00", "#B3261E")]
+    [InlineData(false, "#8FD9A0", "#F2C46D", "#FF9A8F")]
+    public void Quota_level_inks_are_green_amber_and_red(
         bool light,
-        string warning,
-        string claude,
-        string codex
+        string low,
+        string medium,
+        string high
     )
     {
         var palette = new DockPalette(light, Midnight: false, Translucent: !light);
         Assert.Equal(
-            (warning, claude, codex),
-            (palette.QuotaWarning, palette.ClaudeQuota, palette.CodexQuota)
+            (low, medium, high),
+            (
+                palette.QuotaInk(QuotaLevel.Low),
+                palette.QuotaInk(QuotaLevel.Medium),
+                palette.QuotaInk(QuotaLevel.High)
+            )
         );
+    }
+
+    public static TheoryData<bool, bool, bool, QuotaLevel> QuotaInkThemes()
+    {
+        var data = new TheoryData<bool, bool, bool, QuotaLevel>();
+        foreach (
+            var (light, midnight, translucent) in new[]
+            {
+                (true, false, false),
+                (true, false, true),
+                (false, false, true),
+                (false, false, false),
+                (false, true, false),
+                (false, true, true),
+            }
+        )
+        foreach (var level in Enum.GetValues<QuotaLevel>())
+            data.Add(light, midnight, translucent, level);
+        return data;
+    }
+
+    // Tiles and panel cards are translucent layers over the dock or panel background; the meter
+    // track is drawn over them. Each level ink needs 3:1 against all of these.
+    [Theory]
+    [MemberData(nameof(QuotaInkThemes))]
+    public void Quota_level_inks_keep_3_to_1_against_track_and_surfaces(
+        bool light,
+        bool midnight,
+        bool translucent,
+        QuotaLevel level
+    )
+    {
+        var palette = new DockPalette(light, midnight, translucent);
+        string ink = palette.QuotaInk(level);
+        string tile = Over(palette.Tile, palette.Background);
+        string panel = Over(palette.Surface, palette.Background);
+        Assert.All(
+            new[] { tile, panel, Over(palette.MeterTrack, tile), Over(palette.MeterTrack, panel) },
+            surface => Assert.True(Contrast(ink, surface) >= 3, $"{ink} on {surface}")
+        );
+    }
+
+    /// <summary>A #AARRGGBB or #RRGGBB color composited over an opaque #RRGGBB base.</summary>
+    static string Over(string color, string background)
+    {
+        string top = color.TrimStart('#');
+        double alpha = top.Length == 8 ? Convert.ToInt32(top[..2], 16) / 255d : 1;
+        top = top.Length == 8 ? top[2..] : top;
+        string bottom = background.TrimStart('#');
+        bottom = bottom.Length == 8 ? bottom[2..] : bottom;
+        string channel(int offset) =>
+            (
+                (int)
+                    Math.Round(
+                        Convert.ToInt32(top.Substring(offset, 2), 16) * alpha
+                            + Convert.ToInt32(bottom.Substring(offset, 2), 16) * (1 - alpha)
+                    )
+            ).ToString("X2");
+        return "#" + channel(0) + channel(2) + channel(4);
     }
 
     [Theory]
@@ -296,9 +368,10 @@ public sealed class DockPaletteTests
     [InlineData(nameof(DockPalette.FocusBreakRing))]
     [InlineData(nameof(DockPalette.ProductivityProgress))]
     [InlineData(nameof(DockPalette.MetricAccent))]
-    [InlineData(nameof(DockPalette.ClaudeQuota))]
-    [InlineData(nameof(DockPalette.CodexQuota))]
     [InlineData(nameof(DockPalette.QuotaWarning))]
+    [InlineData(nameof(DockPalette.QuotaLow))]
+    [InlineData(nameof(DockPalette.QuotaMedium))]
+    [InlineData(nameof(DockPalette.QuotaHigh))]
     public void Light_meter_inks_stay_distinct_from_the_track(string ink)
     {
         var palette = new DockPalette(Light: true, Midnight: false, Translucent: false);

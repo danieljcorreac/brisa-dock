@@ -135,6 +135,18 @@ public sealed class UsageTextTests
         UsageNotice.CodeBridgeMissing,
         "Conecta tu plan"
     )]
+    [InlineData(
+        QuotaDisplayState.Disconnected,
+        true,
+        UsageNotice.ReviewNotQueried,
+        "Modo de revisión"
+    )]
+    [InlineData(
+        QuotaDisplayState.Error,
+        true,
+        UsageNotice.DesktopReadingDelayed,
+        "Revisar conexión"
+    )]
     public void Claude_panel_status(
         QuotaDisplayState state,
         bool enabled,
@@ -164,13 +176,37 @@ public sealed class UsageTextTests
         "Consultas limitadas"
     )]
     [InlineData(QuotaDisplayState.Unavailable, true, UsageNotice.None, "Cuota no disponible")]
-    [InlineData(QuotaDisplayState.Disconnected, false, UsageNotice.None, "Desactivado")]
+    [InlineData(QuotaDisplayState.Disconnected, false, UsageNotice.None, "Conectar Claude  ↗")]
     [InlineData(QuotaDisplayState.Disconnected, true, UsageNotice.None, "Pendiente de lectura")]
     [InlineData(
         QuotaDisplayState.Disconnected,
         true,
         UsageNotice.CodeBridgeMissing,
-        "Configura el puente"
+        "Conectar Claude  ↗"
+    )]
+    [InlineData(
+        QuotaDisplayState.Unavailable,
+        true,
+        UsageNotice.DesktopHistoryMissing,
+        "Conectar Claude  ↗"
+    )]
+    [InlineData(
+        QuotaDisplayState.Unavailable,
+        true,
+        UsageNotice.DesktopHistoryNoReading,
+        "Cuota no disponible"
+    )]
+    [InlineData(
+        QuotaDisplayState.Error,
+        true,
+        UsageNotice.CodeReadingDelayed,
+        "Sin lectura todavía"
+    )]
+    [InlineData(
+        QuotaDisplayState.Disconnected,
+        true,
+        UsageNotice.ReviewNotQueried,
+        "Datos de ejemplo"
     )]
     public void Claude_tile_line(
         QuotaDisplayState state,
@@ -178,6 +214,45 @@ public sealed class UsageTextTests
         UsageNotice notice,
         string expected
     ) => Assert.Equal(expected, UsageText.TileLine(WidgetIds.Claude, state, enabled, notice));
+
+    [Theory]
+    [InlineData(ClaudeSource.Code, false, "Lectura desde Claude Code")]
+    [InlineData(ClaudeSource.Desktop, false, "Lectura desde Claude Desktop")]
+    [InlineData(ClaudeSource.Desktop, true, "Lectura desde Claude Desktop · consulta directa")]
+    [InlineData(ClaudeSource.Off, false, "")]
+    public void Claude_readings_name_their_source_plainly(
+        ClaudeSource source,
+        bool direct,
+        string expected
+    ) => Assert.Equal(expected, UsageText.ClaudeSourceLine(source, direct));
+
+    [Theory]
+    [InlineData(ClaudeConnectStep.SetUpBridge)]
+    [InlineData(ClaudeConnectStep.InstallDesktop)]
+    [InlineData(ClaudeConnectStep.ConfirmDesktop)]
+    public void Every_connection_step_has_one_sentence(ClaudeConnectStep step)
+    {
+        string text = UsageText.ClaudeConnectStep(step);
+
+        Assert.NotEmpty(text);
+        Assert.EndsWith(".", text);
+    }
+
+    [Fact]
+    public void A_claude_tile_without_a_source_describes_the_single_connection() =>
+        Assert.Equal(
+            "Claude: sin conectar. Abre el panel y pulsa Conectar Claude.",
+            UsageText.TileDescription(
+                WidgetIds.Claude,
+                UsageSnapshot.Empty(WidgetIds.Claude, UsageNotice.CodeBridgeMissing),
+                true,
+                DateTimeOffset.UnixEpoch
+            )
+        );
+
+    [Fact]
+    public void No_step_has_no_sentence() =>
+        Assert.Equal("", UsageText.ClaudeConnectStep(ClaudeConnectStep.None));
 
     [Fact]
     public void A_disconnected_codex_tile_offers_to_connect() =>
@@ -287,7 +362,7 @@ public sealed class UsageTextTests
     [Fact]
     public void Tile_description_of_a_disabled_source() =>
         Assert.Equal(
-            "Claude: desactivado",
+            "Claude: desactivado. Abre el panel y pulsa Conectar Claude.",
             UsageText.TileDescription(
                 WidgetIds.Claude,
                 UsageSnapshot.Empty(WidgetIds.Claude, ""),

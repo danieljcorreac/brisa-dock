@@ -45,15 +45,18 @@ internal sealed partial class UsageService
         {
             SetUsageText(number, UsageText.AggregateCell(window, previous));
             string color =
-                window == null
-                    ? Ui.MutedColor
-                    : ProviderPresentation.Ink(id, window.UsedPercent, previous);
-            if (ink != color)
+                window == null ? Ui.MutedColor : ProviderPresentation.Ink(window.UsedPercent);
+            // The number stays in a text color; the meter and the warning glyph carry the level.
+            string text = window == null || previous ? Ui.MutedColor : Ui.TextColor;
+            if (ink != color + text)
             {
-                ink = color;
-                number.Foreground = Ui.TextBrush(color);
+                ink = color + text;
+                number.Foreground = Ui.TextBrush(text);
                 warning.Foreground = Ui.MeterInk(color);
             }
+            double opacity = ProviderPresentation.MeterOpacity(previous);
+            if (meter.Opacity != opacity)
+                meter.Opacity = warning.Opacity = opacity;
             var near =
                 window != null && QuotaDisplay.NearLimit(window.UsedPercent)
                     ? Visibility.Visible

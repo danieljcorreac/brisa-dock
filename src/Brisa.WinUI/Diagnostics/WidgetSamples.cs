@@ -46,10 +46,7 @@ public sealed partial class MainWindow
                 var line = Ui.Stack(5, true);
                 line.Children.Add(Ui.Text(item.Item1, 9, Ui.MutedColor));
                 line.Children.Add(
-                    new QuotaMeter(item.Item2, 3, UsageService.UsageInk(id, item.Item2))
-                    {
-                        Width = 45,
-                    }
+                    new QuotaMeter(item.Item2, 3, UsageService.UsageInk(item.Item2)) { Width = 45 }
                 );
                 line.Children.Add(Ui.Text($"{item.Item2:0}%", 9));
                 text.Children.Add(line);

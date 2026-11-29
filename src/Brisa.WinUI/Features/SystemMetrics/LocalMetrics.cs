@@ -91,24 +91,37 @@ internal sealed class LocalMetrics
         Revision++;
     }
 
-    /// <summary>Roots of the drives that are ready. Blocking: call it off the UI thread.</summary>
-    public static string[] ReadyDrives() =>
-        DriveInfo
-            .GetDrives()
-            .Where(d =>
+    /// <summary>
+    /// Root, volume label and space of each ready drive. Blocking: call it off the UI thread.
+    /// A drive that fails while being read is left out.
+    /// </summary>
+    public static DriveSummary[] ReadyDriveDetails()
+    {
+        var drives = new List<DriveSummary>();
+        foreach (var drive in DriveInfo.GetDrives())
+            try
             {
-                try
-                {
-                    return d.IsReady;
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-                {
-                    BackgroundDiagnostics.Record("drive-readiness", error);
-                    return false;
-                }
-            })
-            .Select(d => d.Name)
-            .ToArray();
+                if (drive.IsReady)
+                    drives.Add(
+                        new(
+                            drive.Name,
+                            drive.VolumeLabel,
+                            drive.AvailableFreeSpace,
+                            drive.TotalSize
+                        )
+                    );
+            }
+            catch (Exception error)
+                when (error
+                        is IOException
+                            or UnauthorizedAccessException
+                            or System.Security.SecurityException
+                )
+            {
+                BackgroundDiagnostics.Record("drive-readiness", error);
+            }
+        return [.. drives];
+    }
 
     /// <summary>Reads one drive. Blocking: call it off the UI thread.</summary>
     public static DiskReading? Drive(string? selected)

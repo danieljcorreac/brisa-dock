@@ -326,15 +326,15 @@ internal sealed class MediaFeature : IDockWidget
 
     public FrameworkElement BuildTile(Action openPanel)
     {
-        var art = new Grid { Width = 34, Height = 34 };
+        var art = new Grid { Width = ArtSize, Height = ArtSize };
         // Artwork and placeholder stay mounted; updates only swap the source and visibility.
         var artImage = new Image
         {
-            Width = 34,
-            Height = 34,
+            Width = ArtSize,
+            Height = ArtSize,
             Stretch = Stretch.UniformToFill,
         };
-        var artPlaceholder = Ui.Glyph("", 26, Ui.Palette.MediaTilePlaceholder);
+        var artPlaceholder = Ui.Glyph("", 24, Ui.Palette.MediaTilePlaceholder);
         art.Children.Add(artImage);
         art.Children.Add(artPlaceholder);
         var title = Ui.Text("", 12, bold: true);
@@ -349,24 +349,32 @@ internal sealed class MediaFeature : IDockWidget
         text.Width = TileTextWidth;
         text.Children.Add(title);
         text.Children.Add(artist);
-        var content = Ui.Stack(8, true);
+        var content = Ui.Stack(ArtGap, true);
         content.Children.Add(art);
         content.Children.Add(text);
         var tile = tiles.Tile(content, "Reproducción actual", openPanel, TileWidth);
         // One surface for the tile and its pause button: neither draws its own background.
         tile.Background = Ui.Brush(DockColors.Transparent);
+        // The content starts one inset from the left edge, as the button ends one inset from
+        // the right edge; the tile's right padding is the gap before the button.
+        tile.Padding = new Thickness(Inset, 6, ButtonGap, 6);
+        tile.HorizontalContentAlignment = HorizontalAlignment.Left;
         var pauseGlyph = Ui.Glyph("", 14);
         var pause = new Button
         {
             Content = pauseGlyph,
             Width = PauseWidth,
-            Height = 40,
+            Height = 36,
             Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(10),
+            Margin = new Thickness(0, 0, Inset, 0),
+            CornerRadius = new CornerRadius(PauseWidth / 2),
             Background = Ui.Brush(DockColors.Transparent),
             BorderThickness = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center,
         };
+        // Disabled (no session), the button is only its dimmed glyph, without the template's disc.
+        pause.Resources["ButtonBackgroundDisabled"] = Ui.Brush(DockColors.Transparent);
+        pause.Resources["ButtonBorderBrushDisabled"] = Ui.Brush(DockColors.Transparent);
         pause.Click += async (_, _) =>
             await ((App)Application.Current).RunUiActionAsync(() => MediaCommandAsync(0));
         var line = Ui.Stack(0, true);
@@ -433,15 +441,18 @@ internal sealed class MediaFeature : IDockWidget
         };
     }
 
-    // The descriptor width covers the tile and its pause button together.
-    const double PauseWidth = 28;
-    const double TileWidth = 164 - PauseWidth;
-
-    // Tile padding (6 on each side), artwork and spacing.
-    const double TileTextWidth = TileWidth - 12 - 34 - 8;
+    // The descriptor width covers the tile and its pause button together:
+    // inset | artwork, gap, text | gap | button | inset.
+    const double Inset = 8;
+    const double ArtGap = 8;
+    const double ButtonGap = 4;
+    const double ArtSize = 32;
+    const double PauseWidth = 30;
+    static readonly double TileWidth = MediaWidgets.Music.Width - PauseWidth - Inset;
+    static readonly double TileTextWidth = TileWidth - Inset - ButtonGap - ArtSize - ArtGap;
 
     // Without a session there is no artwork, so the text uses the whole tile.
-    const double IdleTextWidth = TileWidth - 12;
+    static readonly double IdleTextWidth = TileWidth - Inset - ButtonGap;
 
     /// <summary>
     /// Shows a short message in the tile's artist line and the panel's status line, then clears

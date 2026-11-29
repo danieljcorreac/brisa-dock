@@ -68,6 +68,15 @@ public enum UsageNotice
     CodexQuotaAvailable,
     CodexQuotaWithoutWindows,
     CodexLoading,
+
+    /// <summary>A Claude Code source was chosen but no reading arrived in time.</summary>
+    CodeReadingDelayed,
+
+    /// <summary>A Claude Desktop source was chosen but no reading arrived in time.</summary>
+    DesktopReadingDelayed,
+
+    /// <summary>Review fixtures: a connection was requested, but providers are never queried.</summary>
+    ReviewNotQueried,
 }
 
 public record UsageSnapshot(

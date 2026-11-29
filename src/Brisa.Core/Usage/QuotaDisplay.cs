@@ -22,6 +22,19 @@ public enum QuotaDisplayState
     Disconnected,
 }
 
+/// <summary>How close a quota window is to its limit, for the meter's color.</summary>
+public enum QuotaLevel
+{
+    /// <summary>Below <see cref="QuotaDisplay.ElevatedPercent"/>: plenty left.</summary>
+    Low,
+
+    /// <summary>From <see cref="QuotaDisplay.ElevatedPercent"/> to below the near-limit mark.</summary>
+    Medium,
+
+    /// <summary>From <see cref="QuotaDisplay.NearLimitPercent"/> on: close to or at the limit.</summary>
+    High,
+}
+
 /// <summary>Which local day a reset falls on, relative to now.</summary>
 public enum ResetDay
 {
@@ -51,6 +64,20 @@ public static class QuotaDisplay
     public static readonly TimeSpan MaximumAge = TimeSpan.FromMinutes(15);
 
     public static bool NearLimit(double percent) => percent >= NearLimitPercent;
+
+    /// <summary>From this percentage on, a window is drawn as elevated (amber).</summary>
+    public const double ElevatedPercent = 60;
+
+    /// <summary>
+    /// Color level of a window's meter: green below 60 %, amber from 60 % and red from the
+    /// near-limit mark (85 %), where the "casi al límite" warning starts too. An unreadable
+    /// percentage reads as low; the meter is not drawn for it anyway.
+    /// </summary>
+    public static QuotaLevel Level(double percent) =>
+        !double.IsFinite(percent) ? QuotaLevel.Low
+        : NearLimit(percent) ? QuotaLevel.High
+        : percent >= ElevatedPercent ? QuotaLevel.Medium
+        : QuotaLevel.Low;
 
     /// <summary>
     /// Display state of <paramref name="snapshot"/> at <paramref name="now"/>. A query in

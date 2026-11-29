@@ -11,13 +11,19 @@ internal static class ProviderPresentation
 {
     public const string NearLimitGlyph = "";
 
-    /// <summary>Meter and number ink: provider colour, warning near the limit, muted when old.</summary>
-    public static string Ink(string id, double percent, bool previous) =>
-        previous ? Ui.MutedColor
-        : Ui.HighContrast ? Ui.Accent
-        : QuotaDisplay.NearLimit(percent) ? Ui.Palette.QuotaWarning
-        : id == WidgetIds.Claude ? Ui.Palette.ClaudeQuota
-        : Ui.Palette.CodexQuota;
+    /// <summary>
+    /// Meter and warning ink by usage level: green below 60 %, amber from 60 % and red from
+    /// 85 % (<see cref="QuotaDisplay.Level"/>); the system highlight in high contrast. The
+    /// provider is identified by its logo and name, not by the bar.
+    /// </summary>
+    public static string Ink(double percent) =>
+        Ui.HighContrast ? Ui.Accent : Ui.Palette.QuotaInk(QuotaDisplay.Level(percent));
+
+    /// <summary>
+    /// Opacity of a meter: a previous reading keeps its level color but is dimmed, as its
+    /// "lectura anterior" label says. High contrast keeps full strength.
+    /// </summary>
+    public static double MeterOpacity(bool previous) => previous && !Ui.HighContrast ? .45 : 1;
 
     /// <summary>
     /// Ink of a state label: accent when connected, warning for a previous reading, validation
@@ -144,7 +150,7 @@ internal sealed class QuotaRowView
     public void Set(string id, QuotaWindow window, bool previous, DateTimeOffset now)
     {
         bool near = QuotaDisplay.NearLimit(window.UsedPercent);
-        string color = ProviderPresentation.Ink(id, window.UsedPercent, previous);
+        string color = ProviderPresentation.Ink(window.UsedPercent);
         string text = UsageText.ShortLabel(window);
         string percent = UsageText.Percent(window.UsedPercent);
         if (label.Text != text)
@@ -152,6 +158,9 @@ internal sealed class QuotaRowView
         if (number.Text != percent)
             number.Text = percent;
         meter.Set(window.UsedPercent, color);
+        double opacity = ProviderPresentation.MeterOpacity(previous);
+        if (meter.Opacity != opacity)
+            meter.Opacity = warning.Opacity = opacity;
         var visibility = near ? Visibility.Visible : Visibility.Collapsed;
         if (warning.Visibility != visibility)
             warning.Visibility = visibility;
@@ -227,7 +236,7 @@ internal sealed class QuotaRowList
                 var row = new QuotaRowView(
                     size,
                     windows[i],
-                    ProviderPresentation.Ink(id, windows[i].UsedPercent, previous)
+                    ProviderPresentation.Ink(windows[i].UsedPercent)
                 );
                 FrameworkElement element = row.Root;
                 if (size != QuotaRowSize.Tile)
