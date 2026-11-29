@@ -4,6 +4,10 @@ Changes describe their effect for users and contributors. Tagged versions come f
 
 ## [Unreleased]
 
+No additional changes recorded.
+
+## [0.20.0] - 2026-11-29
+
 ### Changed
 - The storage panel chooses the drive with cards instead of a drop-down list: each ready drive shows its letter, volume label, free of total space and a thin usage meter (with "Poco espacio" when space runs low), and the selected card is outlined and checked. The cards form a radio group: arrow keys, Home and End move the selection, the selected card has the initial focus, and each is announced as, for example, "C:, Sistema, 758 GB libres de 1,8 TB, seleccionada". A saved drive that is disconnected stays visible as "(no disponible)".
 - The music tile is rebalanced: its artwork and text start one inset from the left edge, the play/pause button sits one inset from the right edge as a round 30 × 36 target, vertically centred, with a clear gap after the text; the title and artist still end in an ellipsis within the tile's width. Without a session the disabled play button shows only its dimmed glyph.
