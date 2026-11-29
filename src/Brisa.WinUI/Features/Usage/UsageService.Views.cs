@@ -9,8 +9,7 @@ namespace Brisa.WinUI;
 
 internal sealed partial class UsageService
 {
-    internal static string UsageInk(string id, double percent) =>
-        ProviderPresentation.Ink(id, percent, previous: false);
+    internal static string UsageInk(double percent) => ProviderPresentation.Ink(percent);
 
     /// <summary>Whether the provider has a source the user connected (or did not turn off).</summary>
     bool Enabled(string id) =>
@@ -164,15 +163,17 @@ internal sealed partial class UsageService
         {
             Header = "Conexión y opciones",
             Content = options,
+            // Claude keeps its single connection action above; the options stay folded.
             IsExpanded =
-                initialState is not (QuotaDisplayState.Current or QuotaDisplayState.Previous),
+                id != WidgetIds.Claude
+                && initialState is not (QuotaDisplayState.Current or QuotaDisplayState.Previous),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
         // Expand once when the connection needs attention, unless the user chose otherwise.
         bool settingExpander = false;
         bool userToggled = false;
-        bool autoExpanded = expander.IsExpanded;
+        bool autoExpanded = id == WidgetIds.Claude || expander.IsExpanded;
         expander.Expanding += (_, _) => userToggled |= !settingExpander;
         expander.Collapsed += (_, _) => userToggled |= !settingExpander;
         body.Children.Add(expander);
@@ -191,12 +192,14 @@ internal sealed partial class UsageService
         void UseSource(ClaudeSource source)
         {
             settings.ClaudeSource = source;
+            claudeStep = ClaudeConnectStep.None;
             data[id] = UsageSnapshot.Empty(
                 id,
-                source == ClaudeSource.Off
-                    ? "Lectura de Claude desactivada."
-                    : "Comprobando la fuente elegida…"
+                source == ClaudeSource.Off ? "Lectura de Claude desactivada." : ""
             );
+            // A chosen source either gets its reading or, within a bounded time, its reason.
+            if (source != ClaudeSource.Off)
+                data.BeginClaudeConnect();
             data.ResetPoll();
             preferences.Save();
             work.Refresh();
@@ -299,12 +302,19 @@ internal sealed partial class UsageService
             }
             else
             {
-                options.Children.Add(Ui.Text("ELIGE CÓMO LEER TU CUOTA", 11, Ui.MutedColor, true));
+                options.Children.Add(Ui.Text("ELEGIR OTRA FUENTE", 11, Ui.MutedColor, true));
+                options.Children.Add(
+                    Ui.Text(
+                        "Conectar Claude elige la fuente por ti. Puedes fijar una aquí.",
+                        12,
+                        Ui.MutedColor
+                    )
+                );
                 options.Children.Add(
                     SourceButton(
                         ClaudeSource.Desktop,
                         "✓ Usando Claude Desktop",
-                        "Conectar con Claude Desktop",
+                        "Usar Claude Desktop",
                         "Leer cuotas del historial local de Claude Desktop"
                     )
                 );
@@ -478,19 +488,133 @@ internal sealed partial class UsageService
             actionsHost.Children.Add(ChoiceUi.Group(actions.Count, actions));
         }
 
+        // Claude: one guided connection instead of a choice of sources. The primary button is
+        // created once so the page can focus it and so it keeps focus while a search runs.
+        Button? connectButton =
+            id == WidgetIds.Claude
+                ? Ui.ButtonAsync("Conectar Claude", "Conectar Claude", ConnectClaudeAsync, true)
+                : null;
+        var connectHint = Ui.Text(
+            "Brisa busca tu cuota en este equipo: primero en Claude Code y, si no, en Claude Desktop.",
+            11,
+            Ui.MutedColor
+        );
+        ClaudeConnectStep? builtStep = null;
+        Button? busyButton = null;
+        string busyIdle = "";
+        string busyName = "";
+        bool? builtBusy = null;
+
+        bool FocusWithin(UIElement root)
+        {
+            if (body.XamlRoot is not { } xamlRoot)
+                return false;
+            for (
+                var element = FocusManager.GetFocusedElement(xamlRoot) as DependencyObject;
+                element != null;
+                element = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(element)
+            )
+                if (ReferenceEquals(element, root))
+                    return true;
+            return false;
+        }
+
+        void BuildClaudeConnect(QuotaDisplayState state)
+        {
+            bool show = state is not (QuotaDisplayState.Current or QuotaDisplayState.Previous);
+            if (!show)
+            {
+                if (inlineHost.Visibility == Visibility.Visible)
+                {
+                    // A reading arrived: keep keyboard focus on the page.
+                    bool hadFocus = FocusWithin(inlineHost);
+                    inlineHost.Visibility = Visibility.Collapsed;
+                    if (hadFocus && history != null)
+                        Ui.FocusSoon(history);
+                }
+                return;
+            }
+            inlineHost.Visibility = Visibility.Visible;
+            var step = claudeStep;
+            if (builtStep != step)
+            {
+                bool hadFocus = FocusWithin(inlineHost);
+                builtStep = step;
+                builtBusy = null;
+                inlineHost.Children.Clear();
+                (connectButton!.Parent as Panel)?.Children.Remove(connectButton);
+                (connectHint.Parent as Panel)?.Children.Remove(connectHint);
+                var box = Ui.Stack(8);
+                if (ClaudeStepButton(step) is { } stepButton)
+                {
+                    box.Children.Add(Ui.Text(UsageText.ClaudeConnectStep(step), 12));
+                    box.Children.Add(stepButton);
+                    var again = Ui.ButtonAsync(
+                        "Volver a comprobar",
+                        "Volver a buscar la cuota de Claude en este equipo",
+                        ConnectClaudeAsync
+                    );
+                    box.Children.Add(again);
+                    busyButton = again;
+                    busyIdle = "Volver a comprobar";
+                    busyName = AutomationProperties.GetName(again);
+                    if (hadFocus)
+                        Ui.FocusSoon(stepButton);
+                }
+                else
+                {
+                    box.Children.Add(connectButton);
+                    box.Children.Add(connectHint);
+                    busyButton = connectButton;
+                    busyIdle = "Conectar Claude";
+                    busyName = "Conectar Claude";
+                    if (hadFocus)
+                        Ui.FocusSoon(connectButton);
+                }
+                inlineHost.Children.Add(box);
+            }
+            // While a search runs the same button stays focusable and says so; a second press
+            // is ignored.
+            bool busy = claudeConnecting || state == QuotaDisplayState.Loading;
+            if (builtBusy != busy && busyButton != null)
+            {
+                builtBusy = busy;
+                if (busyButton.Content is TextBlock label)
+                    label.Text = busy ? "Buscando tu cuota…" : busyIdle;
+                AutomationProperties.SetName(
+                    busyButton,
+                    busy ? "Buscando la cuota de Claude" : busyName
+                );
+            }
+        }
+
         (bool Enabled, ClaudeSource Source, bool Direct, string? Executable)? renderedOptions =
             null;
         UsageSnapshot? shown = null;
+        (ClaudeConnectStep, bool)? shownConnect = null;
         DateTimeOffset redrawAt = default;
         QuotaDisplayState? shownState = initialState;
         bool shownRefreshing = false;
 
+        // A source that has not been read yet starts its bounded wait: a reading or a reason.
+        if (
+            id == WidgetIds.Claude
+            && Enabled(id)
+            && !data.ClaudeConnectWaiting
+            && ClaudeConnection.Pending(data[id])
+        )
+            data.BeginClaudeConnect();
+        bool offersConnect =
+            id == WidgetIds.Claude
+            && QuotaDisplay.StateOf(data[id], now)
+                is not (QuotaDisplayState.Current or QuotaDisplayState.Previous);
         var page = new LiveDockPage(
             id,
             id == WidgetIds.Claude ? "Tu plan de Claude" : "Tu plan de ChatGPT",
             id == WidgetIds.Claude ? "CLAUDE · LÍMITES DEL PLAN" : "CHATGPT · CODEX",
             body,
-            Update
+            Update,
+            InitialFocus: offersConnect ? connectButton : null
         );
         // Opening the options or gaining a row grows the panel instead of hiding content.
         LivePageLayout.FollowHeight(panels, page, body);
@@ -550,11 +674,13 @@ internal sealed partial class UsageService
                 !rebuilt
                 && ReferenceEquals(shown, current)
                 && shownRefreshing == refreshing
+                && shownConnect == (claudeStep, claudeConnecting)
                 && now < redrawAt
             )
                 return;
             shown = current;
             shownRefreshing = refreshing;
+            shownConnect = (claudeStep, claudeConnecting);
             redrawAt = QuotaDisplay.NextChange(current, now);
             var state = QuotaDisplay.StateOf(current, now);
             bool previous = state == QuotaDisplayState.Previous;
@@ -562,7 +688,15 @@ internal sealed partial class UsageService
             string text = UsageText.Message(current, currentlyEnabled, now);
             SetUsageText(message, text);
             message.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-            BuildInline(current.Notice);
+            if (id == WidgetIds.Claude)
+            {
+                // A reading clears the step the last connection left.
+                if (state is QuotaDisplayState.Current or QuotaDisplayState.Previous)
+                    claudeStep = ClaudeConnectStep.None;
+                BuildClaudeConnect(state);
+            }
+            else
+                BuildInline(current.Notice);
             if (codexPath != null)
                 SetUsageText(
                     codexPath,
@@ -583,7 +717,9 @@ internal sealed partial class UsageService
             if (current.UpdatedAt is { } updated)
                 SetUsageText(
                     reading,
-                    current.Source + "\nÚltima lectura " + UsageText.Reading(updated, now)
+                    (id == WidgetIds.Claude ? ClaudeReadingSource(current) : current.Source)
+                        + "\nÚltima lectura "
+                        + UsageText.Reading(updated, now)
                 );
             if (refresh != null)
                 refresh.IsEnabled = !refreshing && current.State != ConnectionState.Loading;
@@ -606,6 +742,18 @@ internal sealed partial class UsageService
             shownState = state;
         }
     }
+
+    /// <summary>
+    /// Where a Claude reading comes from, in plain words. Review fixtures say their readings are
+    /// samples whatever source is chosen.
+    /// </summary>
+    string ClaudeReadingSource(UsageSnapshot snapshot) =>
+        UsageText.ClaudeSourceLine(settings.ClaudeSource, settings.ClaudeDesktopDirect) switch
+        {
+            "" => snapshot.Source,
+            var line when LaunchOptions.Current.ReviewFixtures => line + " · datos de ejemplo",
+            var line => line,
+        };
 
     static void SetUsageText(TextBlock label, string value)
     {

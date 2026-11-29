@@ -159,24 +159,6 @@ public sealed partial class MainWindow : Window
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
         };
-        dockScroll.PointerWheelChanged += (_, e) =>
-        {
-            if (dockScroll.ScrollableWidth > 0)
-            {
-                dockScroll.ChangeView(
-                    Math.Clamp(
-                        dockScroll.HorizontalOffset
-                            - e.GetCurrentPoint(dockScroll).Properties.MouseWheelDelta / 2d,
-                        0,
-                        dockScroll.ScrollableWidth
-                    ),
-                    null,
-                    null,
-                    false
-                );
-                e.Handled = true;
-            }
-        };
         dockScroll.DragOver += (_, e) =>
         {
             if (!editingDock || dockScroll.ScrollableWidth <= 0)
@@ -196,7 +178,7 @@ public sealed partial class MainWindow : Window
         };
         shell = new Border
         {
-            Child = dockScroll,
+            Child = BuildDockFrame(),
             Padding = new Thickness(12),
             CornerRadius = new CornerRadius(0),
             BorderThickness = new Thickness(0),
@@ -318,9 +300,8 @@ public sealed partial class MainWindow : Window
     void SetSurface()
     {
         shell.RequestedTheme = Ui.Light ? ElementTheme.Light : ElementTheme.Dark;
-        shell.Background = Ui.Brush(
-            Ui.Translucent ? (Ui.Light ? "#70" : "#88") + Ui.BaseColor[1..] : Ui.BaseColor
-        );
+        shell.Background = Ui.Brush(DockSurfaceColor());
+        RefreshScrollAffordances();
         shell.BorderBrush = null;
         shell.BorderThickness = new Thickness(0);
         if (
@@ -831,10 +812,7 @@ public sealed partial class MainWindow : Window
         {
             if (activeAnchor?.XamlRoot != null && activeAnchor.XamlRoot == shell.XamlRoot)
             {
-                var point = activeAnchor
-                    .TransformToVisual(shell)
-                    .TransformPoint(new Windows.Foundation.Point(activeAnchor.ActualWidth / 2, 0));
-                anchorX = AppWindow.Position.X + point.X * Native.Dpi(this);
+                anchorX = AppWindow.Position.X + DockAnchorX(activeAnchor) * Native.Dpi(this);
             }
         }
         catch (Exception e)

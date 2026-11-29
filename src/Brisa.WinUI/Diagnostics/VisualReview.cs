@@ -189,6 +189,9 @@ public sealed partial class MainWindow
                 Notice = UsageNotice.CodexLoading,
             };
         }
+        // A Claude connection that got no reading within its deadline (no provider is asked).
+        if (options.Has("--review-usage-delayed"))
+            usageFeature[WidgetIds.Claude] = ClaudeConnection.NoReading(ClaudeSource.Code);
         if (options.Has("--review-usage-stale"))
             usageFeature[WidgetIds.Chatgpt] = usageFeature[WidgetIds.Chatgpt] with
             {

@@ -279,10 +279,11 @@ internal sealed class LocalUtilitiesFeature(
         }
     }
 
-    static string SearchHint(SearchTargetKind kind) =>
+    static string SearchHint(SearchTargetKind kind, SearchEngine engine) =>
         kind switch
         {
-            SearchTargetKind.Web => "Intro busca en la web con Bing, en tu navegador.",
+            SearchTargetKind.Web =>
+                $"Intro busca en la web con {SearchEngines.Name(engine)}, en tu navegador.",
             SearchTargetKind.Address => "Intro abre la dirección en tu navegador.",
             SearchTargetKind.Path => "Intro abre la carpeta o el archivo.",
             SearchTargetKind.Shell => "Intro abre esa ubicación de Windows.",
@@ -301,13 +302,14 @@ internal sealed class LocalUtilitiesFeature(
             input,
             "Buscar en la web o abrir una ruta"
         );
-        var hint = Ui.Text(SearchHint(SearchTargetKind.Empty), 12, Ui.MutedColor);
+        var engine = SearchEngines.Read(settings);
+        var hint = Ui.Text(SearchHint(SearchTargetKind.Empty, engine), 12, Ui.MutedColor);
         var status = Ui.Status(12, Ui.TextColor);
         status.Visibility = Visibility.Collapsed;
         bool busy = false;
         Button? go = null;
         SearchTarget Current() =>
-            SearchTarget.Classify(input.Text, Environment.ExpandEnvironmentVariables);
+            SearchTarget.Classify(input.Text, Environment.ExpandEnvironmentVariables, engine);
         void Say(string text)
         {
             SetText(status, text);
@@ -316,14 +318,16 @@ internal sealed class LocalUtilitiesFeature(
         void Describe()
         {
             var target = Current();
-            SetText(hint, SearchHint(target.Kind));
+            string name = SearchEngines.Name(engine);
+            SetText(hint, SearchHint(target.Kind, engine));
             if (go?.Content is TextBlock label)
-                SetText(label, target.Opens ? "Abrir" : "Buscar");
+                SetText(label, target.Opens ? "Abrir" : "Buscar con " + name);
             if (go != null)
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
-                    go,
-                    target.Opens ? "Abrir" : "Buscar en la web"
-                );
+            {
+                string action = target.Opens ? "Abrir" : "Buscar en la web con " + name;
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(go, action);
+                ToolTipService.SetToolTip(go, action);
+            }
         }
         async Task Open()
         {
@@ -371,6 +375,52 @@ internal sealed class LocalUtilitiesFeature(
             Say("");
         }
         go = Ui.ButtonAsync("Buscar", "Buscar en la web", Open, true);
+        Describe();
+        // The engine choice sits after the search button: the box keeps the initial focus and
+        // Tab reaches the choice last. The arrow keys move the selection within it.
+        var engines = SearchEngines.All;
+        RadioCards picker = null!;
+        picker = new RadioCards(2, index =>
+        {
+            picker.Select(index);
+            if (!SearchEngines.Write(settings, engines[index]))
+                return;
+            engine = engines[index];
+            preferences.Save();
+            Describe();
+        });
+        picker.Set(
+            [
+                .. engines.Select(option =>
+                {
+                    string name = SearchEngines.Name(option);
+                    var check = Ui.Glyph("\uE73E", 11, Ui.Palette.EditingAccent);
+                    check.VerticalAlignment = VerticalAlignment.Center;
+                    var label = Ui.Text(name, 12);
+                    label.TextWrapping = TextWrapping.NoWrap;
+                    var row = Ui.Stack(5, true);
+                    row.HorizontalAlignment = HorizontalAlignment.Center;
+                    row.Children.Add(check);
+                    row.Children.Add(label);
+                    return (
+                        (UIElement)row,
+                        (UIElement?)check,
+                        (Func<bool, string>)(
+                            selected => "Buscar con " + name + (selected ? ", seleccionado" : "")
+                        )
+                    );
+                }),
+            ],
+            engines.ToList().IndexOf(engine)
+        );
+        foreach (var card in picker.Cards)
+        {
+            card.Padding = new Thickness(6, 7, 6, 7);
+            card.CornerRadius = new CornerRadius(10);
+        }
+        var choice = Ui.Stack(6);
+        choice.Children.Add(Ui.Text("BUSCAR CON", 11, Ui.MutedColor, true));
+        choice.Children.Add(picker.View);
         // After a pause in typing, a local path is checked off the interface thread and the hint
         // says when it is missing. Network paths are checked only when opened, so typing a server
         // name does not probe the network.
@@ -429,6 +479,7 @@ internal sealed class LocalUtilitiesFeature(
         body.Children.Add(hint);
         body.Children.Add(status);
         body.Children.Add(go);
+        body.Children.Add(choice);
         panels.ShowPage(PageIds.Search, "Buscar o abrir", "BÚSQUEDA", body, initialFocus: input);
     }
 }

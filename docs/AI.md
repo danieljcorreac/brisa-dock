@@ -2,7 +2,9 @@
 
 ## Claude
 
-Choose Claude Desktop direct access or the existing Claude Code bridge. Direct access requires explicit consent. Brisa decrypts the local Desktop session only in memory and sends it only to `https://api.anthropic.com/api/oauth/usage` for a read-only usage request. It does not start conversations, renew the session or save the token in Brisa settings.
+"Conectar Claude" is the single way to connect. It reads, without sending anything, what this computer holds: the Claude Code bridge's `claude-usage.json` first, then Claude Desktop's local `plan-usage-history.json`, and uses the first source with a reading (Core `ClaudeConnection`). Without any local reading it waits on the bridge (or on Desktop when this installation has no bridge) and names the one next step. It never turns on the Desktop direct query and never changes consent; if Desktop would be chosen while a direct query consented earlier is not in use, it asks the user to choose Desktop explicitly. A saved source and consent are only changed when the user presses "Conectar Claude" or chooses a source under "Conexión y opciones › Elegir otra fuente". After any connection the panel either shows a reading or, within 35 seconds, the reason and the next step; it does not stay pending.
+
+Desktop direct access requires explicit consent. Brisa decrypts the local Desktop session only in memory and sends it only to `https://api.anthropic.com/api/oauth/usage` for a read-only usage request. It does not start conversations, renew the session or save the token in Brisa settings.
 
 The Claude Code statusLine bridge writes a local `claude-usage.json` snapshot. This file may be older than the Desktop service's current reading; the UI identifies its source and freshness.
 

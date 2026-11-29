@@ -120,17 +120,6 @@ internal sealed class SystemMetricsFeature(
     {
         var body = Ui.Stack(12);
         string saved = SelectedDrive;
-        var select = new ComboBox
-        {
-            Header = "Unidad",
-            ItemsSource = new[] { saved },
-            SelectedIndex = 0,
-            PlaceholderText = "Buscando unidades…",
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(select, "Unidad");
-        string[] roots = [saved];
-        bool populating = false;
         var value = Ui.Text("", 38, bold: true);
         value.TextAlignment = TextAlignment.Center;
         var detail = Ui.Text("", 13, Ui.MutedColor);
@@ -178,19 +167,39 @@ internal sealed class SystemMetricsFeature(
             meter.Set(used, low ? Ui.Palette.MetricWarning : Ui.MetricAccent);
             open.IsEnabled = true;
         }
-        select.SelectionChanged += (_, _) =>
+        IReadOnlyList<DriveChoice> choices = DriveChoices.Merge([], saved);
+        RadioCards picker = null!;
+        picker = new RadioCards(2, index => Choose(index));
+        var searching = Ui.Status(11);
+        searching.Text = "Buscando unidades…";
+        void Choose(int index)
         {
-            if (populating || select.SelectedIndex < 0 || select.SelectedIndex >= roots.Length)
+            if (index < 0 || index >= choices.Count)
                 return;
-            string drive = roots[select.SelectedIndex];
-            if (drive == SelectedDrive)
+            picker.Select(index);
+            string drive = choices[index].Root;
+            if (string.Equals(drive, SelectedDrive, StringComparison.OrdinalIgnoreCase))
                 return;
             settings.StorageDrive = drive;
             preferences.Save();
             RequestStorage(force: true);
             Update();
-        };
-        body.Children.Add(select);
+        }
+        void Fill(IReadOnlyList<DriveChoice> next)
+        {
+            bool focused = picker.Cards.Any(card => card.FocusState != FocusState.Unfocused);
+            choices = next;
+            picker.Set([.. next.Select(DriveCard)], DriveChoices.IndexOf(next, SelectedDrive));
+            if (focused && picker.Selected is { } selected)
+                Ui.FocusSoon(selected);
+        }
+        // Until the drives are listed, the saved drive is the only card.
+        Fill(choices);
+        var drives = Ui.Stack(6);
+        drives.Children.Add(Ui.Text("UNIDAD", 11, Ui.MutedColor, true));
+        drives.Children.Add(picker.View);
+        drives.Children.Add(searching);
+        body.Children.Add(drives);
         body.Children.Add(Ui.Card(content));
         body.Children.Add(open);
         body.Children.Add(
@@ -206,32 +215,84 @@ internal sealed class SystemMetricsFeature(
             "Un poco de espacio",
             "ALMACENAMIENTO · EN DIRECTO",
             body,
-            initialFocus: select
+            initialFocus: picker.Selected ?? picker.Cards.FirstOrDefault()
         );
         panels.SetLivePanelUpdate(Update);
         // Listing drives touches every drive (and network share); do it off the UI thread.
         work.RunBackground("storage-drives", async token =>
         {
-            string[] ready = await Task.Run(() => LocalMetrics.ReadyDrives(), token);
+            var ready = await Task.Run(LocalMetrics.ReadyDriveDetails, token);
             if (token.IsCancellationRequested || !panels.IsPageVisible(PageIds.Storage))
                 return;
-            string current = SelectedDrive;
-            roots = ready.Contains(current, StringComparer.OrdinalIgnoreCase)
-                ? ready
-                : [.. ready, current];
-            populating = true;
-            select.ItemsSource = roots
-                .Select(root =>
-                    ready.Contains(root, StringComparer.OrdinalIgnoreCase)
-                        ? root
-                        : root + " (no disponible)"
-                )
-                .ToArray();
-            select.SelectedIndex = Array.FindIndex(roots, root =>
-                string.Equals(root, current, StringComparison.OrdinalIgnoreCase)
-            );
-            populating = false;
+            searching.Text = "";
+            Fill(DriveChoices.Merge(ready, SelectedDrive));
         });
+    }
+
+    /// <summary>
+    /// One drive card: letter and volume label, free of total space and a thin usage meter
+    /// that turns to the warning color, with a written warning, when space runs low.
+    /// </summary>
+    static (UIElement, UIElement?, Func<bool, string>) DriveCard(DriveChoice drive)
+    {
+        var layout = new Grid { ColumnSpacing = 8 };
+        layout.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        layout.ColumnDefinitions.Add(new());
+        var glyph = Ui.Glyph("\uEDA2", 18, drive.Available ? Ui.MutedColor : Ui.Palette.Muted);
+        glyph.VerticalAlignment = VerticalAlignment.Top;
+        glyph.Margin = new Thickness(0, 2, 0, 0);
+        layout.Children.Add(glyph);
+        var text = Ui.Stack(3);
+        Grid.SetColumn(text, 1);
+        layout.Children.Add(text);
+        var check = Ui.Glyph("\uE73E", 13, Ui.Palette.EditingAccent);
+        check.HorizontalAlignment = HorizontalAlignment.Right;
+        check.VerticalAlignment = VerticalAlignment.Center;
+        // The check shares the heading row, so the space line keeps the card's full width.
+        var top = new Grid();
+        top.Children.Add(Ui.Text(drive.Letter, 14, bold: true));
+        top.Children.Add(check);
+        text.Children.Add(top);
+        string label = drive.Available
+            ? (drive.Label.Length > 0 ? drive.Label : "Disco local")
+            : "(no disponible)";
+        var name = Ui.Text(label, 11, Ui.MutedColor);
+        name.TextWrapping = TextWrapping.NoWrap;
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.Children.Add(name);
+        string space = "";
+        bool low = false;
+        if (drive.Available)
+        {
+            double used = MetricLevels.UsedPercent(drive.Total, drive.Free);
+            low = MetricLevels.IsLowOnSpace(drive.Total, drive.Free);
+            space =
+                ByteFormat.Size(drive.Free, Ui.Spanish)
+                + " libres de "
+                + ByteFormat.Size(drive.Total, Ui.Spanish);
+            var free = Ui.Text(space, 11, Ui.MutedColor);
+            free.TextWrapping = TextWrapping.NoWrap;
+            free.TextTrimming = TextTrimming.CharacterEllipsis;
+            text.Children.Add(free);
+            var meter = new QuotaMeter(0, 4, Ui.MetricAccent)
+            {
+                Margin = new Thickness(0, 3, 0, 0),
+            };
+            // A list entry: it appears at its value instead of filling.
+            meter.Set(used, low ? Ui.Palette.MetricWarning : Ui.MetricAccent, animate: false);
+            text.Children.Add(meter);
+            if (low)
+                text.Children.Add(Ui.Text("Poco espacio", 11, Ui.Palette.MetricWarning));
+        }
+        else
+            layout.Opacity = .7;
+        string description = string.Join(
+            ", ",
+            new[] { drive.Letter, label, space, low ? "poco espacio" : "" }.Where(part =>
+                part.Length > 0
+            )
+        );
+        return (layout, check, selected => description + (selected ? ", seleccionada" : ""));
     }
 
     public (FrameworkElement, Action?) BuildStorageTile(Action open)

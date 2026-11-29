@@ -96,6 +96,23 @@ internal static class CoreText
         return at.ToOffset(now.Offset).ToString("d MMM", culture).TrimEnd('.');
     }
 
+    /// <summary>
+    /// Accessible name of a note row: "Ideas para la revisión, modificada hace 2 h",
+    /// "…, modificada ayer", "…, modificada el 12 nov".
+    /// </summary>
+    public static string NoteRowName(
+        string text,
+        DateTimeOffset updated,
+        DateTimeOffset now,
+        System.Globalization.CultureInfo culture
+    )
+    {
+        string age = Age(updated, now, culture);
+        return NoteTitle(text)
+            + ", modificada "
+            + (age.Length > 0 && char.IsDigit(age[0]) ? "el " + age : age);
+    }
+
     /// <summary>"1 elemento", "12 elementos", "1.234 elementos".</summary>
     public static string RecycleItems(long items, System.Globalization.CultureInfo culture) =>
         items.ToString("N0", culture) + (items == 1 ? " elemento" : " elementos");

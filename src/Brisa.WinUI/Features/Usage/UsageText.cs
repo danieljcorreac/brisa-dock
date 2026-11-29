@@ -148,9 +148,48 @@ internal static class UsageText
             QuotaDisplayState.Loading => "Consultando tu cuota…",
             QuotaDisplayState.Error => "Revisar conexión",
             QuotaDisplayState.Unavailable => "Cuota no disponible",
+            _ when notice == UsageNotice.ReviewNotQueried => "Modo de revisión",
             _ when !enabled && id == WidgetIds.Claude => "Desactivado",
             _ when enabled && notice == UsageNotice.None => "Pendiente de lectura",
             _ => "Conecta tu plan",
+        };
+
+    /// <summary>
+    /// Whether the Claude tile's line offers "Conectar Claude": no reading and either no source
+    /// in use or a chosen source that has nothing on this computer yet. A source that simply has
+    /// not been read yet (startup) is not offered a new connection.
+    /// </summary>
+    public static bool OffersClaudeConnect(
+        QuotaDisplayState state,
+        bool enabled,
+        UsageNotice notice
+    ) =>
+        state is QuotaDisplayState.Disconnected or QuotaDisplayState.Unavailable
+        && (
+            !enabled || notice is UsageNotice.CodeBridgeMissing or UsageNotice.DesktopHistoryMissing
+        );
+
+    /// <summary>Where Claude readings come from, in plain words: "Lectura desde Claude Desktop".</summary>
+    public static string ClaudeSourceLine(ClaudeSource source, bool direct) =>
+        source switch
+        {
+            ClaudeSource.Code => "Lectura desde Claude Code",
+            ClaudeSource.Desktop when direct => "Lectura desde Claude Desktop · consulta directa",
+            ClaudeSource.Desktop => "Lectura desde Claude Desktop",
+            _ => "",
+        };
+
+    /// <summary>The sentence that goes with the step a connection attempt leaves.</summary>
+    public static string ClaudeConnectStep(ClaudeConnectStep step) =>
+        step switch
+        {
+            Brisa.Core.ClaudeConnectStep.SetUpBridge =>
+                "No hay lecturas de Claude en este equipo. Configura el puente de Claude Code, o abre Claude Desktop e inicia sesión y vuelve a comprobar.",
+            Brisa.Core.ClaudeConnectStep.InstallDesktop =>
+                "No hay lecturas de Claude en este equipo. Abre Claude Desktop e inicia sesión, y vuelve a comprobar.",
+            Brisa.Core.ClaudeConnectStep.ConfirmDesktop =>
+                "Claude Desktop tiene una consulta directa que autorizaste antes. Elige si quieres volver a usarla.",
+            _ => "",
         };
 
     /// <summary>
@@ -167,8 +206,9 @@ internal static class UsageText
         {
             QuotaDisplayState.Loading => "Consultando…",
             QuotaDisplayState.Error => ShortReason(notice) ?? "Revisar conexión",
+            _ when id == WidgetIds.Claude && OffersClaudeConnect(state, enabled, notice) =>
+                "Conectar Claude  ↗",
             QuotaDisplayState.Unavailable => "Cuota no disponible",
-            QuotaDisplayState.Disconnected when !enabled && id == WidgetIds.Claude => "Desactivado",
             QuotaDisplayState.Disconnected when !enabled => "Conectar mi plan  ↗",
             QuotaDisplayState.Disconnected => ShortReason(notice) ?? "Pendiente de lectura",
             _ => "",
@@ -203,6 +243,9 @@ internal static class UsageText
             UsageNotice.CodexTimedOut => "Codex no respondió",
             UsageNotice.CodexRequestFailed => "Inicia sesión en Codex",
             UsageNotice.CodexResponseUnavailable => "Respuesta no disponible",
+            UsageNotice.CodeReadingDelayed or UsageNotice.DesktopReadingDelayed =>
+                "Sin lectura todavía",
+            UsageNotice.ReviewNotQueried => "Datos de ejemplo",
             _ => null,
         };
 
@@ -252,6 +295,10 @@ internal static class UsageText
     {
         var state = QuotaDisplay.StateOf(snapshot, now);
         string name = ProviderName(id);
+        if (id == WidgetIds.Claude && OffersClaudeConnect(state, enabled, snapshot.Notice))
+            return name
+                + (enabled ? ": sin conectar" : ": desactivado")
+                + ". Abre el panel y pulsa Conectar Claude.";
         if (state is not (QuotaDisplayState.Current or QuotaDisplayState.Previous))
             return name
                 + ": "

@@ -35,7 +35,12 @@ public readonly record struct SearchTarget(SearchTargetKind Kind, string Target)
     /// Expands environment variables ("%USERPROFILE%"); the app passes
     /// <see cref="Environment.ExpandEnvironmentVariables(string)"/>.
     /// </param>
-    public static SearchTarget Classify(string? input, Func<string, string>? expand = null)
+    /// <param name="engine">The engine free text is searched with.</param>
+    public static SearchTarget Classify(
+        string? input,
+        Func<string, string>? expand = null,
+        SearchEngine engine = SearchEngine.Bing
+    )
     {
         string text = (input ?? "").Trim();
         if (text.Length == 0)
@@ -44,7 +49,7 @@ public readonly record struct SearchTarget(SearchTargetKind Kind, string Target)
             text.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)
             || text.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase)
         )
-            return text.Contains(' ') ? Search(text) : new(SearchTargetKind.Shell, text);
+            return text.Contains(' ') ? Search(text, engine) : new(SearchTargetKind.Shell, text);
         if (
             (
                 text.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
@@ -74,9 +79,9 @@ public readonly record struct SearchTarget(SearchTargetKind Kind, string Target)
             && System.IO.Path.IsPathFullyQualified(path)
         )
             return new(SearchTargetKind.Path, path);
-        return Search(text);
+        return Search(text, engine);
     }
 
-    static SearchTarget Search(string text) =>
-        new(SearchTargetKind.Web, WebSearch + Uri.EscapeDataString(text));
+    static SearchTarget Search(string text, SearchEngine engine) =>
+        new(SearchTargetKind.Web, SearchEngines.Url(engine, text));
 }

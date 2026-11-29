@@ -46,8 +46,79 @@ internal sealed class UsageData : IDisposable
 
     public void ResetPoll() => lastAiPoll = DateTimeOffset.MinValue;
 
+    // A Claude connection (connect, source change or consent) waiting for its first reading.
+    DateTimeOffset? claudeConnectStarted;
+    DateTimeOffset lastConnectCheck;
+
+    /// <summary>Whether a Claude connection is waiting for its first reading.</summary>
+    public bool ClaudeConnectWaiting => claudeConnectStarted != null;
+
+    /// <summary>
+    /// Marks Claude as connecting: the views show "Consultando…" instead of a pending state,
+    /// and <see cref="Poll"/> makes sure that either a reading arrives or, after
+    /// <see cref="ClaudeConnection.ReadingDeadline"/>, the reason is shown. Review fixtures never
+    /// query a provider, so they say so at once instead.
+    /// </summary>
+    public void BeginClaudeConnect()
+    {
+        if (LaunchOptions.Current.ReviewFixtures)
+        {
+            claudeConnectStarted = null;
+            usage[WidgetIds.Claude] = UsageSnapshot.Empty(
+                WidgetIds.Claude,
+                UsageNotice.ReviewNotQueried
+            );
+            return;
+        }
+        claudeConnectStarted = time.GetLocalNow();
+        lastConnectCheck = DateTimeOffset.MinValue;
+        if (usage[WidgetIds.Claude].Windows.Count == 0)
+            usage[WidgetIds.Claude] = UsageSnapshot.Empty(WidgetIds.Claude, "") with
+            {
+                State = ConnectionState.Loading,
+            };
+    }
+
+    /// <summary>
+    /// Keeps a connection from waiting forever. While it waits, a local source is checked again
+    /// under its usual manual budget (a dropped check — another refresh running, a recent manual
+    /// check — runs later); a source that sends requests is left to its own schedule. At the
+    /// deadline the reason replaces the pending state.
+    /// </summary>
+    void CheckClaudeConnect()
+    {
+        if (claudeConnectStarted is not { } started)
+            return;
+        var now = time.GetLocalNow();
+        if (settings.ClaudeSource == ClaudeSource.Off)
+        {
+            claudeConnectStarted = null;
+            return;
+        }
+        switch (ClaudeConnection.Progress(usage[WidgetIds.Claude], started, now))
+        {
+            case ClaudeConnectProgress.Settled:
+                claudeConnectStarted = null;
+                return;
+            case ClaudeConnectProgress.TimedOut:
+                claudeConnectStarted = null;
+                usage[WidgetIds.Claude] = ClaudeConnection.NoReading(settings.ClaudeSource);
+                ReadingsChanged?.Invoke();
+                return;
+        }
+        if (now - lastConnectCheck < TimeSpan.FromSeconds(5))
+            return;
+        lastConnectCheck = now;
+        bool local = ClaudeConnection.ReadsLocally(
+            settings.ClaudeSource,
+            settings.ClaudeDesktopDirect
+        );
+        work.RunBackground("usage-connect", _ => RefreshAsync(local, WidgetIds.Claude));
+    }
+
     public void Poll()
     {
+        CheckClaudeConnect();
         UpdateFileWatcher();
         // Without an active quota tile no provider is due; skip scheduling an empty refresh.
         if (
